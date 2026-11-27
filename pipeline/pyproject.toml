@@ -6,6 +6,8 @@ requires-python = ">=3.11"
 dependencies = [
   # PDF 공고문 텍스트 추출. 없으면 내장 추출기(ASCII 위주)로 떨어진다.
   "pypdf>=6.0",
+  # HWP(옛 바이너리 OLE) 스트림 읽기 — 레코드 파서(hwp5.py)가 쓴다.
+  "olefile>=0.46",
 ]
 
 [project.scripts]

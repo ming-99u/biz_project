@@ -1,0 +1,215 @@
+"""첨부 파일 내려받기·텍스트 추출 — 수집한 공고에 `attachment_text` 를 붙인다.
+
+가드(기업마당 첨부는 수 MB 짜리 HWPX·PDF 가 흔하다):
+
+  * 공고당 파일 수(max_files, 기본 2개) · 파일당 용량(max_file_bytes, 기본 8MB)
+  * 파일당 타임아웃(timeout, 기본 30초) · 전체 시간 예산(budget_seconds, 기본 240초)
+  * 저장 글자수(max_chars, 기본 8,000자)
+  * 디스크 캐시(cache_dir) — 같은 파일을 다시 받지 않는다(토큰 만료에도 강함)
+
+첨부 URL 의 downloadToken 은 시간이 지나면 만료된다. 만료되면 공고 상세 페이지를
+한 번 다시 받아 새 링크를 찾는다(웹 다운로드 링크의 atchFileId 로 매칭).
+
+실패는 예외가 아니라 meta 의 warning 으로 남긴다 — 한 공고의 첨부가 깨져도
+수집 전체가 멈추지 않아야 한다.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import time
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable
+
+from . import attachments
+from .models import MAX_ATTACHMENT_CHARS, NormalizedProgram
+
+USER_AGENT = attachments.USER_AGENT
+
+
+@dataclass
+class AttachConfig:
+    max_files: int = 2
+    max_file_bytes: int = 8_000_000
+    max_chars: int = MAX_ATTACHMENT_CHARS
+    timeout: float = 30
+    budget_seconds: float = 240
+    cache_dir: Path | None = None
+
+
+@dataclass
+class EnrichStats:
+    programs: int = 0
+    tried: int = 0
+    ok: int = 0
+    failed: int = 0
+    skipped: int = 0
+    chars: int = 0
+    warnings: list[str] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "programs": self.programs,
+            "tried": self.tried,
+            "ok": self.ok,
+            "failed": self.failed,
+            "skipped": self.skipped,
+            "chars": self.chars,
+        }
+
+
+def enrich(
+    programs: Iterable[NormalizedProgram],
+    *,
+    config: AttachConfig | None = None,
+    limit: int = 0,
+    only_missing: bool = True,
+    progress=None,
+) -> EnrichStats:
+    """공고 목록에 첨부 본문 텍스트를 채운다. limit=0 이면 조건에 맞는 전부."""
+    config = config or AttachConfig()
+    stats = EnrichStats()
+    started = time.monotonic()
+    for program in programs:
+        stats.programs += 1
+        if not program.attachments:
+            stats.skipped += 1
+            continue
+        if only_missing and (program.attachment_text or "").strip():
+            stats.skipped += 1
+            continue
+        if limit and stats.tried >= limit:
+            stats.skipped += 1
+            continue
+        if time.monotonic() - started > config.budget_seconds:
+            stats.skipped += 1
+            stats.warnings.append(f"시간 예산({config.budget_seconds:.0f}초)을 넘어 남은 첨부는 건너뛰었습니다.")
+            continue
+        stats.tried += 1
+        texts: list[str] = []
+        metas: list[dict] = []
+        for attachment in program.attachments[: config.max_files]:
+            meta = _one(program, attachment, config)
+            text = meta.pop("_text", "")
+            metas.append(meta)
+            if text:
+                texts.append(f"[{meta.get('name', '첨부')}]\n{text}")
+            if progress:
+                progress(program, meta)
+        program.attachment_meta = metas
+        if texts:
+            joined = "\n\n".join(texts)
+            if len(joined) > config.max_chars:
+                joined = joined[: config.max_chars].rstrip() + "…"
+            program.attachment_text = joined
+            stats.ok += 1
+            stats.chars += len(joined)
+        else:
+            stats.failed += 1
+    return stats
+
+
+def _one(program: NormalizedProgram, attachment: dict[str, str], config: AttachConfig) -> dict:
+    name = (attachment.get("name") or "").strip()
+    url = (attachment.get("url") or "").strip()
+    meta: dict[str, object] = {"name": name, "url": url}
+    if not url:
+        meta["warning"] = "첨부 URL 이 없습니다."
+        return meta
+
+    data, resolved, warning = _download(program, attachment, config)
+    if data is None:
+        meta["warning"] = warning or "내려받지 못했습니다."
+        return meta
+
+    meta["bytes"] = len(data)
+    extraction = attachments.extract_text(name or resolved, data, max_chars=config.max_chars)
+    meta["kind"] = attachments.kind_of(name or resolved, data)
+    meta["method"] = extraction.method
+    meta["chars"] = len(extraction.text)
+    meta["tables"] = extraction.tables
+    if extraction.warnings:
+        meta["warnings"] = extraction.warnings[:4]
+    if extraction.ok:
+        meta["_text"] = extraction.text  # 본문은 attachment_text 로 모으고 meta 에는 남기지 않는다
+    else:
+        meta["warning"] = (extraction.warnings[0] if extraction.warnings else "텍스트를 찾지 못했습니다.")
+    return meta
+
+
+def _download(program: NormalizedProgram, attachment: dict[str, str], config: AttachConfig) -> tuple[bytes | None, str, str | None]:
+    url = attachment["url"]
+    cached = _cache_path(program, attachment, config.cache_dir)
+    if cached and cached.exists() and 0 < cached.stat().st_size <= config.max_file_bytes:
+        return cached.read_bytes(), url, None
+
+    errors: list[str] = []
+    for candidate in [url, None]:  # 원래 링크 → (실패 시) 상세 페이지에서 새 링크
+        target = candidate or _fresh_url(program, attachment)
+        if not target:
+            continue
+        try:
+            downloaded = attachments.fetch_attachment(
+                target,
+                max_bytes=config.max_file_bytes,
+                timeout=config.timeout,
+                referer=program.url or None,
+            )
+        except attachments.AttachmentError as error:
+            errors.append(str(error))
+            continue
+        if cached:
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            cached.write_bytes(downloaded.data)
+        return downloaded.data, downloaded.url, None
+    return None, url, " / ".join(errors[:2]) or "첨부를 받지 못했습니다."
+
+
+def _cache_path(program: NormalizedProgram, attachment: dict[str, str], cache_dir: Path | None) -> Path | None:
+    if not cache_dir:
+        return None
+    key = _atch_key(attachment.get("url", "")) or attachment.get("name", "file")
+    digest = hashlib.sha1(f"{program.id}|{key}".encode("utf-8")).hexdigest()[:16]
+    suffix = Path(attachment.get("name") or "file").suffix or ".bin"
+    return Path(cache_dir) / f"{program.source}_{program.source_id}_{digest}{suffix}"
+
+
+_ATCh = re.compile(r"atchFileId=([A-Za-z0-9_]+)")
+_FILE_SN = re.compile(r"fileSn=(\d+)")
+
+
+def _atch_key(url: str) -> str:
+    match = _ATCh.search(url)
+    if not match:
+        return ""
+    sn = _FILE_SN.search(url)
+    return f"{match.group(1)}_{sn.group(1) if sn else '0'}"
+
+
+def _fresh_url(program: NormalizedProgram, attachment: dict[str, str]) -> str | None:
+    """상세 페이지에서 같은 atchFileId·fileSn 의 새 다운로드 링크를 찾는다."""
+    key = _atch_key(attachment.get("url", ""))
+    if not program.url or not key:
+        return None
+    try:
+        request = urllib.request.Request(program.url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            html = response.read().decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001 - 링크 재탐색 실패는 조용히 넘어간다
+        return None
+    atch_id, _, sn = key.partition("_")
+    pattern = re.compile(
+        r'href="([^"]*fileDown\.do\?[^"]*atchFileId=' + re.escape(atch_id) + r'&(?:amp;)?fileSn=' + re.escape(sn) + r'[^"]*)"',
+    )
+    match = pattern.search(html)
+    if not match:
+        return None
+    href = match.group(1).replace("&amp;", "&")
+    if href.startswith("/"):
+        parts = urllib.parse.urlsplit(program.url)
+        href = f"{parts.scheme}://{parts.netloc}{href}"
+    return href

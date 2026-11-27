@@ -10,6 +10,9 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+# 첨부 본문에서 뽑은 텍스트의 저장 길이 한도 — 스냅샷·DB 가 커지지 않게
+MAX_ATTACHMENT_CHARS = 8_000
+
 
 @dataclass
 class NormalizedProgram:
@@ -32,6 +35,9 @@ class NormalizedProgram:
     views: int = 0
     hashtags: list[str] = field(default_factory=list)
     attachments: list[dict[str, str]] = field(default_factory=list)
+    # 공고문 첨부에서 뽑은 본문 텍스트와 추출 정보(형식·방법·글자수·주의)
+    attachment_text: str = ""
+    attachment_meta: list[dict[str, Any]] = field(default_factory=list)
     updated_at: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -43,7 +49,15 @@ class NormalizedProgram:
         data = asdict(self)
         data["id"] = self.id
         data["content_hash"] = self.content_hash()
+        data["attachment_hash"] = self.attachment_hash()
+        if len(data.get("attachment_text") or "") > MAX_ATTACHMENT_CHARS:
+            data["attachment_text"] = data["attachment_text"][:MAX_ATTACHMENT_CHARS].rstrip() + "…"
         return data
+
+    def attachment_hash(self) -> str:
+        """첨부 본문 해시 — 첨부가 바뀌면 2차 가공을 다시 돌리라는 신호."""
+        text = (self.attachment_text or "").strip()
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()[:32] if text else ""
 
     def content_hash(self) -> str:
         """같은 공고를 다시 받아도 같은 값 — 멱등 적재의 기준(제목·기간·요약)."""

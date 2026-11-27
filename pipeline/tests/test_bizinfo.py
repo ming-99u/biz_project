@@ -73,6 +73,46 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(len(ids), len(self.items))
 
 
+class AttachmentIntegrationTest(unittest.TestCase):
+    """수집 단계에서 첨부 본문까지 받는 연동 — 네트워크 없이 enrich 호출만 확인한다."""
+
+    def test_collect_passes_attachment_limit(self):
+        page = {"jsonArray": load_items(), "totCnt": 3}
+        with mock.patch("biz_data.sources.bizinfo.get_json", side_effect=[page]):
+            with mock.patch("biz_data.sources.bizinfo.enrich.enrich") as enrich_mock:
+                with mock.patch.dict("os.environ", {"BIZINFO_API_KEY": "k"}):
+                    programs = Bizinfo().collect(pages=1, attach_limit=2)
+        self.assertEqual(len(programs), 3)
+        enrich_mock.assert_called_once()
+        self.assertEqual(enrich_mock.call_args.kwargs.get("limit"), 2)
+
+    def test_no_attachment_download_without_limit(self):
+        page = {"jsonArray": load_items(), "totCnt": 3}
+        with mock.patch("biz_data.sources.bizinfo.get_json", side_effect=[page]):
+            with mock.patch("biz_data.sources.bizinfo.enrich.enrich") as enrich_mock:
+                with mock.patch.dict("os.environ", {"BIZINFO_API_KEY": "k"}):
+                    Bizinfo().collect(pages=1)
+        enrich_mock.assert_not_called()
+
+    def test_dict_contains_attachment_fields(self):
+        item = load_items()[0]
+        data = Bizinfo().to_normalized(item).to_dict()
+        self.assertEqual(data["attachment_text"], "")
+        self.assertEqual(data["attachment_meta"], [])
+        self.assertEqual(data["attachment_hash"], "")
+        self.assertTrue(data["content_hash"])
+
+    def test_attachment_hash_tracks_text(self):
+        program = Bizinfo().to_normalized(load_items()[0])
+        empty = program.attachment_hash()
+        program.attachment_text = "업체당 최대 5,000만원"
+        filled = program.attachment_hash()
+        self.assertEqual(empty, "")
+        self.assertNotEqual(filled, "")
+        program.attachment_text = "업체당 최대 5,000만원 (수정)"
+        self.assertNotEqual(filled, program.attachment_hash())
+
+
 class FetchTest(unittest.TestCase):
     def test_missing_json_array_raises_without_leaking_key(self):
         with mock.patch("biz_data.sources.bizinfo.get_json", return_value={"reqErr": "인증키 오류"}):

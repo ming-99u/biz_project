@@ -3,11 +3,10 @@
 기업마당 상세 HTML 에는 공고문 전문이 없고 `본문출력파일`(printFlpthNm) 안에 있다.
 형식은 HWPX·PDF·HWP 가 섞여 온다.
 
-  HWPX  = ZIP + OWPML(XML). 표준 라이브러리만으로 정확히 읽는다(가장 흔한 형식).
-  PDF   = pypdf 가 있으면 정확히 읽는다. 없으면 내장 추출기(압축 스트림 + 텍스트 연산자)로
-          시도한다 — 한글 CID 폰트는 글자가 깨질 수 있다.
-  HWP   = 옛 바이너리(OLE) 형식. pyhwp 가 있으면 그것을 쓰고, 없으면 UTF-16 조각을 긁어
-          모은다(부분 추출). 정확한 추출은 `hwp5txt`(pyhwp) 설치를 권한다.
+  HWPX  = ZIP + OWPML(XML). 표는 행/셀 단위로 `값 | 값` 으로 이어 붙인다.
+  PDF   = pypdf 가 있으면 정확히 읽는다. 없으면 내장 추출기(압축 스트림 + 텍스트 연산자).
+  HWP   = 옛 바이너리(OLE). hwp5 모듈의 olefile 레코드 파서가 본문과 **표 내용까지** 읽는다.
+          OLE 구조가 깨졌으면 UTF-16 조각을 긁는 예비 경로로 떨어진다(부분 추출).
 
 추출에 실패해도 예외를 던지지 않고 warnings 에 이유를 남긴다 — 수집 전체가 멈추지 않게.
 """
@@ -16,10 +15,19 @@ from __future__ import annotations
 
 import io
 import re
+import urllib.error
+import urllib.parse
+import urllib.request
 import zipfile
-import zlib
 from dataclasses import dataclass, field
 from xml.etree import ElementTree
+
+from . import hwp5
+
+USER_AGENT = "biz-data/0.2 (+https://mmooaa.com)"
+MAX_TEXT_CHARS = 60_000
+DEFAULT_MAX_BYTES = 8_000_000
+_PRIVATE_USE = re.compile("[\ue000-\uf8ff\U000f0000-\U000ffffd\U00100000-\U0010fffd]")
 
 
 @dataclass
@@ -27,16 +35,28 @@ class Extraction:
     text: str = ""
     method: str = ""
     warnings: list[str] = field(default_factory=list)
+    tables: int = 0
 
     @property
     def ok(self) -> bool:
         return bool(self.text.strip())
 
+    def to_meta(self) -> dict[str, str | int | bool]:
+        return {"method": self.method, "chars": len(self.text), "ok": self.ok}
+
+
+class AttachmentError(RuntimeError):
+    """내려받기 실패 — 메시지에 URL 쿼리(토큰)를 남기지 않는다."""
+
 
 def kind_of(filename: str, data: bytes) -> str:
     name = (filename or "").lower()
     if data[:2] == b"PK":
-        return "hwpx" if name.endswith(".hwpx") or b"Contents/section" in data[:4000] else "zip"
+        if name.endswith(".hwpx"):
+            return "hwpx"
+        if name.endswith(".xlsx") or name.endswith(".docx") or name.endswith(".pptx"):
+            return "ooxml"
+        return "hwpx"
     if data[:5] == b"%PDF-":
         return "pdf"
     if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
@@ -50,19 +70,110 @@ def kind_of(filename: str, data: bytes) -> str:
     return "unknown"
 
 
-def extract_text(filename: str, data: bytes) -> Extraction:
+def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS) -> Extraction:
     kind = kind_of(filename, data)
     if kind == "hwpx":
-        return extract_hwpx(data)
-    if kind == "pdf":
-        return extract_pdf(data)
-    if kind == "hwp":
-        return extract_hwp(data)
-    return Extraction(warnings=[f"지원하지 않는 형식입니다: {filename or '(이름 없음)'}"])
+        result = extract_hwpx(data)
+    elif kind == "pdf":
+        result = extract_pdf(data)
+    elif kind == "hwp":
+        result = extract_hwp(data)
+    elif kind == "ooxml":
+        return Extraction(warnings=[f"공고문이 아닌 문서 형식입니다(엑셀·워드·PPT): {filename}"])
+    else:
+        return Extraction(warnings=[f"지원하지 않는 형식입니다: {filename or '(이름 없음)'}"])
+    if len(result.text) > max_chars:
+        result.text = result.text[:max_chars].rstrip() + "…"
+        result.warnings.append(f"텍스트가 길어 {max_chars:,}자에서 잘랐습니다.")
+    return result
+
+
+# ── 내려받기 ─────────────────────────────────────────────────
+@dataclass
+class Downloaded:
+    name: str
+    data: bytes
+    content_type: str
+    url: str
+
+
+def fetch_attachment(
+    url: str,
+    *,
+    max_bytes: int = DEFAULT_MAX_BYTES,
+    timeout: float = 30,
+    referer: str | None = None,
+) -> Downloaded:
+    """첨부 URL 을 용량·타임아웃 가드 아래 내려받는다.
+
+    * http(s) 만 허용
+    * Content-Length 가 한도를 넘으면 받지 않고 실패
+    * 스트림을 읽는 도중에도 한도를 넘으면 중단
+    * HTML 이 오면(토큰 만료·로그인 페이지) 실패로 본다 — 파일로 착각하지 않게
+    """
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https"):
+        raise AttachmentError(f"http(s) 주소가 아닙니다: {parts.scheme or '(없음)'}")
+    safe = urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/octet-stream, */*;q=0.8"}
+    if referer:
+        headers["Referer"] = referer
+    request = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            declared = response.headers.get("Content-Length")
+            if declared and declared.isdigit() and int(declared) > max_bytes:
+                raise AttachmentError(f"첨부 용량이 큽니다({int(declared):,} bytes > {max_bytes:,}) — {safe}")
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                chunk = response.read(64 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise AttachmentError(f"첨부 용량이 큽니다({max_bytes:,} bytes 초과) — {safe}")
+                chunks.append(chunk)
+            data = b"".join(chunks)
+            content_type = (response.headers.get_content_type() or "").lower()
+            name = _filename_from(response.headers.get("Content-Disposition"), url)
+    except AttachmentError:
+        raise
+    except urllib.error.HTTPError as error:
+        raise AttachmentError(f"첨부 요청이 실패했습니다(HTTP {error.code}) — {safe}") from error
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise AttachmentError(f"첨부 요청이 실패했습니다({type(error).__name__}) — {safe}") from error
+
+    if not data:
+        raise AttachmentError(f"빈 응답입니다 — {safe}")
+    head = data[:2048].lstrip().lower()
+    if head.startswith(b"<!doctype html") or head.startswith(b"<html"):
+        raise AttachmentError(f"파일 대신 HTML 이 왔습니다(토큰 만료 가능) — {safe}")
+    return Downloaded(name=name, data=data, content_type=content_type, url=url)
+
+
+def _filename_from(disposition: str | None, url: str) -> str:
+    if disposition:
+        match = re.search(r"filename\*\s*=\s*UTF-8''([^;]+)", disposition, re.I)
+        if match:
+            return urllib.parse.unquote(match.group(1)).strip('"')
+        match = re.search(r'filename\s*=\s*"?([^";]+)"?', disposition, re.I)
+        if match:
+            raw = match.group(1).strip()
+            try:  # 서버가 EUC-KR 로 보내는 경우가 있다
+                return raw.encode("latin-1").decode("utf-8")
+            except (UnicodeEncodeError, UnicodeDecodeError):
+                return raw
+    path = urllib.parse.urlsplit(url).path
+    return path.rsplit("/", 1)[-1] or "attachment.bin"
 
 
 # ── HWPX ────────────────────────────────────────────────────
 _HWPX_TEXT = re.compile(r"<(?:hp:)?t(?:\s[^>]*)?>(.*?)</(?:hp:)?t>", re.S)
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
 
 
 def extract_hwpx(data: bytes) -> Extraction:
@@ -77,7 +188,9 @@ def extract_hwpx(data: bytes) -> Extraction:
     if not sections:
         return Extraction(warnings=["HWPX 안에 section XML 이 없습니다."])
 
-    chunks: list[str] = []
+    blocks: list[str] = []
+    tables = 0
+    warnings: list[str] = []
     for name in sections:
         raw = archive.read(name)
         try:
@@ -85,20 +198,68 @@ def extract_hwpx(data: bytes) -> Extraction:
         except ElementTree.ParseError:
             # 잘린 XML 이어도 본문 텍스트는 정규식으로 건질 수 있다
             text = _HWPX_TEXT.sub(lambda m: m.group(1), raw.decode("utf-8", errors="replace"))
-            chunks.append(_strip_tags(text))
+            blocks.append(_strip_tags(text))
+            warnings.append("HWPX XML 이 깨져 글자만 긁었습니다.")
             continue
-        paragraphs: list[str] = []
-        for para in root.iter():
-            if para.tag.rsplit("}", 1)[-1] != "p":
-                continue
-            texts = [node.text or "" for node in para.iter() if node.tag.rsplit("}", 1)[-1] == "t"]
-            line = "".join(texts).strip()
-            if line:
-                paragraphs.append(line)
-        chunks.append("\n".join(paragraphs))
+        count = _render_hwpx(root, blocks)
+        tables += count
 
-    text = "\n\n".join(chunk for chunk in chunks if chunk.strip())
-    return Extraction(text=text.strip(), method="hwpx", warnings=[] if text.strip() else ["HWPX 에서 텍스트를 찾지 못했습니다."])
+    text = _join(blocks)
+    if not text:
+        warnings.append("HWPX 에서 텍스트를 찾지 못했습니다.")
+    return Extraction(text=text, method="hwpx", warnings=warnings, tables=tables)
+
+
+def _paragraph_text(element) -> str:
+    """문단의 글자만 — 안에 든 표(셀)의 글자는 표 렌더링에서 따로 다룬다."""
+    parts: list[str] = []
+    for child in element:
+        tag = _local(child.tag)
+        if tag == "tbl":
+            continue
+        if tag == "t":
+            parts.append(child.text or "")
+        else:
+            parts.append(_paragraph_text(child))
+    return "".join(parts)
+
+
+def _render_hwpx(element, blocks: list[str]) -> int:
+    """OWPML 트리를 문서 순서대로 훑어 문단과 표(행=셀 | 셀)를 블록으로 만든다."""
+    tag = _local(element.tag)
+    if tag == "tbl":
+        tables = 1
+        for row in element:
+            if _local(row.tag) != "tr":
+                continue
+            cells = []
+            for cell in row:
+                if _local(cell.tag) != "tc":
+                    continue
+                cell_texts: list[str] = []
+                for child in cell:
+                    if _local(child.tag) in ("subList", "p", "tbl"):
+                        tables += _render_hwpx(child, cell_texts)
+                cells.append(" ".join(text for text in cell_texts if text).strip())
+            while cells and not cells[-1]:
+                cells.pop()
+            if any(cells):
+                blocks.append(" | ".join(cells))
+        return tables
+    if tag == "p":
+        line = _clean_line(_paragraph_text(element))
+        if line:
+            blocks.append(line)
+        # 문단 안에 들어 있는 표는 문단 글자 뒤에 따로 붙인다
+        tables = 0
+        for child in element.iter():
+            if child is not element and _local(child.tag) == "tbl":
+                tables += _render_hwpx(child, blocks)
+        return tables
+    tables = 0
+    for child in element:
+        tables += _render_hwpx(child, blocks)
+    return tables
 
 
 # ── PDF ─────────────────────────────────────────────────────
@@ -116,13 +277,17 @@ def extract_pdf(data: bytes) -> Extraction:
         fallback.warnings.append(f"pypdf 로 읽지 못했습니다({type(error).__name__}).")
         return fallback
 
-    text = "\n\n".join(page for page in pages if page)
-    warnings = ["PDF 텍스트가 거의 없습니다 — 스캔 이미지 PDF일 수 있습니다."] if len(text.strip()) < 20 else []
-    return Extraction(text=text.strip(), method="pypdf", warnings=warnings)
+    text = _join(pages)
+    warnings = []
+    if len(text.strip()) < 20:
+        warnings.append("PDF 텍스트가 거의 없습니다 — 스캔 이미지 PDF일 수 있습니다.")
+    return Extraction(text=text, method="pypdf", warnings=warnings)
 
 
 def _extract_pdf_builtin(data: bytes) -> Extraction:
     """pypdf 없이 — FlateDecode 스트림을 풀어 Tj/TJ 문자열만 모은다(한글 폰트는 깨질 수 있음)."""
+    import zlib
+
     texts: list[str] = []
     for match in re.finditer(rb"stream\r?\n(.*?)endstream", data, re.S):
         chunk = match.group(1).strip(b"\r\n")
@@ -130,9 +295,9 @@ def _extract_pdf_builtin(data: bytes) -> Extraction:
             chunk = zlib.decompress(chunk)
         except zlib.error:
             pass
-        for raw in re.findall(rb"\((?:\\.|[^()\\])*\)", chunk):
+        for raw in re.findall(rb"\((?:\\\\.|[^()\\\\])*\)", chunk):
             value = raw[1:-1]
-            value = re.sub(rb"\\([()\\])", rb"\1", value)
+            value = re.sub(rb"\\\\([()\\\\])", rb"\1", value)
             try:
                 texts.append(value.decode("utf-8"))
             except UnicodeDecodeError:
@@ -150,35 +315,43 @@ _HANGUL = re.compile(r"[가-힣]")
 
 
 def extract_hwp(data: bytes) -> Extraction:
-    try:  # pyhwp 가 있으면 정확하다
-        from hwp5.hwp5txt import TextModel  # type: ignore
-        from hwp5.xmlmodel import Hwp5File  # type: ignore
-    except ImportError:
-        return _extract_hwp_builtin(data)
+    result = hwp5.extract(data)
+    if result.ok:
+        warnings = list(result.warnings)
+        if result.tables:
+            warnings.append(f"표 {result.tables}개를 행 단위로 펼쳐 읽었습니다.")
+        return Extraction(text=result.text, method="hwp5", warnings=warnings, tables=result.tables)
 
-    try:
-        with Hwp5File(io.BytesIO(data)) as hwp:
-            model = TextModel(hwp)
-            text = "\n".join(model.texts())
-        return Extraction(text=text.strip(), method="pyhwp", warnings=[] if text.strip() else ["HWP 에서 텍스트를 찾지 못했습니다."])
-    except Exception as error:
-        fallback = _extract_hwp_builtin(data)
-        fallback.warnings.append(f"pyhwp 로 읽지 못했습니다({type(error).__name__}).")
-        return fallback
+    fallback = _extract_hwp_fragments(data)
+    fallback.warnings = list(result.warnings) + fallback.warnings
+    return fallback
 
 
-def _extract_hwp_builtin(data: bytes) -> Extraction:
-    """UTF-16LE 로 저장된 한글 조각을 긁어 모은다(부분 추출)."""
+def _extract_hwp_fragments(data: bytes) -> Extraction:
+    """OLE 구조가 깨져 레코드를 못 읽을 때 — UTF-16LE 한글 조각을 긁어 모은다(부분 추출)."""
     text = data.decode("utf-16-le", errors="ignore")
-    runs = re.findall(r"[가-힣A-Za-z0-9()\[\]{}.,%~·\-/·\s]{6,}", text)
+    runs = re.findall(r"[가-힣A-Za-z0-9()\[\]{}.,%~·\-\s]{6,}", text)
     cleaned = [re.sub(r"\s{2,}", " ", run).strip() for run in runs]
     cleaned = [run for run in cleaned if len(_HANGUL.findall(run)) >= 2]
     joined = "\n".join(dict.fromkeys(cleaned))
-    return Extraction(
-        text=joined.strip(),
-        method="builtin-hwp",
-        warnings=["HWP 는 부분 추출입니다. 정확히 꺼내려면 pyhwp(hwp5txt)를 설치하세요."],
-    )
+    warnings = ["HWP 본문을 레코드 단위로 읽지 못해 글자 조각만 긁었습니다(부분 추출)."]
+    if not joined.strip():
+        warnings.append("HWP 에서 텍스트를 찾지 못했습니다.")
+    return Extraction(text=joined.strip(), method="builtin-hwp", warnings=warnings)
+
+
+# ── 공통 정리 ────────────────────────────────────────────────
+def _clean_line(text: str) -> str:
+    text = _PRIVATE_USE.sub("", text)
+    text = text.replace("\u00a0", " ").replace("\u3000", " ")
+    text = re.sub(r"[ \t]+", " ", text)
+    return text.strip()
+
+
+def _join(blocks: list[str]) -> str:
+    text = "\n".join(_clean_line(block) for block in blocks if block and block.strip())
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
 
 
 def _strip_tags(text: str) -> str:

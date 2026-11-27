@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .. import config, normalize as n
+from .. import config, enrich, normalize as n
 from ..http import ApiError, get_json
 from ..models import NormalizedProgram
 
@@ -107,7 +107,16 @@ class Bizinfo:
             },
         )
 
-    def collect(self, pages: int = 1, category: str | None = None) -> list[NormalizedProgram]:
+    def collect(
+        self,
+        pages: int = 1,
+        category: str | None = None,
+        *,
+        attach_limit: int = 0,
+        attach_config: enrich.AttachConfig | None = None,
+        progress=None,
+    ) -> list[NormalizedProgram]:
+        """공고 목록 수집. attach_limit>0 이면 그만큼 첨부 본문까지 내려받아 텍스트를 붙인다."""
         out: list[NormalizedProgram] = []
         seen: set[str] = set()
         for page in range(1, pages + 1):
@@ -120,4 +129,6 @@ class Bizinfo:
                 out.append(program)
             if len(items) < PAGE_SIZE or page * PAGE_SIZE >= total:
                 break
+        if attach_limit or attach_config:
+            enrich.enrich(out, config=attach_config, limit=attach_limit, progress=progress)
         return out
