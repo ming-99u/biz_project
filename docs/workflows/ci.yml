@@ -1,0 +1,42 @@
+name: CI
+
+# 코드 검사 — 타입·빌드·테스트. PR 과 main push 에서 돈다.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: 타입 검사
+        run: npm run typecheck
+      - name: 단위 테스트 (계산기·자가진단·상품 데이터·공고)
+        run: npm test
+      - name: 빌드
+        run: npm run build
+
+  pipeline:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 테스트 (표준 라이브러리만 — 키 없이 돈다)
+        run: python -m unittest discover -s tests -v

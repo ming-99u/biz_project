@@ -1,0 +1,269 @@
+/* Astryx 와 같이 쓰는 레이어 순서 — 반드시 tailwind import 보다 위 */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import "tailwindcss";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@config "../tailwind.config.ts";
+
+/* ══════════════════════════════════════════════
+   디자인 토큰 — 사장님 정책자금 알리미
+   흰 바탕 · 남색 글자 · 한 가지 강조색(네이비)으로 숫자를 세운다.
+   표·계산 결과가 주인공이므로 표면은 평평하게, 선은 1px.
+   ══════════════════════════════════════════════ */
+:root {
+  /* 표면 */
+  --bg:              #FFFFFF;
+  --surface:         #FFFFFF;
+  --surface-subtle:  #F6F8FB;
+  --surface-muted:   #EDF1F7;
+
+  /* 텍스트 */
+  --text:            #15223A;
+  --text-muted:      #55637A;
+  --text-subtle:     #66748B;
+
+  /* 경계 */
+  --border:          #E4EAF2;
+  --border-strong:   #C9D3E2;
+
+  /* 강조 — 네이비 한 색 */
+  --accent:          #1E4B8F;
+  --accent-dark:     #163A6E;
+  --accent-soft:     #EEF3FB;
+  --accent-border:   #D3E0F3;
+  --accent-ring:     rgba(30, 75, 143, 0.16);
+
+  /* 의미 색 — 절제해서 상태에만 */
+  --danger:          #B4322A;
+  --danger-soft:     #FDF1EF;
+  --danger-border:   #F5D6D2;
+  --ok:              #1F6B4A;
+  --ok-soft:         #EFF7F2;
+  --ok-border:       #CFE7DA;
+  --warn:            #8A5A12;
+  --warn-soft:       #FDF6E7;
+  --warn-border:     #F0DFB8;
+
+  /* 라운드 */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+
+  /* 그림자 */
+  --shadow-sm: 0 0 0 1px rgba(21, 34, 58, 0.04), 0 1px 2px rgba(21, 34, 58, 0.05);
+  --shadow-md: 0 0 0 1px rgba(21, 34, 58, 0.05), 0 3px 10px rgba(21, 34, 58, 0.07);
+
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* 타입 스케일 */
+  --fs-display: clamp(1.6rem, 2.8vw, 2rem);
+  --fs-h1:      clamp(1.7rem, 3.6vw, 2.2rem);
+  --fs-h2:      1.35rem;
+  --fs-lead:    clamp(0.9375rem, 1.1vw, 1rem);
+  --fs-body:    0.9375rem;
+  --fs-sm:      0.875rem;
+  --fs-xs:      0.8125rem;
+
+  --space-section: clamp(2.5rem, 6vw, 4rem);
+
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+               system-ui, 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.011em;
+}
+
+h1, h2, h3 { letter-spacing: -0.03em; }
+button, [role="button"] { cursor: pointer; }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+/* ── 프리미티브 ─────────────────────────────── */
+/* components 레이어에 둔다 — Tailwind 유틸리티(pr-9·h-7·w-auto)가 이 위에서 값을 덮을 수 있게 */
+@layer components {
+.card {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s var(--ease-smooth), transform 0.18s var(--ease-smooth);
+}
+.card-hover:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
+
+.stat-card {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 12px 14px; border-radius: var(--r-md);
+  background: var(--surface); border: 1px solid var(--border);
+}
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 11px; border-radius: var(--r-md);
+  border: 1px solid var(--border); background: var(--surface);
+  font-size: 13.5px; font-weight: 500; color: var(--text-muted); white-space: nowrap;
+  transition: background-color 0.15s var(--ease-smooth), border-color 0.15s var(--ease-smooth), color 0.15s var(--ease-smooth);
+}
+.chip[aria-pressed="true"], .chip.is-on {
+  background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-dark); font-weight: 700;
+}
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; border: 1px solid transparent; white-space: nowrap;
+}
+.badge-accent { background: var(--accent-soft); color: var(--accent-dark); border-color: var(--accent-border); }
+.badge-ok     { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-border); }
+.badge-warn   { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+.badge-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+.badge-muted  { background: var(--surface-subtle); color: var(--text-muted); border-color: var(--border); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 40px; padding: 0 18px; border-radius: var(--r-md);
+  font-size: 15px; font-weight: 700;
+  transition: background-color 0.15s var(--ease-smooth), border-color 0.15s var(--ease-smooth), opacity 0.15s var(--ease-smooth);
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-dark); }
+.btn-ghost { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.btn-ghost:hover { border-color: var(--border-strong); background: var(--surface-subtle); }
+
+.field {
+  display: flex; flex-direction: column; gap: 6px;
+}
+.field > label { font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); }
+.field > p.hint { font-size: var(--fs-xs); color: var(--text-subtle); }
+
+.input, .select {
+  height: 42px; width: 100%;
+  border-radius: var(--r-md); border: 1px solid var(--border);
+  background: var(--surface); font-size: 15px; color: var(--text);
+  transition: border-color 0.15s var(--ease-smooth), box-shadow 0.15s var(--ease-smooth);
+}
+.input { padding: 0 12px; }
+.select { padding: 0 10px; }
+.input::placeholder { color: var(--text-subtle); }
+.input:focus, .select:focus {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.lead {
+  font-size: var(--fs-lead); line-height: 1.7; color: var(--text-muted);
+  text-wrap: pretty; max-width: 52ch;
+}
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-subtle);
+}
+.section-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 16px;
+}
+.section-head h2 { font-size: var(--fs-h2); font-weight: 700; letter-spacing: -0.03em; }
+
+.figure-inline { font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -0.03em; color: var(--text); }
+
+/* 표 — 가로 스크롤은 표만 (화면 전체가 흔들리지 않게) */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.data-table thead th {
+  background: var(--surface-subtle); color: var(--text-muted); font-weight: 700; white-space: nowrap;
+  position: sticky; top: 0; z-index: 1;
+}
+.data-table tbody tr:hover { background: #FBFCFE; }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 본문 폭 */
+}
+
+.shell { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+.shell-narrow { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+
+/* ── 플로팅 이동 버튼 (오른쪽 아래, 반투명) ─────────────────
+   ↑·↓ 두 개. 휴대폰 하단 메뉴(.mobile-nav)와 겹치지 않도록 그 위로 띄운다.
+   본문 글자를 덮으므로 반투명 유리(blur)로 두고, 손이 닿으면 진해진다.
+   인쇄에는 두지 않는다. */
+.float-scroll {
+  position: fixed; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 45;
+  display: flex; flex-direction: column; gap: 2px; padding: 4px;
+  border-radius: 999px; border: 1px solid rgba(201, 211, 226, 0.55);
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: 0 4px 16px rgba(21, 34, 58, 0.10);
+  transition: background-color 0.18s var(--ease-smooth), border-color 0.18s var(--ease-smooth), opacity 0.18s var(--ease-smooth);
+  opacity: 0.92;
+}
+.float-scroll:hover, .float-scroll:focus-within, .float-scroll:active {
+  background: rgba(255, 255, 255, 0.95); border-color: var(--border); opacity: 1;
+}
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  .float-scroll { background: rgba(255, 255, 255, 0.95); }
+}
+@media (min-width: 768px) { .float-scroll { right: 18px; bottom: 24px; } }
+@media print { .float-scroll { display: none; } }
+
+/* ── 휴대폰 하단 메뉴 ───────────────────────── */
+.mobile-nav { display: none; }
+@media (max-width: 767px) {
+  .mobile-nav {
+    display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+    background: #fffffffa; border-top: 1px solid var(--border);
+    justify-content: space-around; padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  }
+  .mobile-nav a {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 12px; color: var(--text-subtle); min-width: 0; flex: 1 1 0;
+  }
+  .mobile-nav a > span { font-size: 20px; line-height: 24px; }
+  .mobile-nav a[aria-current] { color: var(--accent); font-weight: 700; }
+  body { padding-bottom: 64px; }
+}
+
+/* ── 계산기 결과 ────────────────────────────── */
+@layer components {
+.result-hero {
+  border-radius: var(--r-lg); border: 1px solid var(--accent-border);
+  background: linear-gradient(180deg, #F7FAFF 0%, var(--surface) 100%);
+  padding: 20px;
+}
+.result-value { font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.result-label { font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); }
+}
+
+/* ── 스킵 링크 ──────────────────────────────── */
+.skip-link { position: fixed; top: -80px; left: 16px; z-index: 100; padding: 12px 20px; background: white; color: var(--accent-dark); }
+.skip-link:focus { top: 8px; }
+
+/* ── prose (정책 페이지·해설) ───────────────── */
+.prose { color: var(--text-muted); line-height: 1.8; font-size: var(--fs-body); }
+.prose h2 { font-size: 1.2rem; font-weight: 700; color: var(--text); margin: 2rem 0 0.6rem; }
+.prose h3 { font-size: 1.02rem; font-weight: 700; color: var(--text); margin: 1.5rem 0 0.4rem; }
+.prose p { margin-bottom: 0.9rem; }
+.prose ul { list-style: disc; padding-left: 1.25rem; margin-bottom: 0.9rem; }
+.prose ol { list-style: decimal; padding-left: 1.25rem; margin-bottom: 0.9rem; }
+.prose li { margin-bottom: 0.25rem; }
+.prose a { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; }
+.prose table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); margin: 1rem 0 1.4rem; }
+.prose th, .prose td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+.prose th { background: var(--surface-subtle); color: var(--text); }

@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare Worker — biz_project. 도메인은 아직 붙이지 않는다(사용자가 mmooaa.com 구매 후).
+  // 붙일 때: 아래 routes 의 주석을 풀고 `npm run cf:deploy` → Cloudflare 대시보드에서 도메인 확인.
+  "name": "biz-project",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "biz-project" }],
+  // "routes": [{ "pattern": "biz.mmooaa.com", "custom_domain": true }],
+  // ISR 결과 보관
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "biz-project-inc-cache" }],
+  // ISR 시간 기반 재생성 큐
+  "durable_objects": {
+    "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+  "observability": { "enabled": true },
+  "env": {
+    // 미리보기 Worker — main 이 아닌 브랜치 push 때 배포 (시크릿·캐시를 운영과 분리)
+    "preview": {
+      "name": "biz-project-preview",
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "biz-project-preview" }],
+      "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "biz-project-inc-cache-preview" }],
+      "durable_objects": {
+        "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }]
+    }
+  }
+}

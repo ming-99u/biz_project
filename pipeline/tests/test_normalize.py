@@ -1,0 +1,93 @@
+"""1차 가공 규칙 — HTML·기간·지역·상태."""
+
+from __future__ import annotations
+
+import datetime as dt
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+
+from biz_data import normalize as n  # noqa: E402
+
+
+class CleanTest(unittest.TestCase):
+    def test_html_to_text_keeps_paragraphs(self):
+        html = "<p>한국도로공사는 <b>청년창업자</b>를 모집합니다.</p><p><br></p><p>☞ 창업 7년 이내</p>"
+        text = n.html_to_text(html)
+        self.assertIn("청년창업자를 모집합니다", text)
+        self.assertIn("창업 7년 이내", text)
+        self.assertNotIn("<p>", text)
+        self.assertNotIn("\n\n\n", text)
+
+    def test_html_to_text_unescapes_entities(self):
+        self.assertEqual(n.html_to_text("A&amp;B&nbsp;씨"), "A&B 씨")
+
+    def test_html_to_text_limit(self):
+        text = n.html_to_text("<p>" + "가" * 100 + "</p>", limit=20)
+        self.assertEqual(len(text), 20)
+        self.assertTrue(text.endswith("…"))
+
+    def test_clean_collapses_whitespace(self):
+        self.assertEqual(n.clean("  가   나\n다 "), "가 나 다")
+        self.assertEqual(n.clean(None), "")
+
+
+class PeriodTest(unittest.TestCase):
+    def test_range(self):
+        self.assertEqual(n.parse_period("2026-11-25 ~ 2026-12-07"), ("2026-11-25", "2026-12-07"))
+
+    def test_dot_and_slash(self):
+        self.assertEqual(n.parse_period("2026.11.25 ~ 2026.12.07"), ("2026-11-25", "2026-12-07"))
+        self.assertEqual(n.parse_period("2026/11/25~2026/12/07"), ("2026-11-25", "2026-12-07"))
+
+    def test_one_side(self):
+        self.assertEqual(n.parse_period("~ 2026-12-07"), (None, "2026-12-07"))
+        self.assertEqual(n.parse_period("2026-11-25 ~"), ("2026-11-25", None))
+
+    def test_no_date(self):
+        self.assertEqual(n.parse_period("예산 소진시까지"), (None, None))
+        self.assertEqual(n.parse_period(""), (None, None))
+
+    def test_status(self):
+        today = dt.date(2026, 11, 27)
+        self.assertEqual(n.recruit_status("2026-11-01", "2026-12-31", today), "open")
+        self.assertEqual(n.recruit_status("2026-11-01", "2026-11-30", today), "soon")
+        self.assertEqual(n.recruit_status("2026-10-01", "2026-11-26", today), "closed")
+        self.assertEqual(n.recruit_status(None, None, today), "unknown")
+        # 시작 전이 먼 날이면 아직 상태를 모른다(마감 임박 아님)
+        self.assertEqual(n.recruit_status("2027-01-05", None, today), "unknown")
+
+
+class RegionTest(unittest.TestCase):
+    def test_all_sido_is_national(self):
+        tags = ["창업"] + n.SIDO
+        self.assertEqual(n.region_from_hashtags(tags), "전국")
+
+    def test_no_region_tag_is_national(self):
+        self.assertEqual(n.region_from_hashtags(["금융", "소상공인"]), "전국")
+
+    def test_single_region(self):
+        self.assertEqual(n.region_from_hashtags(["대구", "금융"]), "대구")
+
+    def test_jeonnam_gwangju_alias(self):
+        self.assertEqual(n.region_from_hashtags(["전남광주"]), "광주·전남")
+
+    def test_two_regions_ordered(self):
+        self.assertEqual(n.region_from_hashtags(["경기", "서울"]), "서울·경기")
+
+
+class HashtagTest(unittest.TestCase):
+    def test_split(self):
+        self.assertEqual(n.split_hashtags("창업,서울,#청년"), ["창업", "서울", "청년"])
+
+    def test_views(self):
+        self.assertEqual(n.views("2976"), 2976)
+        self.assertEqual(n.views("-3"), 0)
+        self.assertEqual(n.views(None), 0)
+        self.assertEqual(n.views("abc"), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

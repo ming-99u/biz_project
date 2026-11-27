@@ -1,0 +1,79 @@
+// 지원사업 공고 데이터·필터 — 커밋된 스냅샷이 화면이 기대하는 모양인지.
+const assert = require("node:assert/strict");
+const { load } = require("./_load.cjs");
+
+const programs = load("programs");
+
+(async () => {
+  const all = await programs.getPrograms();
+  assert.ok(all.length >= 100, `공고가 ${all.length}건뿐 — 수집 스냅샷을 확인하세요`);
+
+  // 필수 필드와 타입
+  for (const program of all) {
+    assert.ok(program.id.includes(":"), `${program.id}: id 는 '출처:원문ID'`);
+    assert.ok(program.name && program.name.length > 2, `${program.id}: 이름`);
+    assert.ok(program.url.startsWith("https://"), `${program.id}: 원문 URL`);
+    assert.ok(["bizinfo", "kstartup"].includes(program.source), `${program.id}: 출처`);
+    assert.ok(typeof program.views === "number");
+    assert.ok(Array.isArray(program.hashtags));
+    assert.ok(Array.isArray(program.attachments));
+    assert.ok(!/<[a-z/][^>]*>/i.test(program.summary), `${program.id}: 요약에 HTML 태그가 남으면 안 된다`);
+    for (const key of ["apply_start", "apply_end"]) {
+      if (program[key] !== null) assert.match(program[key], /^\d{4}-\d{2}-\d{2}$/, `${program.id}: ${key}`);
+    }
+  }
+
+  assert.equal(new Set(all.map((p) => p.id)).size, all.length, "공고 id 는 유일해야 한다");
+
+  // 조회수 큰 순
+  for (let i = 1; i < all.length; i += 1) {
+    assert.ok(all[i - 1].views >= all[i].views, "조회수 내림차순이어야 한다");
+  }
+
+  // 상세 찾기
+  const first = all[0];
+  assert.ok(await programs.getProgram(first.id), "id 로 상세를 찾는다");
+  assert.ok(await programs.getProgram(first.source_id), "원문 ID 로도 찾는다");
+  assert.equal(await programs.getProgram("없는공고:123"), undefined);
+
+  // 분야 필터
+  const category = all[0].category;
+  const byCategory = programs.filterPrograms(all, { category }, "2026-11-27");
+  assert.ok(byCategory.length > 0);
+  assert.ok(byCategory.every((p) => p.category === category));
+
+  // 지역 필터 — '전국' 은 정확히 전국만
+  const national = programs.filterPrograms(all, { region: "전국" }, "2026-11-27");
+  assert.ok(national.every((p) => p.region === "전국"));
+
+  // 검색어
+  const keyword = first.name.slice(0, 4);
+  const searched = programs.filterPrograms(all, { q: keyword }, "2026-11-27");
+  assert.ok(searched.length > 0, `'${keyword}' 검색 결과가 있어야 한다`);
+
+  // 상태 필터
+  const openOnly = programs.filterPrograms(all, { status: "open" }, "2026-11-27");
+  assert.ok(openOnly.every((p) => programs.statusOf(p, "2026-11-27") === "open"));
+
+  // 상태 계산
+  assert.equal(programs.statusOf({ apply_start: "2026-11-01", apply_end: "2026-12-31" }, "2026-11-27"), "open");
+  assert.equal(programs.statusOf({ apply_start: "2026-11-01", apply_end: "2026-11-30" }, "2026-11-27"), "soon");
+  assert.equal(programs.statusOf({ apply_start: "2026-10-01", apply_end: "2026-11-20" }, "2026-11-27"), "closed");
+  assert.equal(programs.statusOf({ apply_start: null, apply_end: null }, "2026-11-27"), "unknown");
+  assert.equal(programs.daysLeft("2026-11-30", "2026-11-27"), 3);
+  assert.equal(programs.daysLeft(null), null);
+
+  // 기간 문구
+  assert.equal(programs.periodText({ apply_start: "2026-11-01", apply_end: "2026-11-30" }), "2026-11-01 ~ 2026-11-30");
+  assert.match(programs.periodText({ apply_start: null, apply_end: null }), /기간 확인/);
+
+  // 분야·지역 목록
+  const facets = programs.facets(all);
+  assert.ok(facets.categories.length >= 3);
+  assert.equal(facets.regions[0], "전국", "지역 목록은 전국이 먼저");
+
+  console.log(`programs.test.cjs 통과 (${all.length}건)`);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

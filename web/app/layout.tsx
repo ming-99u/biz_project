@@ -1,0 +1,157 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import "./globals.css";
+import AstryxProviders from "@/components/AstryxProviders";
+import NavBar from "@/components/NavBar";
+import FloatingNav from "@/components/FloatingNav";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, TRUST_PAGES, ADSENSE_CLIENT, FUNDS_CHECKED } from "@/lib/site";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${SITE_NAME} — 정책자금 18개 상품 금리 비교·상환 계산`,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  keywords: [
+    "소상공인 정책자금",
+    "소진공 정책자금",
+    "정책자금 금리",
+    "일반경영안정자금",
+    "대환대출",
+    "소상공인 대출",
+    "지원사업 공고",
+    "기업마당",
+  ],
+  applicationName: SITE_NAME,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "ko_KR",
+    siteName: SITE_NAME,
+    url: SITE_URL,
+    title: `${SITE_NAME} — 정책자금 금리 비교와 상환 계산`,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION },
+  robots: { index: true, follow: true },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }], shortcut: "/icon.svg" },
+  verification: {
+    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION && { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }),
+    ...(process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION && {
+      other: { "naver-site-verification": process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION },
+    }),
+  },
+};
+
+const SITE_JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}#org`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      description: SITE_DESCRIPTION,
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      inLanguage: "ko-KR",
+      publisher: { "@id": `${SITE_URL}#org` },
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${SITE_URL}/programs?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    },
+  ],
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="ko">
+      <head>
+        <meta name="google-adsense-account" content={ADSENSE_CLIENT || undefined} />
+        {ADSENSE_CLIENT ? (
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
+            crossOrigin="anonymous"
+          />
+        ) : null}
+        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+        />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSON_LD) }} />
+      </head>
+      <body className="bg-[var(--bg)] text-[var(--text)] antialiased">
+        <a href="#main-content" className="skip-link">
+          본문으로 바로 가기
+        </a>
+        <AstryxProviders>
+          <NavBar />
+          <main id="main-content">{children}</main>
+
+          <footer className="mt-20 border-t border-[var(--border)] bg-white">
+            <div className="shell py-10">
+              <div className="grid gap-8 sm:grid-cols-3">
+                <div>
+                  <p className="mb-2 flex items-center gap-2 text-[14px] font-extrabold">
+                    <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-[7px] rounded-bl-[2px] bg-[var(--accent)] text-[11px] text-white">
+                      ₩
+                    </span>
+                    {SITE_NAME}
+                  </p>
+                  <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
+                    소상공인 정책자금의 금리·한도를 비교하고 상환액을 계산해, 빌리기 전에 판단할 수 있게 돕습니다.
+                  </p>
+                  <p className="mt-2 text-[12.5px] text-[var(--text-subtle)]">
+                    © {new Date().getFullYear()} {SITE_NAME} · 공식 정부 사이트가 아닙니다
+                  </p>
+                </div>
+
+                <div>
+                  <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--text-subtle)]">바로가기</p>
+                  <ul className="space-y-2 text-[13.5px]">
+                    <li><Link href="/funds" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">정책자금 금리 비교</Link></li>
+                    <li><Link href="/calculator/repay" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">상환 계산기</Link></li>
+                    <li><Link href="/calculator/refinance" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">대환대출 절감 계산기</Link></li>
+                    <li><Link href="/me" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">3분 자가진단</Link></li>
+                    <li><Link href="/programs" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">지원사업 공고</Link></li>
+                  </ul>
+                </div>
+
+                <div>
+                  <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--text-subtle)]">사이트 정보</p>
+                  <ul className="space-y-2 text-[13.5px]">
+                    {TRUST_PAGES.map((page) => (
+                      <li key={page.href}>
+                        <Link href={page.href} className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">
+                          {page.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-[12px] leading-relaxed text-[var(--text-subtle)]">
+                    정책자금 금리 기준일 {FUNDS_CHECKED} · 출처: 소상공인시장진흥공단
+                  </p>
+                </div>
+              </div>
+
+              <p className="mt-8 border-t border-[var(--border)] pt-6 text-center text-[12.5px] leading-relaxed text-[var(--text-subtle)]">
+                본 사이트는 공공데이터를 활용한 정보 제공 서비스이며, 소상공인시장진흥공단·중소벤처기업부의 공식 사이트가 아닙니다.
+                대출 가능 여부와 실제 금리·한도는 심사 결과에 따라 달라집니다.
+              </p>
+            </div>
+          </footer>
+          <FloatingNav />
+        </AstryxProviders>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,55 @@
+name: 매일 공고 수집
+
+# 매일 07:40 KST(22:40 UTC 전날) 기업마당 공고를 받아 web/data/programs.json 을 갱신한다.
+# 파일이 바뀌면 커밋·푸시 → cloudflare-deploy 가 이어서 배포한다.
+# 필요 시크릿: BIZINFO_API_KEY (기업마당). GOV_API_KEY 는 K-Startup 까지 받을 때.
+on:
+  schedule:
+    - cron: "40 22 * * *"
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: "받을 페이지 수 (한 페이지 100건)"
+        required: false
+        default: "3"
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 수집·정리
+        env:
+          PYTHONPATH: src
+          BIZINFO_API_KEY: ${{ secrets.BIZINFO_API_KEY }}
+          GOV_API_KEY: ${{ secrets.GOV_API_KEY }}
+        run: |
+          set -euo pipefail
+          python -m biz_data collect --source bizinfo --pages "${{ github.event.inputs.pages || '3' }}" --limit 120 --out ../web/data/programs.json
+
+      - name: 바뀐 것이 있으면 커밋
+        run: |
+          cd ..
+          if git diff --quiet -- web/data/programs.json; then
+            echo "변경 없음"
+            exit 0
+          fi
+          git config user.name "biz-collect-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/data/programs.json
+          git commit -m "chore(data): 공고 스냅샷 갱신 $(date -u +%Y-%m-%d)"
+          git push

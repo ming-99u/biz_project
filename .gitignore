@@ -1,0 +1,38 @@
+# 의존성
+node_modules/
+.pnp
+.pnp.js
+
+# 빌드 산출물
+.next/
+.next-*/
+.open-next/
+.wrangler/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# 환경변수 — 키는 절대 커밋하지 않는다
+.env
+.env.*
+!.env.example
+
+# 파이썬
+__pycache__/
+*.py[cod]
+.venv/
+.uv/
+*.egg-info/
+.pytest_cache/
+
+# 수집 산출물 (필요한 것만 커밋한다)
+pipeline/out/
+pipeline/tmp/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 로그
+*.log

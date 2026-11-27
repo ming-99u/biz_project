@@ -1,0 +1,253 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getProgram, getPrograms, periodText, statusOf, daysLeft, STATUS_LABEL, Program } from "@/lib/programs";
+import { SITE_URL } from "@/lib/site";
+import { FUNDS_CHECKED } from "@/lib/site";
+
+interface PageProps {
+  params: Promise<{ id: string }>;
+}
+
+/** 빌드 시 커밋된 스냅샷으로 상세 페이지를 미리 만든다(색인·속도). 없는 id 는 요청 때 만든다. */
+export async function generateStaticParams() {
+  const programs = await getPrograms();
+  return programs.slice(0, 120).map((program) => ({ id: program.id }));
+}
+
+export const dynamicParams = true;
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  const program = await getProgram(decodeURIComponent(id));
+  if (!program) return { title: "공고를 찾을 수 없습니다" };
+  const description = (program.summary || program.target || program.name).slice(0, 150);
+  return {
+    title: program.name,
+    description,
+    alternates: { canonical: `/programs/${encodeURIComponent(program.id)}` },
+    openGraph: { title: program.name, description, type: "article", url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}` },
+  };
+}
+
+function paragraphs(text: string): string[] {
+  return text
+    .split(/\n{2,}|\r\n\r\n/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+}
+
+export default async function ProgramDetailPage({ params }: PageProps) {
+  const { id } = await params;
+  const program = await getProgram(decodeURIComponent(id));
+  if (!program) notFound();
+
+  const status = statusOf(program);
+  const left = daysLeft(program.apply_end);
+  const related = (await getPrograms())
+    .filter((item: Program) => item.id !== program.id && item.category === program.category)
+    .slice(0, 4);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "홈", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "지원사업 공고", item: `${SITE_URL}/programs` },
+          { "@type": "ListItem", position: 3, name: program.name, item: `${SITE_URL}/programs/${encodeURIComponent(program.id)}` },
+        ],
+      },
+      {
+        "@type": "GovernmentService",
+        name: program.name,
+        description: program.summary || program.target,
+        url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
+        provider: { "@type": "GovernmentOrganization", name: program.provider || "대한민국 정부" },
+        areaServed: program.region,
+        serviceType: program.category || "지원사업",
+      },
+    ],
+  };
+
+  return (
+    <div className="shell py-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+
+      <nav aria-label="위치" className="text-[12.5px] text-[var(--text-subtle)]">
+        <Link href="/" className="hover:underline">홈</Link>
+        <span aria-hidden="true"> › </span>
+        <Link href="/programs" className="hover:underline">지원사업 공고</Link>
+      </nav>
+
+      <header className="mt-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`badge ${status === "soon" ? "badge-danger" : status === "open" ? "badge-ok" : "badge-muted"}`}>
+            {STATUS_LABEL[status]}
+            {status === "soon" && left !== null ? ` D-${left}` : ""}
+          </span>
+          <span className="badge badge-muted">{program.category || "분야"}</span>
+          {program.subcategory ? <span className="badge badge-muted">{program.subcategory}</span> : null}
+          <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
+        </div>
+        <h1 className="mt-2 max-w-3xl text-[clamp(1.5rem,3.2vw,2rem)] font-extrabold leading-snug tracking-[-0.035em]">{program.name}</h1>
+        <p className="mt-1.5 text-[13.5px] text-[var(--text-muted)]">
+          {program.provider}
+          {program.agency ? ` · ${program.agency}` : ""}
+        </p>
+      </header>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+        <div className="min-w-0">
+          {/* 핵심 정보 */}
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <div className="stat-card">
+              <dt className="text-[12px] font-bold text-[var(--text-subtle)]">신청 기간</dt>
+              <dd className="text-[14px] font-extrabold">{periodText(program)}</dd>
+            </div>
+            <div className="stat-card">
+              <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 대상</dt>
+              <dd className="text-[14px] font-extrabold">{program.target || "공고문 확인"}</dd>
+            </div>
+          </dl>
+
+          {program.target ? (
+            <section className="mt-6">
+              <h2 className="text-[16px] font-extrabold">지원 대상</h2>
+              <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-[var(--text-muted)]">{program.target}</p>
+            </section>
+          ) : null}
+
+          {program.summary ? (
+            <section className="mt-6">
+              <h2 className="text-[16px] font-extrabold">사업 개요</h2>
+              <div className="prose mt-2">
+                {paragraphs(program.summary).map((paragraph) => (
+                  <p key={paragraph.slice(0, 40)}>{paragraph}</p>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {program.apply_method ? (
+            <section className="mt-6">
+              <h2 className="text-[16px] font-extrabold">신청 방법</h2>
+              <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-[var(--text-muted)]">{program.apply_method}</p>
+            </section>
+          ) : null}
+
+          {program.attachments.length > 0 ? (
+            <section className="mt-6">
+              <h2 className="text-[16px] font-extrabold">공고문 첨부</h2>
+              <ul className="mt-2 space-y-1.5">
+                {program.attachments.map((file) => (
+                  <li key={file.name}>
+                    <a
+                      href={file.url}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--accent-dark)] underline underline-offset-2"
+                    >
+                      {file.name}
+                      <span className="text-[11.5px] font-normal text-[var(--text-subtle)]">(기업마당 원문 파일)</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-[12px] text-[var(--text-subtle)]">세부 자격·서류는 첨부 공고문에 있습니다. 접수 전에 꼭 확인하세요.</p>
+            </section>
+          ) : null}
+
+          {program.hashtags.length > 0 ? (
+            <section className="mt-6">
+              <h2 className="text-[15px] font-extrabold">키워드</h2>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {program.hashtags.slice(0, 20).map((tag) => (
+                  <li key={tag}>
+                    <Link href={`/programs?q=${encodeURIComponent(tag)}`} className="chip h-7 text-[12px]">
+                      #{tag}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {related.length > 0 ? (
+            <section className="mt-8">
+              <div className="section-head">
+                <h2>같은 분야 공고</h2>
+                <Link href={`/programs?category=${encodeURIComponent(program.category)}`} className="text-[12.5px] font-semibold text-[var(--accent-dark)]">
+                  {program.category} 전체 →
+                </Link>
+              </div>
+              <ul className="grid gap-2">
+                {related.map((item) => (
+                  <li key={item.id}>
+                    <Link href={`/programs/${encodeURIComponent(item.id)}`} className="block text-[13.5px] font-semibold hover:underline">
+                      {item.name}
+                    </Link>
+                    <p className="text-[12px] text-[var(--text-subtle)]">{periodText(item)}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+
+        {/* 사이드 */}
+        <aside className="space-y-3 lg:sticky lg:top-20">
+          <div className="card border border-[var(--accent-border)] bg-[var(--accent-soft)] p-4">
+            <p className="text-[13.5px] font-extrabold">이 공고, 내가 받을 수 있을까?</p>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+              업종·매출·신용점수를 넣으면 정책자금 18개 상품 중 가능한 것과 제외 사유를 알려 드립니다.
+            </p>
+            <Link href="/me" className="btn btn-primary mt-3 h-9 w-full text-[13.5px]">3분 자가진단</Link>
+          </div>
+
+          <div className="card border border-[var(--border)] p-4">
+            <p className="text-[13px] font-bold text-[var(--text-subtle)]">원문</p>
+            <a
+              href={program.url}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="mt-1 inline-block text-[13.5px] font-bold text-[var(--accent-dark)] underline underline-offset-2"
+            >
+              기업마당에서 원문 보기 ↗
+            </a>
+            {program.contact ? (
+              <>
+                <p className="mt-3 text-[13px] font-bold text-[var(--text-subtle)]">문의처</p>
+                <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.contact}</p>
+              </>
+            ) : null}
+          </div>
+
+          <div className="card border border-[var(--border)] p-4">
+            <p className="text-[13px] font-bold text-[var(--text-subtle)]">확인 정보</p>
+            <ul className="mt-1 space-y-1 text-[12.5px] text-[var(--text-muted)]">
+              <li>· 출처: {program.source === "bizinfo" ? "기업마당(중소벤처기업부)" : program.source}</li>
+              <li>· 공고번호: {program.source_id}</li>
+              {program.updated_at ? <li>· 원문 수정: {program.updated_at}</li> : null}
+              <li>· 정리 기준일: {FUNDS_CHECKED}</li>
+            </ul>
+            <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--text-subtle)]">
+              본 페이지는 공고를 요약한 것이며 공식 공고문이 아닙니다. 접수·자격 판단은 원문과 담당 기관 안내를 따르세요.
+            </p>
+          </div>
+
+          <div className="card border border-[var(--border)] p-4">
+            <p className="text-[13px] font-bold text-[var(--text-subtle)]">자금을 빌린다면</p>
+            <ul className="mt-1.5 space-y-1.5 text-[13px]">
+              <li><Link href="/funds" className="font-semibold text-[var(--accent-dark)] hover:underline">18개 상품 금리 비교</Link></li>
+              <li><Link href="/calculator/repay" className="font-semibold text-[var(--accent-dark)] hover:underline">월 상환액 계산</Link></li>
+              <li><Link href="/calculator/refinance" className="font-semibold text-[var(--accent-dark)] hover:underline">대환 절감 계산</Link></li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

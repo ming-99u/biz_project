@@ -1,0 +1,38 @@
+# 이 저장소에서 일할 때
+
+사장님 정책자금 알리미 — 소상공인 정책자금 **금리 비교·상환 계산·대환 절감·자격 진단** 사이트.
+사용자(강민구)의 개인 프로젝트이고, 목적은 애드센스 광고 수익이다. 방향 결정은 사용자가, 구현·검증은 에이전트가 맡는다.
+
+## 절대 규칙
+
+1. **도메인을 코드에 쓰지 않는다.** `NEXT_PUBLIC_SITE_URL`(기본 `https://mmooaa.com`)만 바꾸면 모든 절대 주소가 따라오게 유지한다. `lib/site.ts` 를 거치지 않는 절대 URL 을 만들지 않는다.
+2. **시크릿을 코드·데이터·로그에 남기지 않는다.** `BIZINFO_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CLOUDFLARE_API_TOKEN` 등은 환경변수/Secrets 로만. 예외 메시지에도 키를 넣지 않는다(`pipeline/src/biz_data/http.py` 의 redact 참고).
+3. **Supabase 는 gov_project 와 공유한다.** 모든 테이블·함수는 `biz_` 접두사. `gov_project` 의 기존 테이블(`programs`, `community_posts`, `refine_rules`, `profiles` …)을 만들거나 고치거나 지우는 SQL 금지 — 격리가 이 저장소의 전제다.
+4. **숫자는 근거와 함께.** 금리·한도는 공식 금리표/공고에서 옮기고 `FUNDS_EFFECTIVE_FROM`·확인일을 함께 갱신한다. 확인하지 못한 값은 비워 두고 화면에서 "공고 확인"으로 표시한다(추측값 금지).
+5. **금융 정보 주의.** 승인·수익 보장 문구 금지, 대출 중개·대행 금지, 공고문 원문 통째 복제 금지, 계산 결과에는 "심사에 따라 달라진다"는 한계를 적는다.
+
+## 작업 규칙
+
+- 톤: 사장님이 읽는 한국어. 짧고 구체적으로, 숫자를 먼저. "~해요"체. AI 티 나는 상투구·이모지 남발 금지.
+- 화면을 바꾸면 `npm run typecheck`·`npm test`·`npm run build` 를 통과시킨다.
+- 계산 로직(`lib/loan.ts`)·진단 규칙(`lib/self-check.ts`)·상품 데이터(`lib/funds.ts`)를 바꾸면 `web/tests/` 의 해당 테스트를 함께 고친다.
+- 수집 파이프라인을 바꾸면 `pipeline/tests/` 를 돌린다(키 없이 돈다).
+- 워크플로 파일(`.github/workflows/`)은 GitHub App 권한상 푸시가 막힐 수 있다. 그때는 사용자가 GitHub 웹에서 직접 넣도록 파일 경로와 클릭 순서를 안내한다.
+- 커밋은 작게, 메시지는 `feat:`, `fix:`, `docs:`, `chore(data):` 접두사.
+
+## 데이터 흐름
+
+```
+기업마당 API ──(pipeline/src/biz_data)──> web/data/programs.json ──(빌드)──> /programs
+                                              │
+                                              └──(Secrets 있을 때)──> Supabase biz_programs ──> lib/programs.ts
+정책자금 금리표(분기 1회 수동) ──> web/lib/funds.ts ──> /funds · /me · /calculator
+```
+
+## 자주 쓰는 명령
+
+```bash
+cd web && npm test          # 5개 테스트 파일
+cd web && npm run typecheck && npm run build
+cd pipeline && python -m unittest discover -s tests -v
+```

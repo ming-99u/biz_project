@@ -1,0 +1,59 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import RefinanceCalculator from "@/components/RefinanceCalculator";
+import { SITE_URL } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: "대환대출 절감 계산기 — 4.50%로 갈아타면 얼마 아끼나",
+  description:
+    "고금리 대출을 소상공인 정책 대환대출(연 4.50% 고정)로 바꿨을 때 월 납부액과 총 이자가 얼마나 줄어드는지 계산하세요. 중도상환수수료와 손익분기 개월도 함께 보여 줍니다.",
+  alternates: { canonical: "/calculator/refinance" },
+};
+
+export default function RefinancePage() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "대환대출 절감 계산기",
+    applicationCategory: "FinanceApplication",
+    operatingSystem: "Web",
+    url: `${SITE_URL}/calculator/refinance`,
+    description: "고금리 대출을 정책 대환대출로 바꿨을 때의 이자 절감액을 계산합니다.",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "KRW" },
+  };
+
+  return (
+    <div className="shell py-10">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <p className="eyebrow">계산기</p>
+      <h1 className="mt-2 text-[clamp(1.6rem,3.4vw,2.1rem)] font-extrabold tracking-[-0.04em]">대환대출 절감 계산기</h1>
+      <p className="lead mt-3">
+        지금 갚고 있는 고금리 대출과 4.50% 정책 대환대출을 같은 기간으로 비교합니다. 월 납부액과 총 이자가 얼마나 줄어드는지,
+        중도상환수수료까지 넣어 순이익을 계산하세요.
+      </p>
+
+      <section className="mt-7">
+        <RefinanceCalculator />
+      </section>
+
+      <section className="mt-12 rounded-[var(--r-lg)] border border-[var(--border)] p-5">
+        <h2 className="text-[16px] font-extrabold">대환대출, 이런 경우에 노려볼 만합니다</h2>
+        <ul className="mt-2 space-y-1.5 text-[13.5px] leading-relaxed text-[var(--text-muted)]">
+          <li>· 은행·카드·저축은행 대출 금리가 7%를 넘고, 만기가 얼마 남지 않았다.</li>
+          <li>· 만기연장 심사에서 거절되거나 한도가 줄어들었다.</li>
+          <li>· 신용점수가 중·저신용 구간(NCB 839점 이하)에 들어간다.</li>
+          <li>· 여러 고금리 대출을 하나로 합쳐 매달 갚는 돈을 줄이고 싶다.</li>
+        </ul>
+        <p className="mt-2 text-[12.5px] text-[var(--text-subtle)]">
+          대환은 새 대출로 기존 대출을 먼저 갚는 구조라, 기존 대출의 중도상환수수료와 대환 가능 여부를 은행에 먼저 확인해야 합니다.
+        </p>
+      </section>
+
+      <div className="mt-8 flex flex-wrap gap-2">
+        <Link href="/funds" className="btn btn-ghost h-9 text-[13.5px]">대환대출 금리 보기</Link>
+        <Link href="/calculator/repay" className="btn btn-ghost h-9 text-[13.5px]">상환액 계산</Link>
+        <Link href="/me" className="btn btn-primary h-9 text-[13.5px]">대환 대상인지 진단</Link>
+      </div>
+    </div>
+  );
+}

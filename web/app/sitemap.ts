@@ -1,0 +1,37 @@
+import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
+import { getPrograms, statusOf } from "@/lib/programs";
+
+/** 사이트맵 — 고정 화면 + 접수 중인 공고 상세. 도메인은 NEXT_PUBLIC_SITE_URL 을 따른다. */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const now = new Date();
+  const fixed: MetadataRoute.Sitemap = [
+    { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
+    { url: `${SITE_URL}/funds`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${SITE_URL}/calculator`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/calculator/repay`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/calculator/refinance`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/me`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/programs`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${SITE_URL}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${SITE_URL}/contact`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${SITE_URL}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+  ];
+
+  try {
+    const programs = await getPrograms();
+    const details: MetadataRoute.Sitemap = programs
+      .filter((program) => statusOf(program) !== "closed")
+      .slice(0, 200)
+      .map((program) => ({
+        url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
+        lastModified: now,
+        changeFrequency: "weekly" as const,
+        priority: 0.6,
+      }));
+    return [...fixed, ...details];
+  } catch {
+    return fixed;
+  }
+}
