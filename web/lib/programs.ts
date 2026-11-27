@@ -8,6 +8,46 @@
  */
 import seed from "@/data/programs.json";
 
+export interface ProgramGuideSection {
+  title: string;
+  lines: string[];
+}
+
+/** 2차 가공 결과 — 공고문 첨부에서 뽑은 조건·서류·함정과 해설(pipeline/refine.py) */
+export interface ProgramGuide {
+  version?: number;
+  generated_at?: string;
+  headline?: string;
+  attachment_summary?: string;
+  limit_text?: string;
+  rate_text?: string;
+  targets?: string[];
+  exclusions?: string[];
+  documents?: string[];
+  pitfalls?: string[];
+  guide_text?: string;
+  sections?: ProgramGuideSection[];
+  evidence?: string[];
+  missing?: string[];
+  source?: string;
+  attachment_chars?: number;
+  attachment_files?: string[];
+  attachment_hash?: string;
+}
+
+/** 첨부 추출 정보 — 형식·방법·글자수·주의 */
+export interface AttachmentMeta {
+  name?: string;
+  url?: string;
+  kind?: string;
+  method?: string;
+  chars?: number;
+  tables?: number;
+  bytes?: number;
+  warning?: string;
+  warnings?: string[];
+}
+
 export interface Program {
   id: string;
   source: string;
@@ -31,6 +71,18 @@ export interface Program {
   attachments: { name: string; url: string }[];
   updated_at: string | null;
   content_hash?: string;
+  /** 첨부에서 뽑은 본문(있으면 화면에 발췌로 보여 준다) */
+  attachment_text?: string;
+  attachment_meta?: AttachmentMeta[];
+  attachment_hash?: string;
+  /** 2차 가공 컬럼 — guide 안에도 같은 값이 들어 있다 */
+  attachment_summary?: string;
+  limit_text?: string;
+  rate_text?: string;
+  exclusions?: string[];
+  documents?: string[];
+  pitfalls?: string[];
+  guide?: ProgramGuide | null;
 }
 
 const SEED: Program[] = seed as Program[];
@@ -92,6 +144,34 @@ export async function getPrograms(): Promise<Program[]> {
   const fromDb = await loadFromDb();
   const rows = fromDb ?? SEED;
   return [...rows].sort((a, b) => b.views - a.views);
+}
+
+/** 해설(guide)이 있으면 항목별 값을 guide 에서, 없으면 컬럼에서 읽는다 */
+export function guideOf(program: Program): ProgramGuide | null {
+  const guide = program.guide;
+  const hasGuide = guide && (guide.headline || guide.limit_text || guide.documents?.length || guide.pitfalls?.length);
+  const hasColumns = program.limit_text || program.documents?.length || program.pitfalls?.length || program.attachment_summary;
+  if (hasGuide) return guide;
+  if (!hasColumns) return null;
+  return {
+    limit_text: program.limit_text,
+    rate_text: program.rate_text,
+    attachment_summary: program.attachment_summary,
+    exclusions: program.exclusions,
+    documents: program.documents,
+    pitfalls: program.pitfalls,
+  };
+}
+
+/** 첨부에서 뽑은 발췌 — 문단 단위로 잘라 화면에 보여 준다 */
+export function excerpt(program: Program, limit = 3): string[] {
+  const text = (program.attachment_text || "").replace(/^\[[^\]]+\]\s*$/gm, "").trim();
+  if (!text) return [];
+  const lines = text
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 12 && !/^[|\s\-–—]+$/.test(line));
+  return lines.slice(0, limit);
 }
 
 export async function getProgram(id: string): Promise<Program | undefined> {

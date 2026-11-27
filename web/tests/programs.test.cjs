@@ -25,6 +25,32 @@ const programs = load("programs");
 
   assert.equal(new Set(all.map((p) => p.id)).size, all.length, "공고 id 는 유일해야 한다");
 
+  // 첨부·2차 가공 필드 — 있으면 모양이 맞아야 한다(없는 공고도 정상)
+  for (const program of all) {
+    if (program.attachment_text !== undefined) assert.equal(typeof program.attachment_text, "string");
+    if (program.attachment_meta !== undefined) assert.ok(Array.isArray(program.attachment_meta), `${program.id}: attachment_meta`);
+    if (program.documents !== undefined) assert.ok(Array.isArray(program.documents), `${program.id}: documents`);
+    if (program.guide) {
+      assert.equal(typeof program.guide, "object");
+      for (const key of ["targets", "exclusions", "documents", "pitfalls", "missing"]) {
+        if (program.guide[key] !== undefined) assert.ok(Array.isArray(program.guide[key]), `${program.id}: guide.${key}`);
+      }
+    }
+  }
+
+  // 해설 읽기 — guide 가 없으면 컬럼에서, 둘 다 없으면 null
+  const withGuide = all.find((p) => p.guide && (p.guide.limit_text || (p.guide.documents || []).length));
+  assert.ok(withGuide, "해설이 붙은 공고가 있어야 한다(첨부 파이프라인 확인)");
+  assert.ok(programs.guideOf(withGuide));
+  assert.equal(programs.guideOf({ id: "x:y", name: "빈 공고" }), null);
+  const columnsOnly = programs.guideOf({ id: "x:y", name: "컬럼만", limit_text: "1억원" });
+  assert.equal(columnsOnly.limit_text, "1억원");
+
+  // 공고문 발췌 — 첨부 본문이 있으면 문단 몇 줄
+  const withText = all.find((p) => (p.attachment_text || "").length > 200);
+  if (withText) assert.ok(programs.excerpt(withText, 2).length > 0, "발췌가 있어야 한다");
+  assert.deepEqual(programs.excerpt({ id: "x:y", name: "없음" }), []);
+
   // 조회수 큰 순
   for (let i = 1; i < all.length; i += 1) {
     assert.ok(all[i - 1].views >= all[i].views, "조회수 내림차순이어야 한다");

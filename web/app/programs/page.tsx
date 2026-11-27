@@ -135,6 +135,11 @@ export default async function ProgramsPage({ searchParams }: PageProps) {
                 <div className="flex flex-wrap items-center gap-1.5">
                   {statusBadge(program)}
                   <span className="badge badge-muted">{program.category || "분야"}</span>
+                  {program.limit_text || program.guide?.limit_text ? (
+                    <span className="badge badge-muted">한도 {program.limit_text || program.guide?.limit_text}</span>
+                  ) : program.documents?.length || program.guide?.documents?.length ? (
+                    <span className="badge badge-muted">공고문 정리</span>
+                  ) : null}
                   <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
                   <span className="ml-auto text-[12px] text-[var(--text-subtle)]">조회 {program.views.toLocaleString("ko-KR")}</span>
                 </div>

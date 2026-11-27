@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProgram, getPrograms, periodText, statusOf, daysLeft, STATUS_LABEL, Program } from "@/lib/programs";
+import { getProgram, getPrograms, periodText, statusOf, daysLeft, STATUS_LABEL, Program, guideOf, excerpt } from "@/lib/programs";
 import { SITE_URL } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
 
@@ -45,6 +45,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
 
   const status = statusOf(program);
   const left = daysLeft(program.apply_end);
+  const guide = guideOf(program);
+  const quotes = excerpt(program, 4);
   const related = (await getPrograms())
     .filter((item: Program) => item.id !== program.id && item.category === program.category)
     .slice(0, 4);
@@ -112,6 +114,101 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <dd className="text-[14px] font-extrabold">{program.target || "공고문 확인"}</dd>
             </div>
           </dl>
+
+          {guide && (guide.limit_text || guide.rate_text || guide.targets?.length) ? (
+            <section className="mt-6">
+              <div className="section-head">
+                <h2>공고문에서 뽑은 핵심</h2>
+                <span className="text-[12px] text-[var(--text-subtle)]">첨부 공고문 자동 정리</span>
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <div className="stat-card">
+                  <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 한도</dt>
+                  <dd className="text-[14px] font-extrabold">{guide.limit_text || "공고 확인"}</dd>
+                </div>
+                <div className="stat-card">
+                  <dt className="text-[12px] font-bold text-[var(--text-subtle)]">금리</dt>
+                  <dd className="text-[14px] font-extrabold">{guide.rate_text || "공고 확인"}</dd>
+                </div>
+              </div>
+              {guide.targets && guide.targets.length > 0 ? (
+                <ul className="mt-3 space-y-1.5">
+                  {guide.targets.slice(0, 4).map((target) => (
+                    <li key={target} className="flex gap-1.5 text-[13.5px] leading-relaxed text-[var(--text-muted)]">
+                      <span aria-hidden="true" className="text-[var(--text-subtle)]">·</span>
+                      <span>{target}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {guide.guide_text ? (
+                <p className="mt-3 rounded-[14px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5 text-[13.5px] leading-relaxed text-[var(--text-muted)]">
+                  {guide.guide_text}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
+          {guide?.documents && guide.documents.length > 0 ? (
+            <section className="mt-6">
+              <h2 className="text-[16px] font-extrabold">서류 체크리스트</h2>
+              <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                {guide.documents.map((document) => (
+                  <li key={document} className="flex items-start gap-2 rounded-[12px] border border-[var(--border)] px-3 py-2 text-[13px] leading-snug">
+                    <span aria-hidden="true" className="mt-[1px] text-[12px] text-[var(--accent-dark)]">□</span>
+                    <span>{document}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-[12px] text-[var(--text-subtle)]">공고문에 적힌 제출서류만 옮겼습니다. 원문에서 형식·부수를 다시 확인하세요.</p>
+            </section>
+          ) : null}
+
+          {guide?.pitfalls && guide.pitfalls.length > 0 ? (
+            <section className="mt-6">
+              <h2 className="text-[16px] font-extrabold">놓치면 안 되는 조건</h2>
+              <ol className="mt-2 space-y-2">
+                {guide.pitfalls.slice(0, 3).map((pitfall, index) => (
+                  <li key={pitfall} className="flex gap-2.5 rounded-[14px] border border-[var(--border)] p-3">
+                    <span className="mt-[1px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[11.5px] font-extrabold text-[var(--accent-dark)]">
+                      {index + 1}
+                    </span>
+                    <span className="text-[13.5px] leading-relaxed text-[var(--text-muted)]">{pitfall}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
+          {guide?.exclusions && guide.exclusions.length > 0 ? (
+            <section className="mt-6">
+              <h2 className="text-[16px] font-extrabold">지원 제외 대상</h2>
+              <ul className="mt-2 space-y-1.5">
+                {guide.exclusions.slice(0, 6).map((exclusion) => (
+                  <li key={exclusion} className="flex gap-1.5 text-[13.5px] leading-relaxed text-[var(--text-muted)]">
+                    <span aria-hidden="true" className="text-[var(--text-subtle)]">–</span>
+                    <span>{exclusion}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {quotes.length > 0 ? (
+            <section className="mt-6">
+              <details className="card border border-[var(--border)] p-4">
+                <summary className="cursor-pointer text-[15px] font-extrabold">공고문 발췌 보기</summary>
+                <div className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
+                  {quotes.map((quote) => (
+                    <p key={quote.slice(0, 40)}>{quote}</p>
+                  ))}
+                </div>
+                <p className="mt-2 text-[11.5px] text-[var(--text-subtle)]">
+                  첨부 공고문에서 뽑은 일부입니다. 전문과 서식은 아래 첨부 파일에서 확인하세요.
+                </p>
+              </details>
+            </section>
+          ) : null}
 
           {program.target ? (
             <section className="mt-6">
