@@ -90,26 +90,35 @@ const SEED: Program[] = seed as Program[];
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
-/** Supabase 가 설정돼 있으면 DB 를, 아니면 커밋된 스냅샷을 읽는다 */
-async function loadFromDb(): Promise<Program[] | null> {
+/** 목록·카드에 쓰는 컬럼 — 첨부 본문(attachment_text)은 무겁기 때문에 빼고, 상세에서만 가져온다. */
+const LIST_COLUMNS = [
+  "id", "source", "source_id", "name", "url", "category", "subcategory", "region", "provider", "agency",
+  "contact", "target", "summary", "apply_method", "apply_start", "apply_end", "status", "views",
+  "hashtags", "attachments", "updated_at", "attachment_summary", "limit_text", "rate_text",
+  "exclusions", "documents", "pitfalls", "guide",
+].join(",");
+
+async function dbGet(query: URLSearchParams): Promise<Program[] | null> {
   if (!SUPABASE_URL || !SUPABASE_KEY) return null;
   try {
-    const query = new URLSearchParams({
-      select: "*",
-      deleted_at: "is.null",
-      order: "views.desc",
-      limit: "300",
-    });
     const response = await fetch(`${SUPABASE_URL}/rest/v1/biz_programs?${query}`, {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
       next: { revalidate: 600 },
     });
     if (!response.ok) return null;
     const rows = (await response.json()) as Program[];
-    return Array.isArray(rows) && rows.length > 0 ? rows : null;
+    return Array.isArray(rows) ? rows : null;
   } catch {
     return null;
   }
+}
+
+/** Supabase 가 설정돼 있으면 DB 를, 아니면 커밋된 스냅샷을 읽는다 */
+async function loadFromDb(): Promise<Program[] | null> {
+  const rows = await dbGet(
+    new URLSearchParams({ select: LIST_COLUMNS, deleted_at: "is.null", order: "views.desc", limit: "300" }),
+  );
+  return rows && rows.length > 0 ? rows : null;
 }
 
 /** 오늘 날짜(한국) — 빌드 시점이 아니라 요청 시점 기준으로 D-day 를 다시 계산하려고 문자열로 둔다 */
@@ -175,8 +184,14 @@ export function excerpt(program: Program, limit = 3): string[] {
 }
 
 export async function getProgram(id: string): Promise<Program | undefined> {
-  const rows = await getPrograms();
-  return rows.find((p) => p.id === id || p.source_id === id);
+  // 상세는 첨부 본문까지 필요하다 — 한 건만 따로 가져와 목록 조회를 가볍게 유지한다
+  if (SUPABASE_URL && SUPABASE_KEY) {
+    const byId = await dbGet(new URLSearchParams({ select: "*", id: `eq.${id}`, limit: "1" }));
+    if (byId?.length) return byId[0];
+    const bySource = await dbGet(new URLSearchParams({ select: "*", source_id: `eq.${id}`, limit: "1" }));
+    if (bySource?.length) return bySource[0];
+  }
+  return SEED.find((p) => p.id === id || p.source_id === id);
 }
 
 /** 목록 필터 — 분야·지역·검색어·상태 */
