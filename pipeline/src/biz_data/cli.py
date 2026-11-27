@@ -1,25 +1,33 @@
-"""수집 CLI.
+"""수집·첨부 추출·2차 가공 CLI.
 
-  python -m biz_data collect --source bizinfo --pages 3 --out ../web/data/programs.json
-  python -m biz_data collect --source kstartup --pages 1 --out ../web/data/kstartup.json
-  python -m biz_data extract downloads/공고문.hwpx          # 첨부 텍스트 확인
-  python -m biz_data fetch-attachment <url> --name 공고문.hwpx  # 받아서 텍스트까지
+  python -m biz_data collect --source bizinfo --pages 3 --limit 120 --attachments 30 --out ../web/data/programs.json
+  python -m biz_data enrich --in ../web/data/programs.json --out ../web/data/programs.json --limit 40
+  python -m biz_data extract downloads/공고문.hwp            # 첨부 텍스트 확인
+  python -m biz_data fetch-attachment <url> --name 공고문.hwp  # 받아서 텍스트까지
 
-환경변수: BIZINFO_API_KEY(기업마당), GOV_API_KEY(K-Startup). 키는 출력에 남기지 않는다.
+  2차 가공(대기열 → 가공 → 반영):
+  python -m biz_data export-pending --in ../web/data/programs.json --limit 20 --out pending_refine.json
+  python -m biz_data refine --in pending_refine.json --out refined.json
+  python -m biz_data apply-refined --in refined.json            # SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 필요
+  python -m biz_data apply-refined --in refined.json --dry-run   # 키 없이 payload 확인
+
+  스냅샷에 바로 해설까지 넣기(웹이 읽는 파일):
+  python -m biz_data refine --in ../web/data/programs.json --out ../web/data/programs.json --flat
+
+환경변수: BIZINFO_API_KEY(기업마당), GOV_API_KEY(K-Startup), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+키는 출력·예외 메시지에 남기지 않는다.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
-import urllib.request
 from pathlib import Path
 
-from . import config
-from .attachments import extract_text
+from . import attachments, enrich, pipeline
 from .sources import adapter
+from .supabase import Supabase, SupabaseError
 
 
 def _write(path: Path, payload: object) -> None:
@@ -27,12 +35,40 @@ def _write(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def _progress(program, meta) -> None:
+    if meta.get("chars"):
+        print(f"  · {program.source_id} {str(meta.get('name', ''))[:40]} → {meta.get('method')} {meta['chars']:,}자", flush=True)
+    else:
+        print(f"  ! {program.source_id} {str(meta.get('name', ''))[:40]} → {str(meta.get('warning', '실패'))[:80]}", flush=True)
+
+
+def _attach_config(args: argparse.Namespace) -> enrich.AttachConfig:
+    return enrich.AttachConfig(
+        max_files=args.attachment_files,
+        max_file_bytes=args.attachment_bytes,
+        max_chars=args.attachment_chars,
+        budget_seconds=args.budget,
+        cache_dir=Path(args.cache_dir) if getattr(args, "cache_dir", None) else None,
+    )
+
+
+# ── 수집 ────────────────────────────────────────────────────
 def cmd_collect(args: argparse.Namespace) -> int:
     source = adapter(args.source)
+    attach_config = _attach_config(args) if args.attachments else None
     if args.source == "bizinfo":
-        programs = source.collect(pages=args.pages, category=args.category)
+        programs = source.collect(
+            pages=args.pages,
+            category=args.category,
+            attach_limit=args.attachments,
+            attach_config=attach_config,
+            progress=_progress if args.attachments else None,
+        )
     else:
         programs = source.collect(pages=args.pages)
+        if args.attachments:
+            enrich.enrich(programs, config=attach_config, limit=args.attachments, progress=_progress)
+
     programs.sort(key=lambda p: (-p.views, p.apply_end or "9999-12-31"))
     if args.limit:
         programs = programs[: args.limit]
@@ -46,13 +82,105 @@ def cmd_collect(args: argparse.Namespace) -> int:
     for row in rows:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
     print("상태:", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    with_text = sum(1 for row in rows if row.get("attachment_text"))
+    print(f"첨부 본문 확보: {with_text}/{len(rows)}건")
     return 0
 
 
+def cmd_enrich(args: argparse.Namespace) -> int:
+    rows = pipeline.load_rows(args.input)
+    programs = [pipeline.row_to_program(row) for row in rows]
+    originals = {program.id: row for program, row in zip(programs, rows)}
+    stats = enrich.enrich(
+        programs,
+        config=_attach_config(args),
+        limit=args.limit,
+        only_missing=not args.all,
+        progress=_progress,
+    )
+    out_rows = []
+    for program in programs:
+        row = program.to_dict()
+        original = originals.get(program.id, {})
+        for key in ("guide", "attachment_summary", "limit_text", "rate_text", "exclusions", "documents", "pitfalls"):
+            if key in original:
+                row[key] = original[key]
+        out_rows.append(row)
+    _write(Path(args.out), out_rows)
+    print(f"첨부 시도 {stats.tried}건 · 성공 {stats.ok} · 실패 {stats.failed} · 글자 {stats.chars:,} → {args.out}")
+    for warning in stats.warnings[:3]:
+        print("주의:", warning)
+    return 0
+
+
+# ── 2차 가공 ────────────────────────────────────────────────
+def cmd_export_pending(args: argparse.Namespace) -> int:
+    if args.input:
+        rows = pipeline.load_rows(args.input)
+        source = args.input
+    else:
+        db = Supabase.from_env()
+        if db is None:
+            print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 없습니다. --in 파일을 주거나 시크릿을 넣으세요.", file=sys.stderr)
+            return 2
+        rows = db.pending(args.limit)
+        source = "biz_refine_queue"
+    items = pipeline.export_pending(
+        rows,
+        limit=args.limit,
+        skip_closed=not args.include_closed,
+        only_missing=not args.include_refined,
+    )
+    pipeline.write_rows(args.out, items, queue=True)
+    print(f"대기열 {len(items)}건 ({source}) → {args.out}")
+    return 0
+
+
+def cmd_refine(args: argparse.Namespace) -> int:
+    rows = pipeline.load_rows(args.input)
+    refined = pipeline.refine_items(rows)
+    pipeline.write_rows(args.out, refined, queue=not args.flat)
+    with_guide = sum(1 for row in refined if row.get("guide", {}).get("headline"))
+    print(f"가공 {len(refined)}건(해설 {with_guide}건) → {args.out}")
+    return 0
+
+
+def cmd_apply_refined(args: argparse.Namespace) -> int:
+    rows = [row for row in pipeline.load_rows(args.input) if row.get("id")]
+    db = Supabase.from_env()
+    if db is None and not args.dry_run:
+        print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 없습니다. --dry-run 으로 payload 를 확인하거나 시크릿을 넣으세요.", file=sys.stderr)
+        return 2
+    try:
+        counts = pipeline.apply_refined(rows, db, dry_run=args.dry_run)
+    except SupabaseError as error:
+        print(f"오류: {error}", file=sys.stderr)
+        return 3
+    mode = "드라이런" if args.dry_run else "반영"
+    print(
+        f"{mode} {len(rows)}건 — 적재 {counts['uploaded']} · 해설 {counts['refined']} · "
+        f"오래된 요청 {counts['stale']} · 없음 {counts['missing']} · 오류 {counts['errors']}"
+    )
+    return 0 if counts["errors"] == 0 else 1
+
+
+def cmd_merge_refined(args: argparse.Namespace) -> int:
+    snapshot = pipeline.load_rows(args.snapshot)
+    refined = pipeline.load_rows(args.refined)
+    merged, changed = pipeline.merge_rows(snapshot, refined)
+    if args.dry_run:
+        print(f"드라이런 — {changed}건 바뀔 예정(저장 안 함)")
+        return 0
+    pipeline.write_rows(args.snapshot, merged)
+    print(f"스냅샷 {len(merged)}건 중 {changed}건에 해설 반영 → {args.snapshot}")
+    return 0
+
+
+# ── 첨부 확인 ───────────────────────────────────────────────
 def cmd_extract(args: argparse.Namespace) -> int:
     path = Path(args.path)
-    result = extract_text(path.name, path.read_bytes())
-    print(f"[{result.method or '실패'}] {len(result.text)}자")
+    result = attachments.extract_text(path.name, path.read_bytes(), max_chars=args.chars)
+    print(f"[{result.method or '실패'}] {len(result.text)}자 · 표 {result.tables}개")
     for warning in result.warnings:
         print("주의:", warning)
     print("-----")
@@ -61,15 +189,17 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
 
 def cmd_fetch_attachment(args: argparse.Namespace) -> int:
-    request = urllib.request.Request(args.url, headers={"User-Agent": "biz-data/0.1"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        data = response.read()
+    try:
+        downloaded = attachments.fetch_attachment(args.url, max_bytes=args.max_bytes, timeout=60)
+    except attachments.AttachmentError as error:
+        print(f"오류: {error}", file=sys.stderr)
+        return 2
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    saved = out_dir / (args.name or "attachment.bin")
-    saved.write_bytes(data)
-    result = extract_text(saved.name, data)
-    print(f"{saved} ({len(data):,} bytes) — [{result.method or '실패'}] {len(result.text)}자")
+    saved = out_dir / (args.name or downloaded.name)
+    saved.write_bytes(downloaded.data)
+    result = attachments.extract_text(saved.name, downloaded.data, max_chars=args.chars)
+    print(f"{saved} ({len(downloaded.data):,} bytes) — [{result.method or '실패'}] {len(result.text)}자")
     for warning in result.warnings:
         print("주의:", warning)
     print("-----")
@@ -78,16 +208,59 @@ def cmd_fetch_attachment(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="biz-data", description="사장님 정책자금 알리미 수집 도구")
+    parser = argparse.ArgumentParser(prog="biz-data", description="사장님 정책자금 알리미 수집·가공 도구")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    collect = sub.add_parser("collect", help="공고를 받아 JSON 으로 저장")
+    collect = sub.add_parser("collect", help="공고를 받아 JSON 으로 저장(첨부 본문 포함)")
     collect.add_argument("--source", default="bizinfo", choices=["bizinfo", "kstartup"])
     collect.add_argument("--pages", type=int, default=1)
     collect.add_argument("--limit", type=int, default=0, help="저장할 최대 건수(0=전부)")
     collect.add_argument("--category", default=None, help="기업마당 분야 코드(01 금융, 06 창업, 07 경영 …)")
     collect.add_argument("--out", default=None)
+    collect.add_argument("--attachments", type=int, default=0, help="첨부 본문을 받을 공고 수(0=받지 않음)")
+    collect.add_argument("--attachment-files", type=int, default=2, help="공고당 첨부 파일 수")
+    collect.add_argument("--attachment-bytes", type=int, default=8_000_000, help="파일당 최대 바이트")
+    collect.add_argument("--attachment-chars", type=int, default=8_000, help="공고당 저장 글자수")
+    collect.add_argument("--budget", type=float, default=240, help="첨부 내려받기 전체 시간 예산(초)")
+    collect.add_argument("--cache-dir", default="tmp/attachments", help="첨부 캐시 폴더")
     collect.set_defaults(func=cmd_collect)
+
+    enrich_cmd = sub.add_parser("enrich", help="기존 스냅샷의 공고에 첨부 본문을 채운다")
+    enrich_cmd.add_argument("--in", dest="input", required=True)
+    enrich_cmd.add_argument("--out", required=True)
+    enrich_cmd.add_argument("--limit", type=int, default=0)
+    enrich_cmd.add_argument("--all", action="store_true", help="이미 본문이 있는 공고도 다시 받는다")
+    enrich_cmd.add_argument("--attachment-files", type=int, default=2)
+    enrich_cmd.add_argument("--attachment-bytes", type=int, default=8_000_000)
+    enrich_cmd.add_argument("--attachment-chars", type=int, default=8_000)
+    enrich_cmd.add_argument("--budget", type=float, default=600)
+    enrich_cmd.add_argument("--cache-dir", default="tmp/attachments")
+    enrich_cmd.set_defaults(func=cmd_enrich)
+
+    export = sub.add_parser("export-pending", help="2차 가공 대기열 뽑기")
+    export.add_argument("--in", dest="input", default=None, help="로컬 스냅샷(없으면 DB 대기열)")
+    export.add_argument("--out", default="pending_refine.json")
+    export.add_argument("--limit", type=int, default=30)
+    export.add_argument("--include-closed", action="store_true")
+    export.add_argument("--include-refined", action="store_true")
+    export.set_defaults(func=cmd_export_pending)
+
+    refine_cmd = sub.add_parser("refine", help="규칙 기반 2차 가공(해설·한도·금리·서류·함정)")
+    refine_cmd.add_argument("--in", dest="input", required=True)
+    refine_cmd.add_argument("--out", required=True)
+    refine_cmd.add_argument("--flat", action="store_true", help="스냅샷 파일(배열) 형식으로 저장")
+    refine_cmd.set_defaults(func=cmd_refine)
+
+    apply_cmd = sub.add_parser("apply-refined", help="가공 결과를 Supabase 에 반영")
+    apply_cmd.add_argument("--in", dest="input", required=True)
+    apply_cmd.add_argument("--dry-run", action="store_true", help="전송하지 않고 payload 만 확인")
+    apply_cmd.set_defaults(func=cmd_apply_refined)
+
+    merge_cmd = sub.add_parser("merge-refined", help="가공 결과를 스냅샷(programs.json)에 합친다")
+    merge_cmd.add_argument("--snapshot", required=True)
+    merge_cmd.add_argument("--refined", required=True)
+    merge_cmd.add_argument("--dry-run", action="store_true")
+    merge_cmd.set_defaults(func=cmd_merge_refined)
 
     extract = sub.add_parser("extract", help="첨부 파일에서 텍스트 추출")
     extract.add_argument("path")
@@ -99,6 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     fetch.add_argument("--name", default=None)
     fetch.add_argument("--out-dir", default="downloads")
     fetch.add_argument("--chars", type=int, default=2000)
+    fetch.add_argument("--max-bytes", type=int, default=8_000_000)
     fetch.set_defaults(func=cmd_fetch_attachment)
 
     args = parser.parse_args(argv)

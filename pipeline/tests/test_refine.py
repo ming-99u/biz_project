@@ -1,0 +1,164 @@
+"""2차 가공 규칙 — 공고문 텍스트에서 한도·금리·서류·제외·함정을 뽑는지."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+
+from biz_data import refine  # noqa: E402
+
+NOTICE = """2026년 소상공인 시설개선 자금 지원 공고
+
+소상공인의 노후 시설 교체 비용을 낮은 금리로 지원합니다.
+
+사업개요
+○ 신청기간: 2026. 12. 1. ~ 2026. 12. 20.
+○ 지원규모: 총 100억원
+
+지원내용
+○ 업체당 최대 5,000만원 (자부담 30%)
+○ 금리: 연 2.5% 고정
+
+신청자격
+○ 창업 3년 이상 소상공인
+○ 연매출 5억원 이하 사업자
+
+참여제한
+- 국세·지방세 체납 기업
+- 휴·폐업 중인 기업
+
+제출서류
+□ 사업자등록증명원
+□ 시설개선 견적서
+□ 납세증명서
+
+유의사항
+※ 예산 소진 시 조기 마감될 수 있습니다.
+※ 동일 시설에 중복 지원은 불가합니다.
+※ 허위 서류 제출 시 지원금 환수 및 참여 제한됩니다.
+
+문의처
+○ 소상공인지원센터 02-000-0000
+"""
+
+
+def program(**overrides):
+    base = {
+        "id": "bizinfo:PBLN_TEST",
+        "name": "2026년 소상공인 시설개선 자금 지원",
+        "provider": "중소벤처기업부",
+        "summary": "",
+        "target": "",
+        "apply_method": "",
+        "apply_start": "2026-12-01",
+        "apply_end": "2026-12-20",
+        "attachments": [{"name": "공고문.hwp", "url": "https://example.test/a.hwp"}],
+        "attachment_text": f"[공고문.hwp]\n{NOTICE}",
+        "attachment_meta": [{"name": "공고문.hwp", "chars": len(NOTICE)}],
+    }
+    base.update(overrides)
+    return base
+
+
+class ExtractTest(unittest.TestCase):
+    def setUp(self):
+        self.guide = refine.build_guide(program())
+
+    def test_limit_uses_per_company_amount(self):
+        self.assertEqual(self.guide["limit_text"], "5,000만원")
+
+    def test_rate(self):
+        self.assertEqual(self.guide["rate_text"], "연 2.5% 고정")
+
+    def test_targets(self):
+        joined = " ".join(self.guide["targets"])
+        self.assertIn("창업 3년 이상", joined)
+        self.assertIn("연매출 5억원", joined)
+
+    def test_exclusions(self):
+        joined = " ".join(self.guide["exclusions"])
+        self.assertIn("체납", joined)
+        self.assertIn("휴·폐업", joined)
+
+    def test_documents_stripped(self):
+        self.assertEqual(len(self.guide["documents"]), 3)
+        self.assertIn("사업자등록증명원", self.guide["documents"])
+        self.assertNotIn("□", " ".join(self.guide["documents"]))
+
+    def test_pitfalls_top3(self):
+        self.assertEqual(len(self.guide["pitfalls"]), 3)
+        joined = " ".join(self.guide["pitfalls"])
+        self.assertIn("조기 마감", joined)
+        self.assertIn("중복", joined)
+
+    def test_summary_lines(self):
+        text = self.guide["attachment_summary"]
+        self.assertIn("5,000만원", text)
+        self.assertIn("연 2.5% 고정", text)
+
+    def test_guide_is_readable_and_marks_missing(self):
+        self.assertIn("지원 한도는 5,000만원", self.guide["guide_text"])
+        self.assertEqual(self.guide["missing"], [])
+        self.assertEqual(self.guide["source"], "attachment")
+
+    def test_sections_preserved(self):
+        titles = [section["title"] for section in self.guide["sections"]]
+        self.assertIn("신청 자격", titles)
+        self.assertIn("제출 서류", titles)
+
+
+class MoneyTest(unittest.TestCase):
+    def test_formats(self):
+        self.assertEqual(refine._format_won(5_000 * 10_000), "5,000만원")
+        self.assertEqual(refine._format_won(1_000 * 10_000), "1,000만원")
+        self.assertEqual(refine._format_won(10 * 10**8), "10억원")
+        self.assertEqual(refine._format_won(1_000_000), "100만원")
+
+    def test_manwon_conversion(self):
+        self.assertEqual(refine._amount_text("10,000", "천", None), "1,000만원")
+        self.assertEqual(refine._amount_text("3", None, None), "", "단위 없는 숫자는 금액이 아니다")
+        self.assertEqual(refine._amount_text("5,000", "만", "원"), "5,000만원")
+
+
+class NoticeOnlyTest(unittest.TestCase):
+    def test_falls_back_to_notice_text_and_reports_missing(self):
+        guide = refine.build_guide(
+            program(
+                attachment_text="",
+                attachment_meta=[],
+                summary="소상공인 시설 교체 비용을 지원합니다.",
+                target="창업 3년 이상 소상공인",
+            )
+        )
+        self.assertEqual(guide["source"], "notice")
+        self.assertIn("지원한도", guide["missing"])
+        self.assertIn("금리", guide["missing"])
+        self.assertEqual(guide["headline"], "소상공인 시설 교체 비용을 지원합니다.")
+        self.assertFalse(guide["limit_text"])
+
+    def test_empty_program_does_not_crash(self):
+        guide = refine.build_guide({"id": "x", "name": "이름만 있는 공고"})
+        self.assertEqual(guide["source"], "none")
+        self.assertEqual(guide["headline"], "이름만 있는 공고")
+
+    def test_columns_from_guide(self):
+        guide = refine.build_guide(program())
+        columns = refine.columns_from_guide(guide)
+        self.assertIs(columns["guide"], guide)
+        self.assertEqual(columns["limit_text"], "5,000만원")
+        self.assertEqual(len(columns["documents"]), 3)
+
+
+class AttachmentPickTest(unittest.TestCase):
+    def test_prefers_notice_block_over_form(self):
+        form = "[신청서.hwp]\n신청서\n기업명 | 대표자명\n사업자등록번호 | 전화번호\n"
+        guide = refine.build_guide(program(attachment_text=form + f"[공고문.hwp]\n{NOTICE}"))
+        self.assertEqual(guide["limit_text"], "5,000만원")
+        self.assertEqual(guide["source"], "attachment")
+
+
+if __name__ == "__main__":
+    unittest.main()

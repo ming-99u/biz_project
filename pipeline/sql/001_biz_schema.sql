@@ -33,13 +33,36 @@ create table if not exists public.biz_programs (
   updated_at      timestamptz,
   extra           jsonb not null default '{}'::jsonb,
   content_hash    text not null default '',
+  -- 첨부 공고문에서 뽑은 본문·추출 정보 (pipeline attachments/enrich)
+  attachment_text text not null default '',
+  attachment_meta jsonb not null default '[]'::jsonb,
+  attachment_hash text not null default '',
   -- 2차 가공(해설) 필드 — 파이프라인이 채운다
+  attachment_summary text not null default '',
+  limit_text      text not null default '',      -- 지원 한도 ("최대 1,000만원")
+  rate_text       text not null default '',      -- 금리 ("연 4.5% 고정")
+  exclusions      jsonb not null default '[]'::jsonb,  -- 제외 조건
+  documents       jsonb not null default '[]'::jsonb,  -- 서류 체크리스트
+  pitfalls        jsonb not null default '[]'::jsonb,  -- 함정 TOP3
   guide           jsonb,
   refined_at      timestamptz,
   deleted_at      timestamptz,
   created_at      timestamptz not null default now(),
   constraint biz_programs_source_id_key unique (source, source_id)
 );
+
+-- 이미 만든 DB 에도 같은 모양이 되게(멱등) — 001 을 다시 돌려도 안전하다
+ alter table public.biz_programs add column if not exists attachment_text text not null default '';
+ alter table public.biz_programs add column if not exists attachment_meta jsonb not null default '[]'::jsonb;
+ alter table public.biz_programs add column if not exists attachment_hash text not null default '';
+ alter table public.biz_programs add column if not exists attachment_summary text not null default '';
+ alter table public.biz_programs add column if not exists limit_text text not null default '';
+ alter table public.biz_programs add column if not exists rate_text text not null default '';
+ alter table public.biz_programs add column if not exists exclusions jsonb not null default '[]'::jsonb;
+ alter table public.biz_programs add column if not exists documents jsonb not null default '[]'::jsonb;
+ alter table public.biz_programs add column if not exists pitfalls jsonb not null default '[]'::jsonb;
+ alter table public.biz_programs add column if not exists refined_at timestamptz;
+ alter table public.biz_programs add column if not exists deleted_at timestamptz;
 
 create index if not exists biz_programs_status_idx on public.biz_programs (status, apply_end);
 create index if not exists biz_programs_category_idx on public.biz_programs (category);
@@ -130,7 +153,8 @@ begin
     insert into public.biz_programs (
       id, source, source_id, name, url, category, subcategory, region, provider, agency,
       contact, target, summary, apply_method, apply_start, apply_end, status, views,
-      hashtags, attachments, updated_at, extra, content_hash
+      hashtags, attachments, updated_at, extra, content_hash,
+      attachment_text, attachment_meta, attachment_hash
     ) values (
       v_id, payload->>'source', payload->>'source_id', payload->>'name', coalesce(payload->>'url',''),
       coalesce(payload->>'category',''), coalesce(payload->>'subcategory',''), coalesce(payload->>'region','전국'),
@@ -141,14 +165,26 @@ begin
       coalesce(array(select jsonb_array_elements_text(payload->'hashtags')), '{}'),
       coalesce(payload->'attachments', '[]'::jsonb),
       nullif(payload->>'updated_at','')::timestamptz,
-      coalesce(payload->'extra', '{}'::jsonb), v_hash
+      coalesce(payload->'extra', '{}'::jsonb), v_hash,
+      coalesce(payload->>'attachment_text',''),
+      coalesce(payload->'attachment_meta', '[]'::jsonb),
+      coalesce(payload->>'attachment_hash','')
     );
     return 'inserted';
   end if;
 
   if v_existing_hash = v_hash then
     -- 내용이 같다: 조회수만 갱신한다(해설은 건드리지 않는다)
-    update public.biz_programs set views = coalesce((payload->>'views')::int, views) where id = v_id;
+    update public.biz_programs
+       set views = coalesce((payload->>'views')::int, views),
+           refined_at = case
+             when coalesce(payload->>'attachment_hash','') <> ''
+                  and coalesce(payload->>'attachment_hash','') <> coalesce(attachment_hash,'') then null
+             else refined_at end,
+           attachment_text = case when coalesce(payload->>'attachment_text','') <> '' then payload->>'attachment_text' else attachment_text end,
+           attachment_meta = case when payload ? 'attachment_meta' then coalesce(payload->'attachment_meta', attachment_meta) else attachment_meta end,
+           attachment_hash = case when coalesce(payload->>'attachment_hash','') <> '' then payload->>'attachment_hash' else attachment_hash end
+     where id = v_id;
     return 'unchanged';
   end if;
 
@@ -173,6 +209,9 @@ begin
     updated_at = nullif(payload->>'updated_at','')::timestamptz,
     extra = coalesce(payload->'extra', extra),
     content_hash = v_hash,
+    attachment_text = case when coalesce(payload->>'attachment_text','') <> '' then payload->>'attachment_text' else attachment_text end,
+    attachment_meta = case when payload ? 'attachment_meta' then coalesce(payload->'attachment_meta', attachment_meta) else attachment_meta end,
+    attachment_hash = case when coalesce(payload->>'attachment_hash','') <> '' then payload->>'attachment_hash' else attachment_hash end,
     -- 원문이 바뀌었으면 해설을 다시 만들도록 표시한다
     refined_at = null,
     deleted_at = null
@@ -183,3 +222,67 @@ $$;
 
 revoke all on function public.biz_upsert_program(jsonb) from public, anon, authenticated;
 grant execute on function public.biz_upsert_program(jsonb) to service_role;
+
+-- ── 2차 가공 반영 — 해설·한도·금리·서류·함정 + refined_at ─────────
+-- 규칙: 원문(content_hash)이나 첨부(attachment_hash)가 그 사이에 바뀌었으면 반영하지 않는다('stale').
+-- 그래야 낡은 해설이 새 공고 위에 덮이지 않는다.
+create or replace function public.biz_apply_refined(payload jsonb)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id text := payload->>'id';
+  v_hash text := coalesce(payload->>'content_hash', '');
+  v_att text := coalesce(payload->>'attachment_hash', '');
+  v_row public.biz_programs%rowtype;
+begin
+  select * into v_row from public.biz_programs where id = v_id;
+  if not found then
+    return 'missing';
+  end if;
+  if v_hash <> '' and v_row.content_hash <> v_hash then
+    return 'stale';
+  end if;
+  if v_att <> '' and coalesce(v_row.attachment_hash, '') <> v_att then
+    return 'stale';
+  end if;
+
+  update public.biz_programs set
+    attachment_summary = coalesce(payload->>'attachment_summary', ''),
+    limit_text = coalesce(payload->>'limit_text', ''),
+    rate_text = coalesce(payload->>'rate_text', ''),
+    exclusions = coalesce(payload->'exclusions', '[]'::jsonb),
+    documents = coalesce(payload->'documents', '[]'::jsonb),
+    pitfalls = coalesce(payload->'pitfalls', '[]'::jsonb),
+    guide = coalesce(payload->'guide', '{}'::jsonb) || jsonb_build_object('attachment_hash', v_att),
+    refined_at = now()
+  where id = v_id;
+  return 'applied';
+end;
+$$;
+
+revoke all on function public.biz_apply_refined(jsonb) from public, anon, authenticated;
+grant execute on function public.biz_apply_refined(jsonb) to service_role;
+
+-- ── 2차 가공 대기열 ────────────────────────────────────────
+-- 해설이 없거나(refined_at is null) 첨부가 바뀐 공고. 마감된 공고는 뺀다.
+-- 공개 정책을 만들지 않는다 — service_role 만 읽는다(첨부 전문이 들어 있다).
+create or replace view public.biz_refine_queue as
+select
+  id, source, source_id, name, url, category, subcategory, region, provider, agency,
+  contact, target, summary, apply_method, apply_start, apply_end, status, views,
+  hashtags, attachments, updated_at, extra, content_hash,
+  attachment_text, attachment_meta, attachment_hash, guide, refined_at
+from public.biz_programs
+where deleted_at is null
+  and status <> 'closed'
+  and (
+    refined_at is null
+    or coalesce(attachment_hash, '') <> coalesce(guide->>'attachment_hash', '')
+  )
+order by views desc, apply_end asc nulls last;
+
+revoke all on public.biz_refine_queue from public, anon, authenticated;
+grant select on public.biz_refine_queue to service_role;

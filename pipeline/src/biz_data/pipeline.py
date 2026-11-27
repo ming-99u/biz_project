@@ -1,0 +1,254 @@
+"""2차 가공 파이프라인 — 수집 → 대기열 → 가공 → 반영.
+
+  collect        기업마당 API → 공고 + 첨부 본문 텍스트 → web/data/programs.json
+  export-pending 대기열 뽑기 → pending_refine.json (DB 의 biz_refine_queue 또는 로컬 스냅샷)
+  refine         규칙 기반 2차 가공 → refined.json (guide·한도·금리·서류·함정)
+  apply-refined  Supabase biz_upsert_program + biz_apply_refined → refined_at 갱신
+
+모든 단계가 멱등이다: 같은 입력을 다시 넣으면 같은 결과가 되고, 공고 원문(content_hash)이나
+첨부(attachment_hash)가 바뀌었을 때만 해설을 다시 만든다.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+from typing import Any, Iterable
+
+from . import refine
+from .models import NormalizedProgram
+from .supabase import Supabase
+
+QUEUE_VERSION = 1
+
+QUEUE_FIELDS = (
+    "id",
+    "source",
+    "source_id",
+    "name",
+    "url",
+    "category",
+    "subcategory",
+    "region",
+    "provider",
+    "agency",
+    "contact",
+    "target",
+    "summary",
+    "apply_method",
+    "apply_start",
+    "apply_end",
+    "status",
+    "views",
+    "hashtags",
+    "attachments",
+    "updated_at",
+    "extra",
+    "content_hash",
+    "attachment_text",
+    "attachment_meta",
+    "attachment_hash",
+    "guide",
+)
+
+
+# ── 파일 입출력 ─────────────────────────────────────────────
+def load_rows(path: str | Path) -> list[dict[str, Any]]:
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(data, dict):
+        items = data.get("items") or data.get("programs") or []
+        return [item for item in items if isinstance(item, dict)]
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    raise ValueError(f"공고 목록 형식이 아닙니다: {path}")
+
+
+def write_rows(path: str | Path, rows: list[dict[str, Any]], *, queue: bool = False) -> None:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if queue:
+        payload: Any = {
+            "version": QUEUE_VERSION,
+            "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            "count": len(rows),
+            "items": rows,
+        }
+    else:
+        payload = rows
+    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def row_to_program(row: dict[str, Any]) -> NormalizedProgram:
+    """스냅샷·DB 행 → NormalizedProgram (첨부 내려받기·해시 계산을 다시 쓰기 위해)."""
+    return NormalizedProgram(
+        source=str(row.get("source") or ""),
+        source_id=str(row.get("source_id") or ""),
+        name=str(row.get("name") or ""),
+        url=str(row.get("url") or ""),
+        category=str(row.get("category") or ""),
+        subcategory=str(row.get("subcategory") or ""),
+        region=str(row.get("region") or "전국"),
+        provider=str(row.get("provider") or ""),
+        agency=str(row.get("agency") or ""),
+        contact=str(row.get("contact") or ""),
+        target=str(row.get("target") or ""),
+        summary=str(row.get("summary") or ""),
+        apply_method=str(row.get("apply_method") or ""),
+        apply_start=row.get("apply_start") or None,
+        apply_end=row.get("apply_end") or None,
+        status=str(row.get("status") or "unknown"),
+        views=int(row.get("views") or 0),
+        hashtags=list(row.get("hashtags") or []),
+        attachments=[dict(item) for item in row.get("attachments") or []],
+        attachment_text=str(row.get("attachment_text") or ""),
+        attachment_meta=[dict(item) for item in row.get("attachment_meta") or []],
+        updated_at=row.get("updated_at") or None,
+        extra=dict(row.get("extra") or {}),
+    )
+
+
+def program_to_row(program: NormalizedProgram, *, guide: dict[str, Any] | None = None) -> dict[str, Any]:
+    row = program.to_dict()
+    if guide is not None:
+        row.update(refine.columns_from_guide(guide))
+        row["guide"] = guide
+    return row
+
+
+# ── 대기열 ──────────────────────────────────────────────────
+def needs_refine(row: dict[str, Any]) -> bool:
+    """해설이 없거나, 첨부 본문이 바뀌었으면 다시 가공한다."""
+    guide = row.get("guide") or {}
+    if not guide or (not guide.get("headline") and not guide.get("attachment_summary")):
+        return True
+    return str(guide.get("attachment_hash") or "") != str(row.get("attachment_hash") or "")
+
+
+def export_pending(
+    rows: Iterable[dict[str, Any]],
+    *,
+    limit: int = 30,
+    skip_closed: bool = True,
+    only_missing: bool = True,
+) -> list[dict[str, Any]]:
+    picked: list[dict[str, Any]] = []
+    for row in rows:
+        if not row.get("id"):
+            continue
+        if skip_closed and str(row.get("status")) == "closed":
+            continue
+        if only_missing and not needs_refine(row):
+            continue
+        picked.append({key: row.get(key) for key in QUEUE_FIELDS if key in row})
+    picked.sort(key=lambda item: (-int(item.get("views") or 0), str(item.get("apply_end") or "9999-12-31")))
+    return picked[:limit] if limit else picked
+
+
+def refine_items(items: Iterable[dict[str, Any]], *, generated_at: dt.datetime | None = None) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for item in items:
+        guide = refine.build_guide(item, generated_at=generated_at)
+        guide["attachment_hash"] = str(item.get("attachment_hash") or "")
+        row = {key: item.get(key) for key in QUEUE_FIELDS if key in item}
+        row.update(refine.columns_from_guide(guide))
+        row["guide"] = guide
+        out.append(row)
+    return out
+
+
+def merge_rows(snapshot: Iterable[dict[str, Any]], refined: Iterable[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """가공 결과를 스냅샷에 합친다 — 스냅샷 순서를 지키고, 없는 id 는 무시한다.
+
+    반환: (합친 행 목록, 실제로 바뀐 행 수)
+    """
+    by_id = {str(row.get("id")): row for row in refined if row.get("id")}
+    merged: list[dict[str, Any]] = []
+    changed = 0
+    for row in snapshot:
+        update = by_id.get(str(row.get("id")))
+        if not update:
+            merged.append(row)
+            continue
+        new_row = dict(row)
+        for key in ("attachment_summary", "limit_text", "rate_text", "exclusions", "documents", "pitfalls", "guide"):
+            if key in update:
+                new_row[key] = update[key]
+        if new_row != row:
+            changed += 1
+        merged.append(new_row)
+    return merged, changed
+
+
+# ── 반영 ────────────────────────────────────────────────────
+def upsert_payload(row: dict[str, Any]) -> dict[str, Any]:
+    """biz_upsert_program(payload) — DB 함수가 읽는 키만 담는다."""
+    return {
+        "id": row.get("id") or "",
+        "source": row.get("source") or "",
+        "source_id": row.get("source_id") or "",
+        "name": row.get("name") or "",
+        "url": row.get("url") or "",
+        "category": row.get("category") or "",
+        "subcategory": row.get("subcategory") or "",
+        "region": row.get("region") or "전국",
+        "provider": row.get("provider") or "",
+        "agency": row.get("agency") or "",
+        "contact": row.get("contact") or "",
+        "target": row.get("target") or "",
+        "summary": row.get("summary") or "",
+        "apply_method": row.get("apply_method") or "",
+        "apply_start": row.get("apply_start") or "",
+        "apply_end": row.get("apply_end") or "",
+        "status": row.get("status") or "unknown",
+        "views": int(row.get("views") or 0),
+        "hashtags": list(row.get("hashtags") or []),
+        "attachments": list(row.get("attachments") or []),
+        "updated_at": row.get("updated_at") or "",
+        "extra": dict(row.get("extra") or {}),
+        "content_hash": row.get("content_hash") or "",
+        "attachment_text": row.get("attachment_text") or "",
+        "attachment_meta": list(row.get("attachment_meta") or []),
+        "attachment_hash": row.get("attachment_hash") or "",
+    }
+
+
+def refined_payload(row: dict[str, Any]) -> dict[str, Any]:
+    """biz_apply_refined(payload) — 해설 컬럼 + refined_at 갱신."""
+    guide = dict(row.get("guide") or {})
+    guide.setdefault("attachment_hash", row.get("attachment_hash") or "")
+    return {
+        "id": row.get("id") or "",
+        "content_hash": row.get("content_hash") or "",
+        "attachment_hash": row.get("attachment_hash") or "",
+        "attachment_summary": row.get("attachment_summary") or "",
+        "limit_text": row.get("limit_text") or "",
+        "rate_text": row.get("rate_text") or "",
+        "exclusions": list(row.get("exclusions") or []),
+        "documents": list(row.get("documents") or []),
+        "pitfalls": list(row.get("pitfalls") or []),
+        "guide": guide,
+    }
+
+
+def apply_refined(rows: Iterable[dict[str, Any]], db: Supabase | None, *, dry_run: bool = False) -> dict[str, int]:
+    counts = {"uploaded": 0, "refined": 0, "stale": 0, "missing": 0, "errors": 0}
+    for row in rows:
+        if dry_run or db is None:
+            counts["uploaded"] += 1
+            counts["refined"] += 1
+            continue
+        try:
+            db.upsert_program(upsert_payload(row))
+            result = db.apply_refined(refined_payload(row))
+        except Exception:  # noqa: BLE001 - 호출부에서 요약해 보고한다
+            counts["errors"] += 1
+            continue
+        counts["uploaded"] += 1
+        if result == "applied":
+            counts["refined"] += 1
+        elif result == "stale":
+            counts["stale"] += 1
+        else:
+            counts["missing"] += 1
+    return counts
