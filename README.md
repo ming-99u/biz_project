@@ -37,13 +37,19 @@ biz_project/
 │   ├── data/programs.json     수집 스냅샷(120건, 실제 기업마당 데이터)
 │   ├── tests/                 node 단위 테스트 5종
 │   └── wrangler.jsonc         Cloudflare Workers(OpenNext) — biz-project / biz-project-preview
-├── pipeline/                  Python 수집·정규화·첨부 텍스트 추출 (표준 라이브러리 + pypdf)
-│   ├── src/biz_data/sources/bizinfo.py   기업마당 어댑터(실응답 스키마 반영)
+├── pipeline/                  Python 수집·정규화·첨부 추출·2차 가공 (표준 라이브러리 + pypdf + olefile)
+│   ├── src/biz_data/sources/bizinfo.py   기업마당 어댑터(실응답 스키마 반영, 첨부 연동)
 │   ├── src/biz_data/sources/kstartup.py  K-Startup 어댑터
-│   ├── src/biz_data/attachments.py       HWPX(zip+xml)·PDF·HWP 추출
-│   ├── sql/001_biz_schema.sql            Supabase 마이그레이션 — 전부 `biz_` 접두사
-│   └── tests/                            unittest 33개
-└── .github/workflows/         ci · cloudflare-deploy · collect
+│   ├── src/biz_data/attachments.py       HWPX(zip+xml)·PDF(pypdf)·HWP(olefile) 추출
+│   ├── src/biz_data/hwp5.py              HWP5 레코드 파서 — 표를 행 단위로 펼친다
+│   ├── src/biz_data/enrich.py            첨부 내려받기 가드(용량·시간·캐시) + 추출
+│   ├── src/biz_data/refine.py            2차 가공 — 한도·금리·서류·제외·함정 TOP3·해설
+│   ├── src/biz_data/pipeline.py          collect → export-pending → refine → apply-refined
+│   ├── src/biz_data/supabase.py          Supabase REST(service_role 전용)
+│   ├── tools/verify_attachments.py       실데이터 추출 점검(기업마당 공고 번호로 바로)
+│   ├── sql/001_biz_schema.sql            Supabase 마이그레이션 — 전부 `biz_` 접두사(멱등)
+│   └── tests/                            unittest 100여 개(네트워크·키 없이 돈다)
+└── docs/workflows/            ci · collect · apply-refined · cloudflare-deploy (웹에서 옮겨 올 파일)
 ```
 
 ## 데이터
@@ -54,7 +60,24 @@ biz_project/
 | 지원사업 공고 | 기업마당(중소벤처기업부) 지원사업정보 공개 API `bizinfoApi.do` — `BIZINFO_API_KEY` | 매일 07:40 KST 자동(`collect.yml`) |
 | (선택) K-Startup | 공공데이터포털 15125364 — `GOV_API_KEY` | 수동/확장 |
 
-기업마당 상세에는 **공고문 전문이 없고** `본문출력파일`(HWPX/PDF/HWP)에 있습니다. `pipeline/src/biz_data/attachments.py` 가 텍스트를 꺼냅니다(HWPX 는 정확, PDF 는 pypdf, HWP 는 부분 추출 — pyhwp 권장).
+기업마당 상세에는 **공고문 전문이 없고** `본문출력파일`(HWPX/PDF/HWP)에 있습니다.
+
+| 형식 | 읽는 법 | 표 처리 |
+|---|---|---|
+| HWPX | ZIP + OWPML(XML) | 행/셀을 `값 | 값` 으로 펼침 |
+| PDF | pypdf | 페이지 텍스트(스캔 PDF 는 글자 없음 — 화면에 "공고 확인") |
+| HWP | **olefile** 로 OLE 스트림 → 레코드 파서(`hwp5.py`) | 표 셀을 행 단위로 펼침 |
+
+추출한 본문은 `attachment_text` 에, 형식·글자수·주의는 `attachment_meta` 에 남습니다. 그 위에서
+`refine.py` 가 **지원 한도·금리·제외 조건·서류 체크리스트·함정 TOP3·해설**을 규칙으로 뽑아
+`biz_programs` 의 컬럼(`limit_text`·`rate_text`·`exclusions`·`documents`·`pitfalls`·`guide`)에 넣고,
+뽑지 못한 항목은 `missing` 에 남겨 화면에 "공고 확인"으로 표시합니다(추측값 금지).
+
+```
+기업마당 API ─ collect(첨부 텍스트) ─→ web/data/programs.json ─ refine ─→ guide 컬럼
+                                          │
+                                          └─ apply-refined ─→ Supabase biz_upsert_program + biz_apply_refined(refined_at)
+```
 
 ## 명령
 
@@ -67,12 +90,28 @@ npm test               # loan·funds·self-check·programs·site 테스트
 npm run build
 npm run cf:build       # OpenNext 빌드(배포 전 확인)
 
-# 수집
+# 수집·첨부·가공
 cd pipeline
+pip install "pypdf>=6.0" "olefile>=0.46"
 python -m unittest discover -s tests -v
-BIZINFO_API_KEY=... PYTHONPATH=src python -m biz_data collect --source bizinfo --pages 3 --limit 120 --out ../web/data/programs.json
-PYTHONPATH=src python -m biz_data extract downloads/공고문.hwpx
-PYTHONPATH=src python -m biz_data fetch-attachment "<printFlpthNm>" --name 공고문.hwpx
+
+# 1) 수집(+앞쪽 30건은 첨부 공고문 텍스트까지)
+BIZINFO_API_KEY=... PYTHONPATH=src python -m biz_data collect --source bizinfo \
+  --pages 3 --limit 120 --attachments 30 --out ../web/data/programs.json
+
+# 2) 이미 있는 스냅샷에 첨부만 더 채우기(캐시 사용)
+PYTHONPATH=src python -m biz_data enrich --in ../web/data/programs.json --out ../web/data/programs.json --limit 40
+
+# 3) 2차 가공 → 대기열/가공/반영
+PYTHONPATH=src python -m biz_data export-pending --in ../web/data/programs.json --limit 20 --out pending_refine.json
+PYTHONPATH=src python -m biz_data refine --in pending_refine.json --out refined.json
+PYTHONPATH=src python -m biz_data merge-refined --snapshot ../web/data/programs.json --refined refined.json
+PYTHONPATH=src python -m biz_data apply-refined --in refined.json --dry-run   # 키 없이 payload 확인
+
+# 첨부 확인
+PYTHONPATH=src python -m biz_data extract downloads/공고문.hwp
+PYTHONPATH=src python -m biz_data fetch-attachment "<printFlpthNm>" --name 공고문.hwp
+PYTHONPATH=src python tools/verify_attachments.py --bizinfo PBLN_000000000128155
 ```
 
 ## 환경변수
@@ -92,10 +131,13 @@ PYTHONPATH=src python -m biz_data fetch-attachment "<printFlpthNm>" --name 공�
 
 `gov_project` 와 **같은 프로젝트**를 쓰되 완전히 격리합니다.
 
-- 이 사이트의 모든 테이블·함수는 `biz_` 접두사: `biz_programs`, `biz_funds`, `biz_collect_runs`, `biz_refine_rules`, `biz_upsert_program()`
+- 이 사이트의 모든 테이블·함수·뷰는 `biz_` 접두사: `biz_programs`, `biz_funds`, `biz_collect_runs`,
+  `biz_refine_rules`, `biz_upsert_program()`, `biz_apply_refined()`, `biz_refine_queue`
 - `gov_project` 의 기존 테이블(`programs` 등)을 만들거나 고치거나 지우는 SQL 은 **없습니다**
-- 공고·상품은 공개 읽기(RLS `select`), 쓰기는 service_role 만. 실행 기록·가공 규칙은 공개 정책을 만들지 않습니다(fail-closed)
-- 마이그레이션: `pipeline/sql/001_biz_schema.sql` (멱등 — 다시 실행해도 같음)
+- 공고·상품은 공개 읽기(RLS `select`), 쓰기는 service_role 만. 실행 기록·가공 규칙·대기열은 공개 정책을 만들지 않습니다(fail-closed)
+- 마이그레이션: `pipeline/sql/001_biz_schema.sql` (멱등 — 다시 실행해도 같음. 새 컬럼은 `add column if not exists` 로 들어갑니다)
+- 2차 가공 반영: `biz_apply_refined(payload)` 가 원문(`content_hash`)·첨부(`attachment_hash`)가 그 사이에 바뀌었으면 `stale` 을 돌려주고 쓰지 않습니다(낡은 해설이 새 공고를 덮지 않게)
+- 대기열: `biz_refine_queue` 뷰 = 해설이 없거나 첨부가 바뀐 공고(마감 제외)
 
 ## 배포
 

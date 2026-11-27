@@ -1,7 +1,8 @@
 name: 매일 공고 수집
 
-# 매일 07:40 KST(22:40 UTC 전날) 기업마당 공고를 받아 web/data/programs.json 을 갱신한다.
-# 파일이 바뀌면 커밋·푸시 → cloudflare-deploy 가 이어서 배포한다.
+# 매일 07:40 KST(22:40 UTC 전날) 기업마당 공고를 받고, 앞쪽 공고의 **첨부 공고문 텍스트**까지 뽑아
+# web/data/programs.json 을 갱신한다. 파일이 바뀌면 커밋·푸시 → cloudflare-deploy 가 이어서 배포한다.
+# 첨부는 공고당 2개·8MB·전체 4분 예산으로 제한한다(수집이 밀리지 않게).
 # 필요 시크릿: BIZINFO_API_KEY (기업마당). GOV_API_KEY 는 K-Startup 까지 받을 때.
 on:
   schedule:
@@ -12,6 +13,10 @@ on:
         description: "받을 페이지 수 (한 페이지 100건)"
         required: false
         default: "3"
+      attachments:
+        description: "첨부 본문을 받을 공고 수 (0 이면 첨부 생략)"
+        required: false
+        default: "30"
 
 concurrency:
   group: collect
@@ -28,18 +33,47 @@ jobs:
         working-directory: pipeline
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
 
-      - name: 수집·정리
+      - name: 의존성 (HWP: olefile · PDF: pypdf)
+        run: pip install "pypdf>=6.0" "olefile>=0.46"
+
+      # 첨부 파일 캐시 — 같은 공고를 다시 받지 않는다(토큰 만료에도 강함)
+      - uses: actions/cache@v4
+        with:
+          path: pipeline/tmp/attachments
+          key: biz-attachments-${{ github.run_id }}
+          restore-keys: |
+            biz-attachments-
+
+      - name: 수집·정리 (첨부 본문 포함)
         env:
           PYTHONPATH: src
           BIZINFO_API_KEY: ${{ secrets.BIZINFO_API_KEY }}
           GOV_API_KEY: ${{ secrets.GOV_API_KEY }}
         run: |
           set -euo pipefail
-          python -m biz_data collect --source bizinfo --pages "${{ github.event.inputs.pages || '3' }}" --limit 120 --out ../web/data/programs.json
+          python -m biz_data collect --source bizinfo \
+            --pages "${{ github.event.inputs.pages || '3' }}" \
+            --limit 120 \
+            --attachments "${{ github.event.inputs.attachments || '30' }}" \
+            --attachment-files 2 \
+            --budget 240 \
+            --cache-dir tmp/attachments \
+            --out ../web/data/programs.json
+
+      - name: 2차 가공(규칙 기반 — 한도·금리·서류·함정·해설)
+        env:
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          python -m biz_data export-pending --in ../web/data/programs.json --limit 40 --out pending_refine.json
+          python -m biz_data refine --in pending_refine.json --out refined.json
+          python -m biz_data merge-refined --snapshot ../web/data/programs.json --refined refined.json
 
       - name: 바뀐 것이 있으면 커밋
         run: |
@@ -51,5 +85,5 @@ jobs:
           git config user.name "biz-collect-bot"
           git config user.email "actions@users.noreply.github.com"
           git add web/data/programs.json
-          git commit -m "chore(data): 공고 스냅샷 갱신 $(date -u +%Y-%m-%d)"
+          git commit -m "chore(data): 공고 스냅샷·첨부 요약 갱신 $(date -u +%Y-%m-%d)"
           git push

@@ -38,5 +38,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: 테스트 (표준 라이브러리만 — 키 없이 돈다)
-        run: python -m unittest discover -s tests -v
+          cache: pip
+      - name: 의존성 (HWP: olefile · PDF: pypdf)
+        run: pip install "pypdf>=6.0" "olefile>=0.46"
+      - name: 테스트 (네트워크·키 없이 돈다)
+        run: |
+          python -m unittest discover -s tests -v
+      - name: 첨부 추출기 점검 (실파일이 있을 때만)
+        run: |
+          if [ -d tests/fixtures/attachments ]; then
+            python tools/verify_attachments.py tests/fixtures/attachments
+          else
+            echo "실파일 픽스처 없음 — 건너뜀"
+          fi
