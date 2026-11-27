@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: 의존성 (HWP: olefile · PDF: pypdf)
+      - name: "의존성 (HWP: olefile, PDF: pypdf)"
         run: pip install "pypdf>=6.0" "olefile>=0.46"
       - name: 테스트 (네트워크·키 없이 돈다)
         run: |

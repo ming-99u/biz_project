@@ -39,7 +39,7 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: 의존성 (HWP: olefile · PDF: pypdf)
+      - name: "의존성 (HWP: olefile, PDF: pypdf)"
         run: pip install "pypdf>=6.0" "olefile>=0.46"
 
       # 첨부 파일 캐시 — 같은 공고를 다시 받지 않는다(토큰 만료에도 강함)
@@ -50,7 +50,7 @@ jobs:
           restore-keys: |
             biz-attachments-
 
-      - name: 수집·정리 (첨부 본문 포함)
+      - name: 수집·정리 (첨부 본문 + 2차 가공)
         env:
           PYTHONPATH: src
           BIZINFO_API_KEY: ${{ secrets.BIZINFO_API_KEY }}
@@ -63,17 +63,9 @@ jobs:
             --attachments "${{ github.event.inputs.attachments || '30' }}" \
             --attachment-files 2 \
             --budget 240 \
+            --store-chars 1500 \
             --cache-dir tmp/attachments \
             --out ../web/data/programs.json
-
-      - name: 2차 가공(규칙 기반 — 한도·금리·서류·함정·해설)
-        env:
-          PYTHONPATH: src
-        run: |
-          set -euo pipefail
-          python -m biz_data export-pending --in ../web/data/programs.json --limit 40 --out pending_refine.json
-          python -m biz_data refine --in pending_refine.json --out refined.json
-          python -m biz_data merge-refined --snapshot ../web/data/programs.json --refined refined.json
 
       - name: 바뀐 것이 있으면 커밋
         run: |

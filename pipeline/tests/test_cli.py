@@ -9,10 +9,42 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from biz_data import cli  # noqa: E402
+from biz_data.models import NormalizedProgram  # noqa: E402
+
+NOTICE = """사업개요
+○ 신청기간: 2026. 12. 1. ~ 12. 20.
+
+지원내용
+○ 업체당 최대 5,000만원
+○ 금리: 연 2.5% 고정
+
+제출서류
+□ 사업자등록증명원
+□ 시설개선 견적서
+
+유의사항
+※ 예산 소진 시 조기 마감될 수 있습니다.
+※ 동일 시설에 중복 지원은 불가합니다.
+"""
+
+
+def NormalizedProvider() -> NormalizedProgram:  # noqa: N802 - 테스트 도우미
+    program = NormalizedProgram(
+        source="bizinfo",
+        source_id="PBLN_TEST",
+        name="2026년 시설개선 자금 지원",
+        url="https://example.test",
+        provider="중소벤처기업부",
+        attachments=[{"name": "공고문.hwp", "url": "https://example.test/a.hwp"}],
+    )
+    program.attachment_text = "[공고문.hwp]\n" + NOTICE
+    program.attachment_meta = [{"name": "공고문.hwp", "method": "hwp5", "chars": len(NOTICE)}]
+    return program
 
 
 def row(source_id: str, views: int = 5) -> dict:
@@ -41,6 +73,32 @@ def row(source_id: str, views: int = 5) -> dict:
     }
 
 
+class CollectTest(unittest.TestCase):
+    """수집 단계가 첨부 텍스트를 줄여 저장하고 해설까지 넣는지(네트워크 없이)."""
+
+    class FakeSource:
+        def collect(self, **kwargs):
+            program = NormalizedProvider()
+            return [program]
+
+    def test_collect_writes_guide_and_short_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "programs.json"
+            with mock.patch("biz_data.cli.adapter", return_value=self.FakeSource()):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = cli.main(["collect", "--source", "bizinfo", "--out", str(out), "--store-chars", "60"])
+            self.assertEqual(code, 0)
+            rows = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(len(rows), 1)
+            row = rows[0]
+            self.assertEqual(row["limit_text"], "5,000만원")
+            self.assertEqual(row["rate_text"], "연 2.5% 고정")
+            self.assertEqual(len(row["documents"]), 2)
+            self.assertIn("조기 마감", " ".join(row["pitfalls"]))
+            self.assertLessEqual(len(row["attachment_text"]), 61, "저장 길이는 --store-chars 로 줄인다")
+            self.assertTrue(row["guide"]["headline"])
+
+
 class CliRoundTripTest(unittest.TestCase):
     def test_export_refine_merge_apply(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -67,6 +125,21 @@ class CliRoundTripTest(unittest.TestCase):
             self.assertEqual(rows[0]["limit_text"], "5,000만원")
             self.assertIn("guide", rows[0])
             self.assertNotIn("guide", rows[1], "대기열에 없던 공고는 그대로")
+
+    def test_refine_keep_guide_keeps_existing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            existing = row("A")
+            existing["guide"] = {"headline": "이미 만든 해설", "attachment_hash": "att-A"}
+            queue = base / "queue.json"
+            queue.write_text(json.dumps({"items": [existing, row("B")]}, ensure_ascii=False), encoding="utf-8")
+            out = base / "out.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(["refine", "--keep-guide", "--in", str(queue), "--out", str(out)]), 0)
+            rows = json.loads(out.read_text(encoding="utf-8"))["items"]
+            by_id = {item["id"]: item for item in rows}
+            self.assertEqual(by_id["bizinfo:A"]["guide"]["headline"], "이미 만든 해설")
+            self.assertTrue(by_id["bizinfo:B"]["guide"]["headline"])
 
     def test_apply_without_secrets_fails_clearly(self):
         with tempfile.TemporaryDirectory() as tmp:

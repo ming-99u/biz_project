@@ -64,8 +64,9 @@ jobs:
         run: |
           set -euo pipefail
           LIMIT="${{ github.event.inputs.limit || '200' }}"
+          # 스냅샷에는 수집 때 만든 해설이 이미 있다 — 없는 것만 새로 계산한다
           python -m biz_data export-pending --in ../web/data/programs.json --include-refined --limit "$LIMIT" --out refined_queue.json
-          python -m biz_data refine --in refined_queue.json --out refined.json
+          python -m biz_data refine --keep-guide --in refined_queue.json --out refined.json
 
       - name: Supabase 반영
         if: steps.check.outputs.ready == 'true'

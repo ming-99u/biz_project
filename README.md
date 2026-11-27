@@ -95,7 +95,8 @@ cd pipeline
 pip install "pypdf>=6.0" "olefile>=0.46"
 python -m unittest discover -s tests -v
 
-# 1) 수집(+앞쪽 30건은 첨부 공고문 텍스트까지)
+# 1) 수집(+앞쪽 30건은 첨부 공고문 텍스트까지) → 2차 가공(해설)까지 한 번에
+#    해설은 전문(최대 8천자)으로 계산하고 파일에는 --store-chars(기본 1,500자)만 저장한다
 BIZINFO_API_KEY=... PYTHONPATH=src python -m biz_data collect --source bizinfo \
   --pages 3 --limit 120 --attachments 30 --out ../web/data/programs.json
 
@@ -104,7 +105,7 @@ PYTHONPATH=src python -m biz_data enrich --in ../web/data/programs.json --out ..
 
 # 3) 2차 가공 → 대기열/가공/반영
 PYTHONPATH=src python -m biz_data export-pending --in ../web/data/programs.json --limit 20 --out pending_refine.json
-PYTHONPATH=src python -m biz_data refine --in pending_refine.json --out refined.json
+PYTHONPATH=src python -m biz_data refine --in pending_refine.json --out refined.json            # 또는 --keep-guide
 PYTHONPATH=src python -m biz_data merge-refined --snapshot ../web/data/programs.json --refined refined.json
 PYTHONPATH=src python -m biz_data apply-refined --in refined.json --dry-run   # 키 없이 payload 확인
 

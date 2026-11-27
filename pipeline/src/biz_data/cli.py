@@ -25,9 +25,11 @@ import json
 import sys
 from pathlib import Path
 
-from . import attachments, enrich, pipeline
+from . import attachments, enrich, pipeline, refine
 from .sources import adapter
 from .supabase import Supabase, SupabaseError
+
+DEFAULT_STORE_CHARS = 1_500
 
 
 def _write(path: Path, payload: object) -> None:
@@ -72,7 +74,17 @@ def cmd_collect(args: argparse.Namespace) -> int:
     programs.sort(key=lambda p: (-p.views, p.apply_end or "9999-12-31"))
     if args.limit:
         programs = programs[: args.limit]
-    rows = [p.to_dict() for p in programs]
+    rows: list[dict] = []
+    for program in programs:
+        guide = None if args.no_refine else refine.build_guide(program.to_dict())
+        if guide is not None:
+            guide["attachment_hash"] = program.attachment_hash()
+        row = pipeline.program_to_row(program, guide=guide)
+        # 저장 길이를 줄인다 — 해설은 전문(최대 8천자)으로 계산하고 파일에는 발췌만 둔다
+        text = row.get("attachment_text") or ""
+        if args.store_chars and len(text) > args.store_chars:
+            row["attachment_text"] = text[: args.store_chars].rstrip() + "…"
+        rows.append(row)
     if args.out:
         _write(Path(args.out), rows)
         print(f"{len(rows)}건 → {args.out}")
@@ -83,7 +95,8 @@ def cmd_collect(args: argparse.Namespace) -> int:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
     print("상태:", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     with_text = sum(1 for row in rows if row.get("attachment_text"))
-    print(f"첨부 본문 확보: {with_text}/{len(rows)}건")
+    with_guide = sum(1 for row in rows if (row.get("guide") or {}).get("headline"))
+    print(f"첨부 본문 확보: {with_text}/{len(rows)}건 · 해설 {with_guide}건")
     return 0
 
 
@@ -138,10 +151,16 @@ def cmd_export_pending(args: argparse.Namespace) -> int:
 
 def cmd_refine(args: argparse.Namespace) -> int:
     rows = pipeline.load_rows(args.input)
-    refined = pipeline.refine_items(rows)
-    pipeline.write_rows(args.out, refined, queue=not args.flat)
-    with_guide = sum(1 for row in refined if row.get("guide", {}).get("headline"))
-    print(f"가공 {len(refined)}건(해설 {with_guide}건) → {args.out}")
+    if args.keep_guide:
+        # 이미 계산된 해설(전문으로 만든 것)은 그대로 두고 빈 것만 채운다
+        pending = [row for row in rows if not (row.get("guide") or {}).get("headline")]
+        refined = {row.get("id"): row for row in pipeline.refine_items(pending)}
+        rows = [refined.get(row.get("id"), row) for row in rows]
+    else:
+        rows = pipeline.refine_items(rows)
+    pipeline.write_rows(args.out, rows, queue=not args.flat)
+    with_guide = sum(1 for row in rows if (row.get("guide") or {}).get("headline"))
+    print(f"가공 {len(rows)}건(해설 {with_guide}건) → {args.out}")
     return 0
 
 
@@ -223,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
     collect.add_argument("--attachment-chars", type=int, default=8_000, help="공고당 저장 글자수")
     collect.add_argument("--budget", type=float, default=240, help="첨부 내려받기 전체 시간 예산(초)")
     collect.add_argument("--cache-dir", default="tmp/attachments", help="첨부 캐시 폴더")
+    collect.add_argument("--store-chars", type=int, default=DEFAULT_STORE_CHARS, help="저장(JSON·DB)에 넣을 첨부 텍스트 길이(해설은 전문으로 계산)")
+    collect.add_argument("--no-refine", action="store_true", help="2차 가공(해설) 생략")
     collect.set_defaults(func=cmd_collect)
 
     enrich_cmd = sub.add_parser("enrich", help="기존 스냅샷의 공고에 첨부 본문을 채운다")
@@ -249,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     refine_cmd.add_argument("--in", dest="input", required=True)
     refine_cmd.add_argument("--out", required=True)
     refine_cmd.add_argument("--flat", action="store_true", help="스냅샷 파일(배열) 형식으로 저장")
+    refine_cmd.add_argument("--keep-guide", action="store_true", help="이미 있는 해설은 그대로 두고 빈 것만 계산")
     refine_cmd.set_defaults(func=cmd_refine)
 
     apply_cmd = sub.add_parser("apply-refined", help="가공 결과를 Supabase 에 반영")
