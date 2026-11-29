@@ -1,4 +1,8 @@
-"""첨부 텍스트 추출 — HWPX(zip+xml)·PDF·HWP(부분 추출) 각 경로."""
+"""첨부 텍스트 추출 — HWPX(zip+xml)·HWPML(옛 한글 XML)·PDF·HWP(부분 추출) 각 경로.
+
+gov_project(mcp/gov_data)와 같은 파서를 쓴다 — 두 저장소의 attachments.py 는 같은 파일이다.
+HWPML 은 복지로·기업마당 첨부에 지금도 섞여 오므로 표(행=셀 | 셀)까지 읽히는지 고정한다.
+"""
 
 from __future__ import annotations
 
@@ -12,11 +16,28 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from biz_data import attachments  # noqa: E402
 
+FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+
 HWPX_SECTION = """<?xml version="1.0" encoding="UTF-8"?>
 <hp:sec xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph">
   <hp:p><hp:run><hp:t>2026년 소상공인 정책자금 공고문</hp:t></hp:run></hp:p>
   <hp:p><hp:run><hp:t>일반경영안정자금 대출한도는 연간 7천만원입니다.</hp:t></hp:run></hp:p>
 </hp:sec>
+"""
+
+
+HWPML_DOC = """<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE HWPML [
+    <!ENTITY nbsp "&#160;">
+]>
+<HWPML Version="2.1"><HEAD SecCnt="1"><DOCSUMMARY><TITLE></TITLE></DOCSUMMARY></HEAD>
+<BODY><SECTION Id="0">
+<P ParaShape="16"><TEXT CharShape="10"><CHAR>소상공인 정책자금 지원 조례</CHAR></TEXT></P>
+<P ParaShape="23"><TEXT CharShape="6"><CHAR>제4조(지원의 종류)</CHAR></TEXT><TEXT CharShape="5"><CHAR> 일반경영안정자금, 창업기반지원자금&nbsp;등</CHAR></TEXT></P>
+<TABLE><ROW><CELL><P><TEXT><CHAR>구분</CHAR></TEXT></P></CELL><CELL><P><TEXT><CHAR>지원 한도</CHAR></TEXT></P></CELL></ROW>
+<ROW><CELL><P><TEXT><CHAR>일반경영안정</CHAR></TEXT></P></CELL><CELL><P><TEXT><CHAR>연 7천만원</CHAR></TEXT></P></CELL></ROW></TABLE>
+<P ParaShape="2"><TEXT CharShape="5"><CHAR>부칙 &lt;2026. 1. 1 조례1234 일괄개정&gt;</CHAR></TEXT></P>
+</SECTION></BODY><TAIL></TAIL></HWPML>
 """
 
 
@@ -57,6 +78,40 @@ class KindTest(unittest.TestCase):
         self.assertEqual(attachments.kind_of("x.bin", build_pdf()), "pdf")
         self.assertEqual(attachments.kind_of("x.bin", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1rest"), "hwp")
         self.assertEqual(attachments.kind_of("x.txt", b"hello"), "unknown")
+
+
+class HwpmlTest(unittest.TestCase):
+    def test_kind_by_content_and_extension(self):
+        # 파일 이름이 없어도(attachment.bin) 내용으로 알아본다
+        self.assertEqual(attachments.kind_of("download.do", HWPML_DOC.encode()), "hwpml")
+        self.assertEqual(attachments.kind_of("조례.hwpml", b'<HWPML Version="2.1">'), "hwpml")
+        self.assertEqual(attachments.kind_of("조례.hml", b'<HWPML Version="2.1">'), "hwpml")
+
+    def test_extracts_text_table_and_entities(self):
+        result = attachments.extract_text("download.do", HWPML_DOC.encode())
+        self.assertEqual(result.method, "hwpml")
+        self.assertTrue(result.ok)
+        self.assertIn("소상공인 정책자금 지원 조례", result.text)
+        self.assertIn("일반경영안정자금, 창업기반지원자금 등", result.text)  # &nbsp; → 공백
+        self.assertIn("구분 | 지원 한도", result.text)  # 표는 행 단위로
+        self.assertIn("부칙 <2026. 1. 1 조례1234 일괄개정>", result.text)
+        self.assertTrue(result.tables >= 1)
+
+    def test_parse_error_falls_back_to_characters(self):
+        broken = HWPML_DOC.replace("</TEXT></P>\n<TABLE>", "</TEXT></P>\n<TABLE><BROKEN>")
+        result = attachments.extract_text("download.do", broken.encode())
+        self.assertEqual(result.method, "builtin-hwpml")
+        self.assertIn("소상공인 정책자금 지원 조례", result.text)
+        self.assertTrue(any("부분 추출" in why for why in result.warnings))
+
+    def test_real_file_with_dtd_entities(self):
+        # 실제 복지로 첨부(조례 HWPML, DTD 엔티티 포함) — 실패 없이 조문이 읽혀야 한다
+        data = (FIXTURES / "hwpml_ordinance.hwpml").read_bytes()
+        result = attachments.extract_text("download.do", data)
+        self.assertEqual(result.method, "hwpml")
+        self.assertEqual(result.warnings, [])
+        self.assertIn("고창군 복지급여 등 지원에 관한 조례", result.text)
+        self.assertIn("제1조(목적)", result.text)
 
 
 class HwpxTest(unittest.TestCase):
