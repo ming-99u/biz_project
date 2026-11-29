@@ -1,14 +1,18 @@
 """첨부 공고문에서 텍스트를 꺼낸다.
 
-기업마당 상세 HTML 에는 공고문 전문이 없고 `본문출력파일`(printFlpthNm) 안에 있다.
-형식은 HWPX·PDF·HWP 가 섞여 온다.
+정부 사이트의 공고문·서식 첨부는 형식이 섞여 온다(기업마당 printFlpthNm, 복지로 basfrmList).
 
   HWPX  = ZIP + OWPML(XML). 표는 행/셀 단위로 `값 | 값` 으로 이어 붙인다.
+  HWPML = 옛 한글 XML(`<?xml …><HWPML Version="2.x">`). 복지로 첨부에 지금도 섞여 온다.
+          BODY/SECTION/P 안의 TEXT/CHAR 가 본문, TABLE/ROW/CELL 이 표다.
   PDF   = pypdf 가 있으면 정확히 읽는다. 없으면 내장 추출기(압축 스트림 + 텍스트 연산자).
   HWP   = 옛 바이너리(OLE). hwp5 모듈의 olefile 레코드 파서가 본문과 **표 내용까지** 읽는다.
           OLE 구조가 깨졌으면 UTF-16 조각을 긁는 예비 경로로 떨어진다(부분 추출).
 
 추출에 실패해도 예외를 던지지 않고 warnings 에 이유를 남긴다 — 수집 전체가 멈추지 않게.
+이 모듈은 다른 프로젝트 모듈에 기대지 않는 순수 파서다 — gov_project·biz_project 가 같은 파일을
+그대로 쓰고, 나중에 공통 저장소로 떼어 낼 수 있어야 한다. 공개 인터페이스는
+`Extraction`·`kind_of`·`extract_text`·`fetch_attachment` 넷이다.
 """
 
 from __future__ import annotations
@@ -61,10 +65,15 @@ def kind_of(filename: str, data: bytes) -> str:
         return "pdf"
     if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
         return "hwp"
+    # 복지로는 파일 이름 없이 내려 주기도 해서 확장자가 아니라 내용으로 알아본다 (`<HWPML Version="2.1">`)
+    if b"<HWPML" in data[:8192]:
+        return "hwpml"
     if name.endswith(".hwpx"):
         return "hwpx"
     if name.endswith(".hwp"):
         return "hwp"
+    if name.endswith(".hwpml") or name.endswith(".hml"):
+        return "hwpml"
     if name.endswith(".pdf"):
         return "pdf"
     return "unknown"
@@ -74,6 +83,8 @@ def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS)
     kind = kind_of(filename, data)
     if kind == "hwpx":
         result = extract_hwpx(data)
+    elif kind == "hwpml":
+        result = extract_hwpml(data)
     elif kind == "pdf":
         result = extract_pdf(data)
     elif kind == "hwp":
@@ -182,9 +193,7 @@ def extract_hwpx(data: bytes) -> Extraction:
     except zipfile.BadZipFile:
         return Extraction(warnings=["HWPX 압축을 열지 못했습니다."])
 
-    sections = sorted(
-        name for name in archive.namelist() if re.match(r"Contents/section\d+\.xml$", name)
-    )
+    sections = sorted(name for name in archive.namelist() if re.match(r"Contents/section\d+\.xml$", name))
     if not sections:
         return Extraction(warnings=["HWPX 안에 section XML 이 없습니다."])
 
@@ -259,6 +268,133 @@ def _render_hwpx(element, blocks: list[str]) -> int:
     tables = 0
     for child in element:
         tables += _render_hwpx(child, blocks)
+    return tables
+
+
+# ── HWPML (옛 한글 XML) ──────────────────────────────
+# 복지로 첨부에는 HWP5·HWPX·PDF 에 섞여 HWPML(`<?xml …?><!DOCTYPE HWPML […]><HWPML Version="2.1">`)이 온다.
+# 구조: <BODY><SECTION><P><TEXT><CHAR>글자</CHAR></TEXT>…</P>… , 표는 <TABLE><ROW><CELL>.
+# DTD 안에 엔티티 선언(&nbsp; 등)이 붙어 있어 ElementTree 가 실패할 수 있으므로,
+# 실패하면 CHAR 요소를 정규식으로 훑는 예비 경로로 내려간다(부분 추출).
+_HWPML_CHAR = re.compile(r"<CHAR(?:\s[^>]*)?>(.*?)</CHAR>", re.S)
+_HWPML_ENTITY = re.compile(r"&(#x[0-9a-fA-F]+|#\d+|[A-Za-z][A-Za-z0-9]*);")
+_HWPML_NAMED = {"nbsp": " ", "amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
+
+
+def _unescape_hwpml(text: str) -> str:
+    def repl(match: re.Match[str]) -> str:
+        name = match.group(1)
+        try:
+            if name.startswith(("#x", "#X")):
+                return chr(int(name[2:], 16))
+            if name.startswith("#"):
+                return chr(int(name[1:]))
+        except (ValueError, OverflowError):
+            return match.group(0)
+        return _HWPML_NAMED.get(name, match.group(0))
+
+    return _HWPML_ENTITY.sub(repl, text)
+
+
+def extract_hwpml(data: bytes) -> Extraction:
+    text = data.decode("utf-8", errors="replace").lstrip("\ufeff")
+    if "<HWPML" not in text[:8192]:
+        return Extraction(warnings=["HWPML 문서가 아닙니다."])
+
+    try:
+        root = ElementTree.fromstring(text)
+    except ElementTree.ParseError:
+        root = None
+
+    if root is not None:
+        blocks: list[str] = []
+        tables = 0
+        sections = [element for element in root.iter() if _local(element.tag) == "SECTION"]
+        # SECTION 이 없는 문서(조각 XML)라도 BODY 부터 훑으면 본문을 건진다
+        for element in sections or [root]:
+            tables += _render_hwpml(element, blocks)
+        body = _join(blocks)
+        warnings = [] if body else ["HWPML 에서 텍스트를 찾지 못했습니다."]
+        return Extraction(text=body, method="hwpml", warnings=warnings, tables=tables)
+
+    # 깨진 XML — 본문 글자(CHAR)만 순서대로 긁는다. 표 구분은 잃는다
+    chars = [_unescape_hwpml(_strip_tags(raw)) for raw in _HWPML_CHAR.findall(text)]
+    lines = [_clean_line(chunk) for chunk in chars]
+    body = _join([line for line in lines if line])
+    warnings = ["HWPML XML 이 깨져 글자만 긁었습니다(부분 추출)."]
+    if not body:
+        warnings.append("HWPML 에서 텍스트를 찾지 못했습니다.")
+    return Extraction(text=body, method="builtin-hwpml", warnings=warnings)
+
+
+def _hwpml_char_text(element) -> str:
+    """문단 글자만 — 안에 든 표(TABLE)의 글자는 표 렌더링에서 따로 다룬다."""
+    parts: list[str] = []
+
+    def walk(node) -> None:
+        for child in node:
+            tag = _local(child.tag)
+            if tag == "TABLE":
+                continue
+            if tag == "CHAR":
+                parts.append(child.text or "")
+            walk(child)
+
+    walk(element)
+    return "".join(parts)
+
+
+def _hwpml_cell_paragraphs(cell) -> list[str]:
+    """표 셀 안의 문단 글자 — 셀 안에 또 표가 있으면 그 글자는 빼고 문단만 모은다."""
+    out: list[str] = []
+    for child in cell:
+        tag = _local(child.tag)
+        if tag == "TABLE":
+            continue
+        if tag == "P":
+            line = _clean_line(_hwpml_char_text(child))
+            if line:
+                out.append(line)
+        else:
+            out.extend(_hwpml_cell_paragraphs(child))
+    return list(dict.fromkeys(out))
+
+
+def _render_hwpml(element, blocks: list[str]) -> int:
+    """HWPML 트리를 문서 순서대로 훑어 문단과 표(행=셀 | 셀)를 블록으로 만든다."""
+    tag = _local(element.tag)
+    if tag == "TABLE":
+        tables = 1
+        for row in element:
+            if _local(row.tag) != "ROW":
+                continue
+            cells: list[str] = []
+            for cell in row:
+                if _local(cell.tag) != "CELL":
+                    continue
+                texts = _hwpml_cell_paragraphs(cell)
+                if not texts:  # CELL 바로 아래 글자만 있는 문서
+                    line = _clean_line(_hwpml_char_text(cell))
+                    if line:
+                        texts.append(line)
+                cells.append(" ".join(dict.fromkeys(texts)))
+            while cells and not cells[-1]:
+                cells.pop()
+            if any(cells):
+                blocks.append(" | ".join(cells))
+        return tables
+    if tag == "P":
+        line = _clean_line(_hwpml_char_text(element))
+        if line:
+            blocks.append(line)
+        tables = 0
+        for child in element.iter():
+            if child is not element and _local(child.tag) == "TABLE":
+                tables += _render_hwpml(child, blocks)
+        return tables
+    tables = 0
+    for child in element:
+        tables += _render_hwpml(child, blocks)
     return tables
 
 

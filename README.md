@@ -40,7 +40,7 @@ biz_project/
 ├── pipeline/                  Python 수집·정규화·첨부 추출·2차 가공 (표준 라이브러리 + pypdf + olefile)
 │   ├── src/biz_data/sources/bizinfo.py   기업마당 어댑터(실응답 스키마 반영, 첨부 연동)
 │   ├── src/biz_data/sources/kstartup.py  K-Startup 어댑터
-│   ├── src/biz_data/attachments.py       HWPX(zip+xml)·PDF(pypdf)·HWP(olefile) 추출
+│   ├── src/biz_data/attachments.py       HWPX(zip+xml)·HWPML(옛 한글 XML)·PDF(pypdf)·HWP(olefile) 추출
 │   ├── src/biz_data/hwp5.py              HWP5 레코드 파서 — 표를 행 단위로 펼친다
 │   ├── src/biz_data/enrich.py            첨부 내려받기 가드(용량·시간·캐시) + 추출
 │   ├── src/biz_data/refine.py            2차 가공 — 한도·금리·서류·제외·함정 TOP3·해설
@@ -65,8 +65,13 @@ biz_project/
 | 형식 | 읽는 법 | 표 처리 |
 |---|---|---|
 | HWPX | ZIP + OWPML(XML) | 행/셀을 `값 | 값` 으로 펼침 |
+| HWPML | 옛 한글 XML(`<HWPML Version="2.x">`) — 이름이 없으면 내용(`<HWPML`)으로 판별 | 행/셀을 `값 | 값` 으로 펼침(깨진 XML 은 글자만) |
 | PDF | pypdf | 페이지 텍스트(스캔 PDF 는 글자 없음 — 화면에 "공고 확인") |
 | HWP | **olefile** 로 OLE 스트림 → 레코드 파서(`hwp5.py`) | 표 셀을 행 단위로 펼침 |
+
+파서(`attachments.py`·`hwp5.py`)는 복지알리미(`gov_project/mcp/gov_data`)와 **같은 파일**입니다.
+한쪽을 고치면 다른 쪽도 같이 맞춰 두고, 공개 인터페이스(`Extraction`·`kind_of`·`extract_text`·
+`fetch_attachment`)는 그대로 유지합니다.
 
 추출한 본문은 `attachment_text` 에, 형식·글자수·주의는 `attachment_meta` 에 남습니다. 그 위에서
 `refine.py` 가 **지원 한도·금리·제외 조건·서류 체크리스트·함정 TOP3·해설**을 규칙으로 뽑아

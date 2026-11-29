@@ -18,7 +18,7 @@
 - 화면을 바꾸면 `npm run typecheck`·`npm test`·`npm run build` 를 통과시킨다.
 - 계산 로직(`lib/loan.ts`)·진단 규칙(`lib/self-check.ts`)·상품 데이터(`lib/funds.ts`)를 바꾸면 `web/tests/` 의 해당 테스트를 함께 고친다.
 - 수집·추출·가공 파이프라인을 바꾸면 `cd pipeline && python -m unittest discover -s tests` 를 돌린다(네트워크·키 없이 돈다).
-- 첨부 추출을 건드리면 **실파일로 확인**한다: `python tools/verify_attachments.py --bizinfo <공고번호>` (HWP·HWPX·PDF).
+- 첨부 추출을 건드리면 **실파일로 확인**한다: `python tools/verify_attachments.py --bizinfo <공고번호>` (HWP·HWPX·HWPML·PDF).
 - 워크플로 파일(`.github/workflows/`)은 GitHub App 권한상 푸시가 막힌다. 그때는 사용자가 GitHub 웹에서 직접 넣도록 `docs/workflows/README.md` 의 파일 경로와 클릭 순서를 안내한다.
 - 커밋은 작게, 메시지는 `feat:`, `fix:`, `docs:`, `chore(data):` 접두사.
 
@@ -37,7 +37,7 @@
 
 | 파일 | 역할 |
 |---|---|
-| `attachments.py` | 형식 판별·내려받기 가드·HWPX/PDF 추출 |
+| `attachments.py` | 형식 판별·내려받기 가드·HWPX/HWPML/PDF 추출(복지알리미와 같은 파일 — 고칠 때 양쪽 맞춤) |
 | `hwp5.py` | HWP5(OLE) 레코드 파서 — 본문과 **표 셀**을 행 단위로 펼친다 |
 | `enrich.py` | 공고당 파일 수·용량·시간 예산·캐시, 실패는 경고로 |
 | `refine.py` | 한도·금리·제외·서류·함정 TOP3·해설(규칙 기반, `missing` 표시) |

@@ -247,7 +247,7 @@ def _records(raw: bytes, section: _Section):
         if index + length > size:
             section.warnings.append("레코드가 스트림 끝에서 잘렸습니다.")
             length = size - index
-        yield tag, level, raw[index:index + length]
+        yield tag, level, raw[index : index + length]
         index += length
 
 
@@ -269,7 +269,7 @@ def _cell_address(payload: bytes) -> tuple[int, int] | None:
 
 def _para_text(payload: bytes) -> str:
     usable = payload[: len(payload) // 2 * 2]
-    units = struct.unpack("<%dH" % (len(usable) // 2), usable)
+    units = struct.unpack(f"<{len(usable) // 2}H", usable)
     out: list[str] = []
     index = 0
     total = len(units)
