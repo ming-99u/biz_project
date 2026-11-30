@@ -4,7 +4,7 @@
  * 예전에는 globals.css 의 `html { scroll-behavior: smooth; }` 하나에 기대었는데,
  * 이 전역 설정은 Next.js 가 라우트를 바꿀 때 하는 즉시 스크롤(0, 0)까지 부드럽게 만들어
  * 모바일에서 화면 전환이 천천히 미끄러지거나 중간에 걸렸다. 그래서 전역은 걷어내고,
- * 부드럽게 움직여야 하는 곳(이 파일)에서만 명시적으로 요청한다. (비즈모아와 같은 처리)
+ * 부드럽게 움직여야 하는 곳(이 파일)에서만 명시적으로 요청한다. (복지모아와 같은 처리)
  */
 export function scrollBehavior(): ScrollBehavior {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "auto";

@@ -15,7 +15,7 @@ export const metadata: Metadata = {
  *
  * 2026-11-30 사용자 지시: 데이터를 어디서 가져오고 어떻게 수집·정리·갱신하는지 설명하는 문구는 빼고,
  * ① 서비스가 무엇을 보여 주는지 ② 민간 안내 서비스라는 고지 ③ 운영자와 건의·제보 창구만 남긴다.
- * (비즈모아 `/about` 과 같은 정리)
+ * (복지모아 `/about` 과 같은 정리)
  */
 export default function AboutPage() {
   return (

@@ -4,7 +4,7 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, plainTextForLlms } from "@/lib/s
 
 /**
  * /rss.xml — 네이버 서치어드바이저 등 수집·구독기용. 최근 접수 중 공고 30건.
- * (비즈모아 `/rss.xml` 과 같은 자리 — 공고가 새로 올라오면 여기서도 바뀐다)
+ * (복지모아 `/rss.xml` 과 같은 자리 — 공고가 새로 올라오면 여기서도 바뀐다)
  */
 export const revalidate = 3600;
 
