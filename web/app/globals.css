@@ -72,7 +72,7 @@
                system-ui, 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
 }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: auto; }
 
 html, body {
   background: var(--bg);
@@ -81,7 +81,16 @@ html, body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   letter-spacing: -0.011em;
+  /* 한국어 줄바꿈 — 단어 중간에서 끊기지 않게(keep-all) 하고, 넘칠 때만 아무 데서 끊는다 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
+
+/* 주소·파일명·코드처럼 띄어쓰기가 없는 긴 문자열은 그 자리에서 끊어야 표가 깨지지 않는다 */
+.break-all, .break-all * { word-break: break-all; }
+
+/* 페이지를 옮길 때는 위에서 시작한다 (전역 부드러운 스크롤은 라우트 이동까지 미끄러져 걷었다) */
+main { scroll-margin-top: 64px; }
 
 h1, h2, h3 { letter-spacing: -0.03em; }
 button, [role="button"] { cursor: pointer; }
@@ -200,11 +209,12 @@ button, [role="button"] { cursor: pointer; }
 .shell-narrow { max-width: 760px; margin: 0 auto; padding: 0 20px; }
 
 /* ── 플로팅 이동 버튼 (오른쪽 아래, 반투명) ─────────────────
-   ↑·↓ 두 개. 휴대폰 하단 메뉴(.mobile-nav)와 겹치지 않도록 그 위로 띄운다.
-   본문 글자를 덮으므로 반투명 유리(blur)로 두고, 손이 닿으면 진해진다.
-   인쇄에는 두지 않는다. */
+   ↑·↓ 두 개. 본문 바깥 오른쪽 여백이 있을 때만 그린다 — 모바일·좁은 화면에서는 카드와 버튼을
+   덮으므로 아예 두지 않는다(2026-11-30, 복지모아와 같은 정리). */
 .float-scroll {
-  position: fixed; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 45;
+  position: fixed; z-index: 45;
+  right: max(12px, calc((100vw - 1120px) / 2 - 52px));
+  bottom: 24px;
   display: flex; flex-direction: column; gap: 2px; padding: 4px;
   border-radius: 999px; border: 1px solid rgba(201, 211, 226, 0.55);
   background: rgba(255, 255, 255, 0.72);
@@ -220,10 +230,34 @@ button, [role="button"] { cursor: pointer; }
 @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
   .float-scroll { background: rgba(255, 255, 255, 0.95); }
 }
-@media (min-width: 768px) { .float-scroll { right: 18px; bottom: 24px; } }
+/* 본문(1120px) 바깥에 알약(약 52px)이 들어갈 여백이 없는 폭에서는 그리지 않는다 */
+@media (max-width: 1199px) { .float-scroll { display: none; } }
 @media print { .float-scroll { display: none; } }
 
+/* ── 광고 자리 ───────────────────────────────
+   광고 단위 위에 `광고` 라벨을 따로 세운다. 라벨은 광고 그림을 덮지 않고, 버튼·안내 문구와는
+   넉넉히 떨어진다 — 문서와 광고를 헷갈리지 않게(AdSense 정책).
+   광고 단위가 없으면(환경변수 빈 값) AdGate 가 아무것도 그리지 않으므로 빈 자리도 남지 않는다. */
+.ad-wrap { margin-block: 28px 20px; }
+.ad-label {
+  display: block; margin: 0 0 6px 2px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em;
+  color: var(--text-subtle);
+}
+.ad-slot { min-height: 120px; }
+.ad-placeholder { min-height: 120px; border-radius: var(--r-md); background: var(--surface-subtle); }
+@media (max-width: 767px) { .ad-slot, .ad-placeholder { min-height: 250px; } }
+
+/* 서식 다운로드 한 줄 브레드크럼 — 사업명만 말줄임해 휴대폰에서도 한 줄 */
+.dl-crumbs { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; font-size: 12.5px; color: var(--text-subtle); white-space: nowrap; }
+.dl-crumbs > * { flex: 0 0 auto; min-width: 0; }
+.dl-crumbs .dl-crumbs-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+
 /* ── 휴대폰 하단 메뉴 ───────────────────────── */
+/* 브랜드 마크 — 머리글·로그인 화면의 이름표 (복지모아의 `복` 자리) */
+.brand-mark { position: relative; display: grid; place-items: center; width: 33px; height: 35px; border-radius: 11px 11px 11px 3px; background: var(--accent); color: white; font-size: 17px; font-weight: 800; }
+.brand-mark span { position: absolute; width: 6px; height: 6px; background: #A9C2E8; border: 2px solid white; border-radius: 50%; right: -2px; top: -2px; }
+
 .mobile-nav { display: none; }
 @media (max-width: 767px) {
   .mobile-nav {

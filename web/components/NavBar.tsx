@@ -2,35 +2,53 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_ITEMS, SITE_NAME, SITE_SHORT_NAME } from "@/lib/site";
+import { useSession } from "next-auth/react";
+import NavUser from "./NavUser";
+import { NAV_ITEMS, SITE_MARK, SITE_NAME, SITE_SHORT_NAME } from "@/lib/site";
+import { scrollToTop } from "@/lib/scroll";
 
-/** 상단 메뉴 + 휴대폰 하단 메뉴. 현재 화면은 aria-current 로 표시한다. */
+/**
+ * 상단 메뉴 + 휴대폰 하단 메뉴. 현재 화면은 aria-current 로 표시한다.
+ *
+ * 2026-11-30 (복지모아와 같은 정리)
+ *  - 로그인 상태면 오른쪽에 이름·로그아웃(운영자는 `운영자` 링크), 아니면 로그인·시작하기.
+ *    로그인 뒤에는 보던 화면으로 돌아오게 callbackUrl 을 붙인다.
+ *  - 지금 보고 있는 탭을 다시 누르면 주소가 그대로라 이동이 없다 — 그때는 맨 위로 올라간다.
+ */
 export default function NavBar() {
   const pathname = usePathname() || "/";
+  const { data: session, status } = useSession();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const isCurrent = (href: string) => pathname === href;
+  const onTabClick = (href: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isCurrent(href)) return;
+    e.preventDefault();
+    scrollToTop();
+  };
+  // 로그인·가입 뒤 보던 화면으로 — 홈이면 붙이지 않는다
+  const back = pathname === "/" ? "" : `?callbackUrl=${encodeURIComponent(pathname)}`;
 
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-white/95 backdrop-blur">
-        <div className="shell flex h-14 items-center justify-between gap-4">
+        <div className="shell flex h-14 items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2 shrink-0" aria-label={`${SITE_NAME} 홈`}>
-            <span
-              aria-hidden="true"
-              className="grid h-8 w-8 place-items-center rounded-[9px] rounded-bl-[3px] bg-[var(--accent)] text-[15px] font-extrabold text-white"
-            >
-              ₩
+            <span className="brand-mark" aria-hidden="true">
+              {SITE_MARK}
+              <span />
             </span>
             <span className="text-[15px] font-extrabold tracking-[-0.02em] text-[var(--text)]">{SITE_SHORT_NAME}</span>
           </Link>
 
           <nav aria-label="주요 메뉴" className="hidden md:block">
-            <ul className="flex items-center gap-1">
+            <ul className="flex items-center gap-0.5">
               {NAV_ITEMS.map((item) => (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     aria-current={isActive(item.href) ? "page" : undefined}
-                    className={`inline-flex h-9 items-center rounded-[8px] px-3 text-[14px] font-semibold transition-colors ${
+                    onClick={onTabClick(item.href)}
+                    className={`inline-flex h-9 items-center rounded-[8px] px-2.5 text-[13.5px] font-semibold transition-colors ${
                       isActive(item.href)
                         ? "bg-[var(--accent-soft)] text-[var(--accent-dark)]"
                         : "text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"
@@ -43,20 +61,30 @@ export default function NavBar() {
             </ul>
           </nav>
 
-          <Link
-            href="/me"
-            className="hidden md:inline-flex h-9 items-center rounded-[8px] bg-[var(--accent)] px-3.5 text-[13.5px] font-bold text-white hover:bg-[var(--accent-dark)]"
-          >
-            3분 자가진단
-          </Link>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {status === "loading" ? (
+              <span className="skeleton-shimmer h-8 w-20" aria-hidden="true" />
+            ) : session ? (
+              <NavUser name={session.user?.name} isAdmin={(session.user as { isAdmin?: boolean } | undefined)?.isAdmin} />
+            ) : pathname.startsWith("/auth") ? null : (
+              <>
+                <Link href={`/auth/login${back}`} className="btn btn-ghost hidden h-9 px-3 text-[13px] sm:inline-flex">
+                  로그인
+                </Link>
+                <Link href={`/auth/signup${back}`} className="btn btn-primary h-9 px-3.5 text-[13px]">
+                  시작하기
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
       <nav aria-label="휴대폰 메뉴" className="mobile-nav">
-        {NAV_ITEMS.slice(0, 5).map((item) => (
-          <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined}>
+        {NAV_ITEMS.map((item) => (
+          <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined} onClick={onTabClick(item.href)} aria-label={item.label}>
             <span aria-hidden="true">{item.icon}</span>
-            {item.label}
+            {item.short}
           </Link>
         ))}
       </nav>

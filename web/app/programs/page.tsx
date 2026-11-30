@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { filterPrograms, facets, getPrograms, periodText, statusOf, daysLeft, STATUS_LABEL, Program } from "@/lib/programs";
+import AdGate from "@/components/AdGate";
 
 export const metadata: Metadata = {
   title: "지원사업 공고 — 소상공인·중소기업 자금 공고 모음",
@@ -140,7 +141,7 @@ export default async function ProgramsPage({ searchParams }: PageProps) {
                   ) : program.documents?.length || program.guide?.documents?.length ? (
                     <span className="badge badge-muted">공고문 정리</span>
                   ) : null}
-                  <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
+                  <span className="break-keep text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
                   <span className="ml-auto text-[12px] text-[var(--text-subtle)]">조회 {program.views.toLocaleString("ko-KR")}</span>
                 </div>
                 <p className="mt-1.5 text-[15px] font-bold leading-snug text-[var(--text)]">{program.name}</p>
@@ -155,6 +156,9 @@ export default async function ProgramsPage({ searchParams }: PageProps) {
           ))}
         </ul>
       )}
+
+      {/* 목록 광고 — 공고 목록을 다 읽은 자리 */}
+      <AdGate surface="grid" slot="list-feed" />
 
       <p className="mt-6 text-[12px] leading-relaxed text-[var(--text-subtle)]">
         출처: 기업마당(중소벤처기업부) 지원사업정보 공개 API · 마감된 공고는 제공되지 않습니다 · 공고 원문과 첨부는 각 공고의 원문 링크에서 확인하세요.

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AdGate from "@/components/AdGate";
 import Link from "next/link";
 import RepayCalculator from "@/components/RepayCalculator";
 import { SITE_URL } from "@/lib/site";
@@ -62,6 +63,9 @@ export default function RepayPage() {
       <section className="mt-7">
         <RepayCalculator />
       </section>
+
+      {/* 결과를 본 뒤 — 해설로 넘어가는 자리 */}
+      <AdGate surface="in-article" slot="calc-mid" />
 
       <section className="mt-12">
         <h2 className="text-[18px] font-extrabold">자주 묻는 질문</h2>

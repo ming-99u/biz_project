@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AdGate from "@/components/AdGate";
 import Link from "next/link";
 import { SITE_URL } from "@/lib/site";
 
@@ -60,6 +61,8 @@ export default function CalculatorHubPage() {
           </Link>
         ))}
       </div>
+
+      <AdGate surface="in-article" slot="calc-mid" />
 
       <div className="mt-8 rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--surface-subtle)] p-5 text-[13px] leading-relaxed text-[var(--text-muted)]">
         <p className="font-bold text-[var(--text)]">계산 결과를 읽을 때</p>

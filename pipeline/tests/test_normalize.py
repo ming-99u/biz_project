@@ -89,5 +89,48 @@ class HashtagTest(unittest.TestCase):
         self.assertEqual(n.views("abc"), 0)
 
 
+class FormParsingTest(unittest.TestCase):
+    """서식 목록 — 상세의 `다운로드 ↗` 와 /programs/{id}/download?i=N 이 쓴다."""
+
+    def test_keeps_https_files_and_names(self):
+        forms = n.parse_forms([{"name": "신청서.hwp", "url": "https://www.bizinfo.go.kr/a.hwp"}])
+        self.assertEqual(forms, [{"name": "신청서.hwp", "url": "https://www.bizinfo.go.kr/a.hwp"}])
+
+    def test_drops_placeholder_names(self):
+        forms = n.parse_forms(
+            [
+                {"name": "첨부파일없음.hwp", "url": "https://www.bizinfo.go.kr/empty.hwp"},
+                {"name": "2026년 신청서 양식.hwp", "url": "https://www.bizinfo.go.kr/ok.hwp"},
+            ]
+        )
+        self.assertEqual([f["url"] for f in forms], ["https://www.bizinfo.go.kr/ok.hwp"])
+        self.assertTrue(n.is_placeholder_form_name("첨부파일 없음 (1).hwp"))
+        self.assertFalse(n.is_placeholder_form_name("사업계획서.hwp"))
+
+    def test_drops_insecure_and_duplicate_urls(self):
+        forms = n.parse_forms(
+            [
+                {"name": "a.hwp", "url": "http://www.bizinfo.go.kr/a.hwp"},
+                {"name": "b.hwp", "url": "https://www.bizinfo.go.kr/b.hwp"},
+                {"name": "b 사본.hwp", "url": "https://www.bizinfo.go.kr/b.hwp"},
+            ]
+        )
+        self.assertEqual([f["name"] for f in forms], ["b.hwp"])
+
+    def test_name_from_url_when_blank_and_string_items(self):
+        forms = n.parse_forms(
+            [
+                {"name": "", "url": "https://www.bizinfo.go.kr/biz_plan.hwpx"},
+                "안내문 https://www.bizinfo.go.kr/notice.pdf",
+            ]
+        )
+        self.assertEqual([f["name"] for f in forms], ["biz_plan.hwpx", "안내문"])
+
+    def test_caps_at_eight_and_tolerates_junk(self):
+        many = [{"name": f"서식{i}.hwp", "url": f"https://www.bizinfo.go.kr/{i}.hwp"} for i in range(12)]
+        self.assertEqual(len(n.parse_forms(many)), 8)
+        self.assertEqual(n.parse_forms(None), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AdGate from "@/components/AdGate";
 import Link from "next/link";
 import FundExplorer from "@/components/FundExplorer";
 import {
@@ -96,6 +97,9 @@ export default function FundsPage() {
           ))}
         </dl>
       </section>
+
+      {/* 표·질문을 다 읽은 자리 */}
+      <AdGate surface="grid" slot="list-feed" />
 
       <section className="mt-10 rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--surface-subtle)] p-5 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
         <p className="font-bold text-[var(--text)]">자료 기준</p>

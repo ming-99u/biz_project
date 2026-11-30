@@ -29,8 +29,33 @@ export default function LegalPage({
       </nav>
 
       <p className="mt-4 text-[12px] leading-relaxed text-[var(--text-subtle)]">
-        운영자 {OPERATOR.name || "표시 준비 중"} · 문의 {OPERATOR.email || "연락처 준비 중"}
+        운영자 {OPERATOR.name || "운영자"} · 문의 <ContactChannel email={OPERATOR.email} />
       </p>
     </div>
+  );
+}
+
+/** 문의·오류 제보를 받는 게시판 — 분류를 '건의·제보'로 미리 골라 둔 주소 */
+export const CONTACT_BOARD_HREF = "/community?category=suggestion";
+
+/**
+ * 문의 창구.
+ *
+ * 2026-11-30 부터 기본은 **건의·제보 게시판**이다. 예전에는 운영자 이메일 환경변수가 비어 있으면
+ * "연락처 준비 중" 이라고만 적어 두어, 개인정보 보호책임자 자리에 연락할 곳이 없는 셈이었다.
+ * 이제 문의·오류 제보는 게시판의 ‘건의·제보’로 받고(글쓰기는 로그인 회원만), 운영자 이메일을
+ * 환경변수로 넣으면 그 주소도 함께 보여 준다.
+ */
+export function ContactChannel({ email, label = "건의·제보 게시판" }: { email: string; label?: string }) {
+  return (
+    <>
+      <Link href={CONTACT_BOARD_HREF}>{label}</Link>
+      {email ? (
+        <>
+          {" · "}
+          <a href={`mailto:${email}`}>{email}</a>
+        </>
+      ) : null}
+    </>
   );
 }

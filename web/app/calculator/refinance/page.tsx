@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AdGate from "@/components/AdGate";
 import Link from "next/link";
 import RefinanceCalculator from "@/components/RefinanceCalculator";
 import { SITE_URL } from "@/lib/site";
@@ -35,6 +36,9 @@ export default function RefinancePage() {
       <section className="mt-7">
         <RefinanceCalculator />
       </section>
+
+      {/* 결과를 본 뒤 — 해설로 넘어가는 자리 */}
+      <AdGate surface="in-article" slot="calc-mid" />
 
       <section className="mt-12 rounded-[var(--r-lg)] border border-[var(--border)] p-5">
         <h2 className="text-[16px] font-extrabold">대환대출, 이런 경우에 노려볼 만합니다</h2>

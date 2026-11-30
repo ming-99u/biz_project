@@ -227,7 +227,7 @@ def cmd_fetch_attachment(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="biz-data", description="사장님 정책자금 알리미 수집·가공 도구")
+    parser = argparse.ArgumentParser(prog="biz-data", description="비즈모아 수집·가공 도구")
     sub = parser.add_subparsers(dest="command", required=True)
 
     collect = sub.add_parser("collect", help="공고를 받아 JSON 으로 저장(첨부 본문 포함)")

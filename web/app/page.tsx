@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { FUNDS, BASE_RATE, rateText, fundsByRate, MAX_PREFERENTIAL_RATE } from "@/lib/funds";
 import { FUNDS_CHECKED, SITE_NAME } from "@/lib/site";
 import { getPrograms, statusOf, daysLeft, STATUS_LABEL, periodText } from "@/lib/programs";
+import AdGate from "@/components/AdGate";
 
 export const metadata: Metadata = {
   title: `${SITE_NAME} — 정책자금 18개 상품 금리 비교·상환 계산`,
@@ -163,8 +164,8 @@ export default async function HomePage() {
                       <span className="badge badge-muted">{program.category || "분야"}</span>
                       <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
                     </p>
-                    <p className="mt-1 truncate text-[14.5px] font-bold text-[var(--text)]">{program.name}</p>
-                    <p className="truncate text-[12.5px] text-[var(--text-muted)]">{program.provider}{program.agency ? ` · ${program.agency}` : ""}</p>
+                    <p className="mt-1 line-clamp-2 break-keep text-[14.5px] font-bold leading-snug text-[var(--text)]">{program.name}</p>
+                    <p className="line-clamp-1 break-keep text-[12.5px] text-[var(--text-muted)]">{program.provider}{program.agency ? ` · ${program.agency}` : ""}</p>
                   </div>
                   <span className="shrink-0 text-[12.5px] text-[var(--text-subtle)] sm:text-right">{periodText(program)}</span>
                 </Link>
@@ -173,6 +174,9 @@ export default async function HomePage() {
           })}
         </ul>
       </section>
+
+      {/* 목록 광고 — 공고 목록을 다 읽은 자리, 기준 안내와는 떨어짐 */}
+      <AdGate surface="grid" slot="list-feed" />
 
       {/* 기준 안내 */}
       <section className="mt-12 rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--surface-subtle)] p-5">

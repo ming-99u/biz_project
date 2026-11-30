@@ -2,7 +2,7 @@
   "name": "biz-project",
   "version": "0.1.0",
   "private": true,
-  "description": "사장님 정책자금 알리미 — 소상공인·자영업 정책자금 판단 도구",
+  "description": "비즈모아 — 소상공인 정책자금·지원사업 판단 도구",
   "scripts": {
     "dev": "npm --prefix web run dev",
     "build": "npm --prefix web run build",

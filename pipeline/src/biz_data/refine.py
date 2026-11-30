@@ -24,6 +24,8 @@ import datetime as dt
 import re
 from typing import Any, Iterable
 
+from .normalize import parse_forms
+
 GUIDE_VERSION = 1
 
 _SECTION_WORDS = (
@@ -130,6 +132,9 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         "exclusions": exclusions,
         "documents": documents,
         "pitfalls": pitfalls,
+        # 내려받을 서식 — 상세의 `다운로드 ↗` 와 `/programs/{id}/download?i=N` 가 쓴다.
+        # 자리표시 이름(첨부파일없음.hwp)·http 주소·같은 주소 중복은 normalize.parse_forms 가 거른다.
+        "forms": parse_forms(program.get("attachments")),
         "guide_text": guide_text,
         "sections": sections_out,
         "evidence": evidence[:3],

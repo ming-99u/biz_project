@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProgram, getPrograms, periodText, statusOf, daysLeft, STATUS_LABEL, Program, guideOf, excerpt } from "@/lib/programs";
+import { formsOf, downloadPath } from "@/lib/forms";
+import AdGate from "@/components/AdGate";
+import RelatedForms from "@/components/RelatedForms";
+import CommunityProgramReviews from "@/components/CommunityProgramReviews";
 import { SITE_URL } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
 
@@ -46,6 +50,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const status = statusOf(program);
   const left = daysLeft(program.apply_end);
   const guide = guideOf(program);
+  const forms = formsOf(guide, program.attachments ?? []);
   const quotes = excerpt(program, 4);
   const related = (await getPrograms())
     .filter((item: Program) => item.id !== program.id && item.category === program.category)
@@ -103,6 +108,24 @@ export default async function ProgramDetailPage({ params }: PageProps) {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <div className="min-w-0">
+          {/* 서식·원문 — 이 공고로 실제로 해야 하는 일. 휴대폰 첫 화면 안에 들어오게 맨 위에 둔다 (2026-11-30) */}
+          {forms.length > 0 ? (
+            <div className="mb-5 rounded-[14px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5">
+              <p className="text-[13px] font-bold text-[var(--accent-dark)]">신청 서식 {forms.length}개</p>
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+                서식을 먼저 받아 두면 신청할 때 빠릅니다. 파일마다 안내를 먼저 보여 드려요.
+              </p>
+              <a
+                href={downloadPath(program.id, 0)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary mt-2.5 h-10 w-full text-[14px] sm:w-auto sm:px-5"
+              >
+                공식 문서 다운받기 ↗
+              </a>
+            </div>
+          ) : null}
+
           {/* 핵심 정보 */}
           <dl className="grid gap-2 sm:grid-cols-2">
             <div className="stat-card">
@@ -114,6 +137,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <dd className="text-[14px] font-extrabold">{program.target || "공고문 확인"}</dd>
             </div>
           </dl>
+
+          {/* 첫 광고 — 핵심 정보를 읽은 뒤. 서식 버튼과는 넉넉히 떨어져 있다 */}
+          <AdGate surface="in-article" slot="post-top" />
 
           {guide && (guide.limit_text || guide.rate_text || guide.targets?.length) ? (
             <section className="mt-6">
@@ -235,6 +261,12 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
+          {/* 서식 — 신청 방법 바로 뒤(휴대폰 본문 흐름). 넓은 화면은 오른쪽 카드에도 한 번 더 둔다 */}
+          <div className="lg:hidden"><RelatedForms forms={forms} id={program.id} variant="inline" /></div>
+
+          {/* 둘째 광고 — 본문 중간 */}
+          <AdGate surface="in-article" slot="post-mid" />
+
           {program.attachments.length > 0 ? (
             <section className="mt-6">
               <h2 className="text-[16px] font-extrabold">공고문 첨부</h2>
@@ -272,6 +304,11 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
+          {/* 후기·사례 — 이 공고를 신청해 본 사장님의 경험. 로그인 회원이 쓰고, 누구나 읽는다 */}
+          <div className="mt-8">
+            <CommunityProgramReviews programId={program.id} programName={program.name} />
+          </div>
+
           {related.length > 0 ? (
             <section className="mt-8">
               <div className="section-head">
@@ -292,6 +329,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               </ul>
             </section>
           ) : null}
+
+          {/* 글 끝 광고 — 추천 공고 다음, 푸터와는 떨어짐 */}
+          <AdGate surface="in-article" slot="post-bottom" />
         </div>
 
         {/* 사이드 */}
@@ -321,6 +361,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               </>
             ) : null}
           </div>
+
+          {/* 서식 — 넓은 화면은 오른쪽 카드에 (본문 인라인은 lg 에서 숨긴다) */}
+          {forms.length > 0 ? <RelatedForms forms={forms} id={program.id} variant="side" /> : null}
 
           <div className="card border border-[var(--border)] p-4">
             <p className="text-[13px] font-bold text-[var(--text-subtle)]">확인 정보</p>
