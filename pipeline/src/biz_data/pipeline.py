@@ -266,7 +266,7 @@ def apply_refined(rows: Iterable[dict[str, Any]], db: Supabase | None, *, dry_ru
                 str(row.get("id") or ""),
                 row.get("guide"),
                 row.get("name"),
-                row.get("name"),
+                str(row.get("id") or ""),
                 db=db,
             )
             counts["posts_created"] += int(synced.get("created") or 0)

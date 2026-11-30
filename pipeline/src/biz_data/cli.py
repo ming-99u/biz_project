@@ -225,20 +225,20 @@ def cmd_review_patch(args: argparse.Namespace) -> int:
         print("입력은 [{program_id, review_patch, expect_content_hash?}] 목록이어야 합니다.", file=sys.stderr)
         return 2
     db = Supabase.from_env()
-    if db is None and not args.dry_run:
-        print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 없습니다. --dry-run 으로 확인하거나 시크릿을 넣으세요.", file=sys.stderr)
+    if db is None:
+        print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 필요합니다(지금 해설을 읽어 와야 합니다 — --dry-run 도 같습니다).", file=sys.stderr)
         return 2
     ok = failed = changed_total = 0
     for item in items:
         program_id = str(item.get("program_id") or "")
         patch = item.get("review_patch")
         try:
-            row = db.program(program_id) if db is not None else None
-            if db is not None and not row:
+            row = db.program(program_id)
+            if not row:
                 raise reviews.ReviewPatchError("그 id 의 글이 없다")
             guide = (row or {}).get("guide") or {}
             updated, changed = reviews.apply_review_patch(guide, patch)
-            if changed and not args.dry_run and db is not None:
+            if changed and not args.dry_run:
                 if not db.patch_guide(
                     program_id,
                     updated,
