@@ -144,6 +144,21 @@ class NoticeOnlyTest(unittest.TestCase):
         self.assertEqual(guide["source"], "none")
         self.assertEqual(guide["headline"], "이름만 있는 공고")
 
+    def test_forms_are_taken_from_attachments(self):
+        """첨부에서 서식을 뽑아 guide.forms 에 넣는다 — 자리표시 이름은 화면에 내보내지 않는다."""
+        guide = refine.build_guide(
+            program(
+                attachments=[
+                    {"name": "2026년 시설개선 신청서.hwp", "url": "https://www.bizinfo.go.kr/a.hwp"},
+                    {"name": "첨부파일없음.hwp", "url": "https://www.bizinfo.go.kr/empty.hwp"},
+                ]
+            )
+        )
+        self.assertEqual([f["name"] for f in guide["forms"]], ["2026년 시설개선 신청서.hwp"])
+
+    def test_forms_empty_without_attachments(self):
+        self.assertEqual(refine.build_guide({"id": "x", "name": "공고"})["forms"], [])
+
     def test_columns_from_guide(self):
         guide = refine.build_guide(program())
         columns = refine.columns_from_guide(guide)

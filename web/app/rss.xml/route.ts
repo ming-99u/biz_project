@@ -1,0 +1,49 @@
+import { NextResponse } from "next/server";
+import { getPrograms, statusOf, periodText, todayKst } from "@/lib/programs";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, plainTextForLlms } from "@/lib/site";
+
+/**
+ * /rss.xml — 네이버 서치어드바이저 등 수집·구독기용. 최근 접수 중 공고 30건.
+ * (복지모아 `/rss.xml` 과 같은 자리 — 공고가 새로 올라오면 여기서도 바뀐다)
+ */
+export const revalidate = 3600;
+
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export async function GET() {
+  const programs = await getPrograms().catch(() => []);
+  const items = programs.filter((p) => statusOf(p, todayKst()) !== "closed").slice(0, 30);
+  const now = new Date().toUTCString();
+  const body = items
+    .map((p) => {
+      const link = `${SITE_URL}/programs/${encodeURIComponent(p.id)}`;
+      const desc = plainTextForLlms(p.summary || p.target || "").slice(0, 300);
+      const pub = p.updated_at ? new Date(`${p.updated_at.slice(0, 10)}T00:00:00Z`) : new Date();
+      const date = Number.isNaN(pub.getTime()) ? now : pub.toUTCString();
+      return `    <item>
+      <title>${esc(p.name)}</title>
+      <link>${esc(link)}</link>
+      <guid isPermaLink="true">${esc(link)}</guid>
+      <description>${esc(`${periodText(p)} · ${desc}`)}</description>
+      ${p.category ? `<category>${esc(p.category)}</category>` : ""}
+      <pubDate>${date}</pubDate>
+    </item>`;
+    })
+    .join("\n");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>${esc(SITE_NAME)} — 새 소상공인 지원사업</title>
+    <link>${SITE_URL}</link>
+    <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />
+    <description>${esc(SITE_DESCRIPTION)}</description>
+    <language>ko</language>
+    <lastBuildDate>${now}</lastBuildDate>
+${body}
+  </channel>
+</rss>`;
+  return new NextResponse(xml, {
+    headers: { "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "s-maxage=3600, stale-while-revalidate=86400" },
+  });
+}

@@ -1,9 +1,9 @@
-# 사장님 정책자금 알리미 (biz_project)
+# 비즈모아 (biz_project)
 
 소상공인·자영업 사업자가 **정책자금을 빌리기 전에 숫자로 판단**하도록 돕는 정보 사이트입니다.
 "지원사업 목록"이 아니라 **금리 비교 · 상환 계산 · 대환 절감 · 자격 진단**이 중심입니다.
 
-- 사이트 이름(가칭): 사장님 정책자금 알리미
+- 사이트 이름: **비즈모아** — 복지알리미(복지모아)와 짝을 이루는 소상공인 정책자금·지원사업 사이트
 - 도메인: 아직 구매 전 — `NEXT_PUBLIC_SITE_URL` 하나만 바꾸면 `mmooaa.com`(또는 `biz.mmooaa.com`)으로 옮겨집니다. 코드에 도메인을 쓰지 않습니다.
 - 운영 주소(예정): `https://mmooaa.com` · Worker 이름 `biz-project`
 
@@ -16,10 +16,15 @@
 | 상환 계산기 | `/calculator/repay` | 소진공 표준 구조(5년·거치 2년·**원금 70% 3개월 분할 + 30% 만기**)·보증료 반영. 월 평균·총 이자·연도별/월별 표 |
 | 대환 절감 계산기 | `/calculator/refinance` | 기존 고금리 대출 vs **4.50% 고정** 정책 대환. 월·총 이자 절감, 중도상환수수료, 손익분기 |
 | 3분 자가진단 | `/me` | 업종·업력·매출·근로자·신용점수·지역 → 18개 상품을 **조건 충족/확인 필요/제외**로 나누고 **제외 사유**까지. 입력값은 서버로 보내지 않음 |
-| 지원사업 공고 | `/programs`, `/programs/[id]` | 기업마당 공개 API 로 받은 공고(요약·기간·대상·신청방법·원문/첨부 링크·조회수) |
+| 지원사업 공고 | `/programs`, `/programs/[id]` | 기업마당 공개 API 로 받은 공고(요약·기간·대상·신청방법·원문/첨부 링크·조회수) + 서식 다운로드·후기 |
+| 서식 다운로드 안내 | `/programs/[id]/download?i=N` | 신청 서식이 어느 사업의 무엇인지, 함께 준비할 서류·놓치기 쉬운 점을 먼저 보여 주고 공식 원본으로 보낸다 (noindex) |
+| 후기·건의 게시판 | `/community`, `/community/[id]` | 후기·꿀팁은 누구나, 건의·제보는 작성자·관리자만. 로그인은 이메일 또는 소셜 |
+| 내 정보 | `/mypage` | 이름·이메일 확인, 회원 탈퇴 |
+| 운영자 | `/admin/analytics` | 애드센스 수익·성과(AdSense Management API · 미설정 시 안내만) |
 | 정책 페이지 | `/about` `/privacy` `/terms` `/contact` | 애드센스 승인에 필요한 4종 |
 
-모든 화면 오른쪽 아래에 **반투명 플로팅 스크롤 버튼(↑·↓)** 이 있고, 휴대폰 하단 메뉴와 겹치지 않게 그 위로 띄웁니다.
+넓은 화면에서는 오른쪽 아래 **반투명 플로팅 스크롤 버튼(↑·↓)** 이 본문 바깥 여백에만 붙습니다.
+본문을 덮는 휴대폰·좁은 화면(1200px 미만)에서는 그리지 않고, 대신 휴대폰 하단 메뉴를 씁니다.
 
 ## 구조
 
@@ -33,6 +38,10 @@ biz_project/
 │   │   ├── loan.ts            상환·대환 계산(순수 함수, 테스트 대상)
 │   │   ├── self-check.ts      자가진단 규칙 엔진
 │   │   ├── programs.ts        공고 읽기(Supabase `biz_programs` → 없으면 data/programs.json)
+│   │   ├── forms.ts           서식 목록·번호(`?i=`), 오픈 리다이렉트 방지(순수 함수)
+│   │   ├── community*.ts      게시판 규칙·DB 접근(biz_community_*)
+│   │   ├── auth.ts·db-member.ts  next-auth(이메일·카카오·네이버·구글) + biz_members
+│   │   ├── ad-policy.ts·ad-suppress.ts  광고 지면 규칙
 │   │   └── site.ts            도메인·이름·애드센스·기준일 한 곳
 │   ├── data/programs.json     수집 스냅샷(120건, 실제 기업마당 데이터)
 │   ├── tests/                 node 단위 테스트 5종
@@ -47,7 +56,8 @@ biz_project/
 │   ├── src/biz_data/pipeline.py          collect → export-pending → refine → apply-refined
 │   ├── src/biz_data/supabase.py          Supabase REST(service_role 전용)
 │   ├── tools/verify_attachments.py       실데이터 추출 점검(기업마당 공고 번호로 바로)
-│   ├── sql/001_biz_schema.sql            Supabase 마이그레이션 — 전부 `biz_` 접두사(멱등)
+│   ├── sql/001_biz_schema.sql            공고·상품 스키마 — 전부 `biz_` 접두사(멱등)
+│   ├── sql/002_biz_community.sql         회원·게시판 스키마(멱등 · RLS · 댓글 수 트리거)
 │   └── tests/                            unittest 100여 개(네트워크·키 없이 돈다)
 └── docs/workflows/            ci · collect · apply-refined · cloudflare-deploy (웹에서 옮겨 올 파일)
 ```
@@ -91,7 +101,8 @@ biz_project/
 cd web && npm install
 npm run dev            # http://localhost:3002
 npm run typecheck
-npm test               # loan·funds·self-check·programs·site 테스트
+npm test               # loan·funds·self-check·programs·site·forms·community-rules 테스트
+npm run lint           # eslint (flat config)
 npm run build
 npm run cf:build       # OpenNext 빌드(배포 전 확인)
 
@@ -130,6 +141,13 @@ PYTHONPATH=src python tools/verify_attachments.py --bizinfo PBLN_000000000128155
 - `BIZINFO_API_KEY` — 기업마당 자체 키(6자리)
 - `NEXT_PUBLIC_ADSENSE_CLIENT` / `NEXT_PUBLIC_ADSENSE_PUB_ID` — 넣으면 광고 스크립트와 `ads.txt` 가 켜짐
 - `NEXT_PUBLIC_OPERATOR_NAME` · `NEXT_PUBLIC_CONTACT_EMAIL` — 정책 페이지 표시
+- `AUTH_SECRET` — 세션 서명 키(32바이트 이상). 회원 로그인에 꼭 필요
+- `SUPABASE_URL` · `SUPABASE_SERVICE_KEY` — 회원·게시판 서버 접근(서버 전용)
+- `ADMIN_EMAILS` · `biz_members.is_admin` — 운영자 판별(비우면 아무도 운영자가 아니다)
+- `KAKAO_/NAVER_/GOOGLE_CLIENT_ID·SECRET` — 있는 것만 소셜 로그인 버튼이 뜬다
+- `RESEND_API_KEY` · `RESEND_FROM` — 비밀번호 재설정 메일(없으면 안내만)
+- `ADSENSE_CLIENT_ID·CLIENT_SECRET·REFRESH_TOKEN` — 운영자 애드센스 지표
+- `NEXT_PUBLIC_ADSENSE_SLOT_*` — 지면별 광고 단위 ID(없으면 광고를 그리지 않는다)
 
 **키는 코드·데이터 파일·로그에 남기지 않습니다.** 로컬은 `.env.local`(gitignore), 배포는 Cloudflare/GitHub Secrets.
 
@@ -141,7 +159,9 @@ PYTHONPATH=src python tools/verify_attachments.py --bizinfo PBLN_000000000128155
   `biz_refine_rules`, `biz_upsert_program()`, `biz_apply_refined()`, `biz_refine_queue`
 - `gov_project` 의 기존 테이블(`programs` 등)을 만들거나 고치거나 지우는 SQL 은 **없습니다**
 - 공고·상품은 공개 읽기(RLS `select`), 쓰기는 service_role 만. 실행 기록·가공 규칙·대기열은 공개 정책을 만들지 않습니다(fail-closed)
-- 마이그레이션: `pipeline/sql/001_biz_schema.sql` (멱등 — 다시 실행해도 같음. 새 컬럼은 `add column if not exists` 로 들어갑니다)
+- 마이그레이션: `pipeline/sql/001_biz_schema.sql`(공고·상품) · `002_biz_community.sql`(회원·게시판) — 둘 다 멱등
+- 회원·게시판 테이블: `biz_members`, `biz_community_posts`, `biz_community_comments` — RLS 켜고 공개 정책 없음(service_role 만 접근)
+- 운영자는 SQL 한 줄로 켭니다: `update public.biz_members set is_admin = true where lower(email) = '본인주소';`
 - 2차 가공 반영: `biz_apply_refined(payload)` 가 원문(`content_hash`)·첨부(`attachment_hash`)가 그 사이에 바뀌었으면 `stale` 을 돌려주고 쓰지 않습니다(낡은 해설이 새 공고를 덮지 않게)
 - 대기열: `biz_refine_queue` 뷰 = 해설이 없거나 첨부가 바뀐 공고(마감 제외)
 

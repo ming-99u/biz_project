@@ -33,6 +33,14 @@ export interface ProgramGuide {
   attachment_chars?: number;
   attachment_files?: string[];
   attachment_hash?: string;
+  /** 내려받을 서식 — 2차 가공(pipeline/refine.py)이 첨부에서 뽑아 둔다 (최대 8개) */
+  forms?: ProgramForm[];
+}
+
+/** 서식 파일 하나 — 이름과 공식(https) 주소 */
+export interface ProgramForm {
+  name: string;
+  url: string;
 }
 
 /** 첨부 추출 정보 — 형식·방법·글자수·주의 */

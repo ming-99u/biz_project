@@ -41,7 +41,7 @@ assert.equal(base.totalFee, 0);
 assert.equal(base.totalPayment, base.totalPrincipal + base.totalInterest);
 
 // 70% 분할은 3개월마다 일어난다 (24+3, 27, 30 …)
-const quarterly = base.rows.filter((row, index) => row.principal > 0 && row.principal < 15_000_000).map((row) => row.month);
+const quarterly = base.rows.filter((row) => row.principal > 0 && row.principal < 15_000_000).map((row) => row.month);
 assert.deepEqual(quarterly.slice(0, 4), [27, 30, 33, 36], "거치가 끝난 뒤 3개월마다 원금을 나눈다");
 
 // ── 보증료를 넣으면 총 보증료가 잔액에 비례해 늘어난다 ─────────────

@@ -12,7 +12,10 @@ assert.ok(!site.SITE_URL.endsWith("/"), "SITE_URL 끝에 슬래시가 없어야 
 assert.equal(site.SITE_NAME.length > 0, true);
 assert.equal(site.TRUST_PAGES.length, 4, "정책 페이지 4종");
 assert.deepEqual(site.TRUST_PAGES.map((p) => p.href), ["/about", "/contact", "/terms", "/privacy"]);
-assert.equal(site.NAV_ITEMS.length, 5);
+assert.equal(site.NAV_ITEMS.length, 6, "자금·상환·대환·진단·공고·후기 6칸");
+assert.equal(site.SITE_NAME, "비즈모아");
+assert.equal(site.SITE_MARK, "비");
+assert.equal(site.NAV_ITEMS.filter((i) => i.short).length, 6, "휴대폰 메뉴는 short 를 쓴다");
 
 // 애드센스 — 값이 없으면 아무것도 켜지 않는다(승인 전 빈 광고칸 방지)
 assert.equal(site.ADSENSE_CLIENT, "");
