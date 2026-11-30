@@ -96,3 +96,157 @@ class Supabase:
         query = urllib.parse.urlencode({"select": "*", "limit": str(max(1, limit))})
         rows = self._request("GET", f"biz_refine_queue?{query}")
         return rows if isinstance(rows, list) else []
+
+    def programs_with_guide(self, limit: int = 200) -> list[dict[str, Any]]:
+        """해설(guide)이 있는 공개 글 — 웹 후기 글을 맞출 때(백필) 쓴다. 조회수 순."""
+        query = urllib.parse.urlencode(
+            {
+                "select": "id,name,guide",
+                "deleted_at": "is.null",
+                "guide": "not.is.null",
+                "order": "views.desc.nullslast,created_at.desc",
+                "limit": str(max(1, min(limit, 2000))),
+            }
+        )
+        rows = self._request("GET", f"biz_programs?{query}")
+        return rows if isinstance(rows, list) else []
+
+    def program(self, program_id: str) -> dict[str, Any] | None:
+        """글 하나 — 후기 문장만 고칠 때 지금 guide·content_hash 를 읽는다."""
+        query = urllib.parse.urlencode(
+            {"select": "id,name,guide,content_hash", "id": f"eq.{program_id}", "limit": "1"}
+        )
+        rows = self._request("GET", f"biz_programs?{query}")
+        return rows[0] if isinstance(rows, list) and rows else None
+
+    def patch_guide(
+        self,
+        program_id: str,
+        guide: dict[str, Any],
+        columns: dict[str, Any] | None = None,
+        *,
+        expect_content_hash: str = "",
+    ) -> bool:
+        """해설만 갱신 — 원문이 그사이 바뀌었으면(expect_content_hash 불일치) 쓰지 않고 False.
+
+        실수로 덮어쓰지 않게 조건을 함께 건다(PostgREST 조건부 PATCH). 반환: 실제로 바뀌었나
+        """
+        params = {"id": f"eq.{program_id}"}
+        if expect_content_hash:
+            params["content_hash"] = f"eq.{expect_content_hash}"
+        payload: dict[str, Any] = {"guide": guide, **(columns or {})}
+        result = self._request(
+            "PATCH",
+            f"biz_programs?{urllib.parse.urlencode(params)}",
+            payload,
+            prefer="return=representation",
+        )
+        return isinstance(result, list) and len(result) > 0
+
+    # ── 웹 후기 글 (후기 1건 = 글 1건) ──────────────────────
+    SUMMARY_COLUMNS = "id,program_id,title,content,is_hidden,author_label,source_key"
+
+    def community_summary_rows(self, program_id: str) -> list[dict[str, Any]]:
+        """그 사업의 웹 후기 글 전부 — 먼저 올린 글이 앞에 온다."""
+        query = urllib.parse.urlencode(
+            {
+                "select": self.SUMMARY_COLUMNS,
+                "program_id": f"eq.{program_id}",
+                "source_type": "eq.web_summary",
+                "order": "created_at,id",
+            }
+        )
+        rows = self._request("GET", f"biz_community_posts?{query}")
+        return rows if isinstance(rows, list) else []
+
+    def community_summary_keys_elsewhere(self, keys: list[str], program_id: str) -> set[str]:
+        """이 원문(source_key)들 가운데 **다른 사업**의 보이는 글이 이미 쓰고 있는 것."""
+        clean = [key for key in dict.fromkeys(keys) if key]
+        if not clean:
+            return set()
+        query = urllib.parse.urlencode(
+            {
+                "select": "source_key",
+                "source_type": "eq.web_summary",
+                "source_key": f"in.({','.join(clean)})",
+                "program_id": f"neq.{program_id}",
+                "is_hidden": "eq.false",
+            }
+        )
+        rows = self._request("GET", f"biz_community_posts?{query}")
+        return {row["source_key"] for row in rows if isinstance(row, dict) and row.get("source_key")} if isinstance(rows, list) else set()
+
+    def community_summary_all(self, limit: int = 5000) -> list[dict[str, Any]]:
+        """웹 후기 글 전체 — 백필이 지금 글과 새로 지을 글을 맞춰 본다. PostgREST 1000행 상한을 나눠 받는다."""
+        out: list[dict[str, Any]] = []
+        cap = min(max(limit, 1), 5000)
+        while len(out) < cap:
+            page = min(1000, cap - len(out))
+            query = urllib.parse.urlencode(
+                {
+                    "select": self.SUMMARY_COLUMNS,
+                    "source_type": "eq.web_summary",
+                    "program_id": "not.is.null",
+                    "order": "created_at,id",
+                    "limit": str(page),
+                    "offset": str(len(out)),
+                }
+            )
+            rows = self._request("GET", f"biz_community_posts?{query}")
+            if not isinstance(rows, list):
+                break
+            out.extend(rows)
+            if len(rows) < page:
+                break
+        return out
+
+    def community_summary_insert(
+        self,
+        program_id: str,
+        post: dict[str, Any],
+        *,
+        program_name: str | None = None,
+        program_slug: str | None = None,
+    ) -> None:
+        """웹 후기 글 한 건을 새로 올린다. post: {source_key, title, content}"""
+        self._request(
+            "POST",
+            "biz_community_posts",
+            {
+                "program_id": program_id,
+                "program_name": program_name,
+                "program_slug": program_slug,
+                "member_id": None,
+                "author_label": "웹 후기",
+                "category": "review",
+                "source_type": "web_summary",
+                "source_key": post["source_key"],
+                "title": post["title"],
+                "content": post["content"],
+            },
+            prefer="return=minimal",
+        )
+
+    def community_summary_update(self, post_id: str, post: dict[str, Any]) -> None:
+        """있는 글을 지금 후기에 맞춘다 — 숨겨 둔 글이면 다시 보이게 하고 라벨·원문 키도 함께 맞춘다."""
+        self._request(
+            "PATCH",
+            f"biz_community_posts?{urllib.parse.urlencode({'id': f'eq.{post_id}'})}",
+            {
+                "title": post["title"],
+                "content": post["content"],
+                "source_key": post["source_key"],
+                "is_hidden": False,
+                "author_label": "웹 후기",
+            },
+            prefer="return=minimal",
+        )
+
+    def community_summary_hide(self, post_id: str) -> None:
+        """해설에서 빠진 후기의 글 — 지우지 않고 숨긴다(회원이 달아 둔 댓글이 있을 수 있다)."""
+        self._request(
+            "PATCH",
+            f"biz_community_posts?{urllib.parse.urlencode({'id': f'eq.{post_id}'})}",
+            {"is_hidden": True},
+            prefer="return=minimal",
+        )

@@ -87,7 +87,7 @@ export default function CommunityPostCard({ post, href, clamp, onEdit, onDelete 
           </Link>
         )}
 
-        {/* 파이프라인이 채운 글도 화면에서는 회원 후기와 똑같이 보인다 — 출처·요약 안내를 달지 않는다 */}
+        {/* 웹 후기 글은 작성자가 '웹 후기' 로 온다 — 회원이 쓴 글처럼 보이게 하지 않는다 */}
 
         {post.mine && (onEdit || onDelete) && (
           <div className="mt-2 flex gap-1">

@@ -98,6 +98,32 @@ const programs = load("programs");
   assert.ok(facets.categories.length >= 3);
   assert.equal(facets.regions[0], "전국", "지역 목록은 전국이 먼저");
 
+  // 웹 후기(규칙 7항) — 화면에 쓸 후기만 골라낸다 (없는 공고도 정상)
+  const review = {
+    summary: "시설개선 자금을 신청했는데 서류 세 개만 내면 됐어요. 열흘쯤 뒤에 입금됐습니다.",
+    headline: "서류 세 개, 열흘 만에 입금",
+    site: "네이버 블로그",
+    url: "https://blog.naver.com/example/1",
+    date: "2026-11",
+  };
+  const kept = programs.reviewsOf({ reviews: [review] });
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].headline, "서류 세 개, 열흘 만에 입금");
+  assert.equal(kept[0].site, "네이버 블로그", "사이트는 내부용으로만 남는다");
+  // 옛 후기는 headline 이 없어도 보여 준다
+  const old = { ...review, headline: undefined };
+  assert.ok(!("headline" in programs.reviewsOf({ reviews: [old] })[0]));
+  // 규격을 벗어난 후기는 화면에 안 나간다
+  assert.deepEqual(programs.reviewsOf({ reviews: [{ ...review, summary: "가".repeat(701) }] }), []);
+  assert.deepEqual(programs.reviewsOf({ reviews: [{ ...review, url: "http://blog.naver.com/x" }] }), []);
+  assert.deepEqual(programs.reviewsOf({ reviews: [{ ...review, date: "2026년" }] }), []);
+  assert.equal(programs.reviewsOf({ reviews: [review, { ...review }] }).length, 1, "같은 원문은 한 번");
+  assert.deepEqual(programs.reviewsOf(null), []);
+  // 스냅샷에 실린 공고들의 후기도 모양이 맞아야 한다
+  for (const program of all) {
+    if (program.guide?.reviews) assert.ok(Array.isArray(programs.reviewsOf(program.guide)));
+  }
+
   console.log(`programs.test.cjs 통과 (${all.length}건)`);
 })().catch((error) => {
   console.error(error);

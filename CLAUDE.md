@@ -41,6 +41,7 @@
 | `hwp5.py` | HWP5(OLE) 레코드 파서 — 본문과 **표 셀**을 행 단위로 펼친다 |
 | `enrich.py` | 공고당 파일 수·용량·시간 예산·캐시, 실패는 경고로 |
 | `refine.py` | 한도·금리·제외·서류·함정 TOP3·해설(규칙 기반, `missing` 표시) |
+| `reviews.py` | 웹 후기 규격(1인칭·1후기=1글·700자·headline 50자)·후기 게시판 글 맞추기(`docs/refine-rules.md` 7항) |
 | `pipeline.py` | `collect` → `export-pending` → `refine` → `merge-refined` / `apply-refined` |
 | `supabase.py` | RPC 2개 + 대기열 뷰 읽기(service_role 전용) |
 
@@ -50,5 +51,6 @@
 cd web && npm test          # 5개 테스트 파일
 cd web && npm run typecheck && npm run build
 cd pipeline && python -m unittest discover -s tests -v
+cd pipeline && python -m biz_data reviews-sync --dry-run    # 해설의 후기와 게시판 글 맞추기(미리보기)
 cd pipeline && python tools/verify_attachments.py --bizinfo PBLN_000000000128155
 ```

@@ -165,7 +165,14 @@ export default function CommunityPostView({ post: initialPost, comments: initial
 
           <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-[var(--text)]">{post.body}</p>
 
-          {/* 파이프라인이 채운 글도 화면에서는 회원 후기와 똑같이 보인다 — 출처·요약 안내를 달지 않는다 */}
+          {/* 웹 후기 글 — 회원이 쓴 글이 아니라는 것을 본문 아래에도 한 줄로 알린다(원문 링크는 싣지 않는다) */}
+          {post.sourceType === "web_summary" && (
+            <div className="mt-3">
+              <Text as="p" display="block" size="sm" color="secondary">
+                웹에 공개된 신청 후기를 정리한 글이에요. 개인 경험이라 지역·시기·상황에 따라 다를 수 있어요.
+              </Text>
+            </div>
+          )}
 
           {loggedIn && (post.mine || isAdmin) && (
             <div className="mt-4 flex gap-1 border-t border-[var(--border)] pt-3">

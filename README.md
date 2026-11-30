@@ -53,11 +53,13 @@ biz_project/
 │   ├── src/biz_data/hwp5.py              HWP5 레코드 파서 — 표를 행 단위로 펼친다
 │   ├── src/biz_data/enrich.py            첨부 내려받기 가드(용량·시간·캐시) + 추출
 │   ├── src/biz_data/refine.py            2차 가공 — 한도·금리·서류·제외·함정 TOP3·해설
+│   ├── src/biz_data/reviews.py           웹 후기 규격(1인칭·1후기=1글)·후기 게시판 글 맞추기
 │   ├── src/biz_data/pipeline.py          collect → export-pending → refine → apply-refined
 │   ├── src/biz_data/supabase.py          Supabase REST(service_role 전용)
 │   ├── tools/verify_attachments.py       실데이터 추출 점검(기업마당 공고 번호로 바로)
 │   ├── sql/001_biz_schema.sql            공고·상품 스키마 — 전부 `biz_` 접두사(멱등)
 │   ├── sql/002_biz_community.sql         회원·게시판 스키마(멱등 · RLS · 댓글 수 트리거)
+│   ├── sql/003_biz_community_web_reviews.sql  웹 후기 글(source_type·source_key·'웹 후기' 라벨)
 │   └── tests/                            unittest 100여 개(네트워크·키 없이 돈다)
 └── docs/workflows/            ci · collect · apply-refined · cloudflare-deploy (웹에서 옮겨 올 파일)
 ```
@@ -125,6 +127,11 @@ PYTHONPATH=src python -m biz_data refine --in pending_refine.json --out refined.
 PYTHONPATH=src python -m biz_data merge-refined --snapshot ../web/data/programs.json --refined refined.json
 PYTHONPATH=src python -m biz_data apply-refined --in refined.json --dry-run   # 키 없이 payload 확인
 
+# 웹 후기(규칙 7항) — 해설의 후기를 게시판에 후기 1건=글 1건으로 올린다
+PYTHONPATH=src python -m biz_data reviews-sync --dry-run          # 무엇이 바뀔지 미리보기
+PYTHONPATH=src python -m biz_data reviews-sync --limit 20
+PYTHONPATH=src python -m biz_data review-patch --in patch.json --dry-run  # 공개 글의 후기 문장만 교체
+
 # 첨부 확인
 PYTHONPATH=src python -m biz_data extract downloads/공고문.hwp
 PYTHONPATH=src python -m biz_data fetch-attachment "<printFlpthNm>" --name 공고문.hwp
@@ -159,8 +166,9 @@ PYTHONPATH=src python tools/verify_attachments.py --bizinfo PBLN_000000000128155
   `biz_refine_rules`, `biz_upsert_program()`, `biz_apply_refined()`, `biz_refine_queue`
 - `gov_project` 의 기존 테이블(`programs` 등)을 만들거나 고치거나 지우는 SQL 은 **없습니다**
 - 공고·상품은 공개 읽기(RLS `select`), 쓰기는 service_role 만. 실행 기록·가공 규칙·대기열은 공개 정책을 만들지 않습니다(fail-closed)
-- 마이그레이션: `pipeline/sql/001_biz_schema.sql`(공고·상품) · `002_biz_community.sql`(회원·게시판) — 둘 다 멱등
+- 마이그레이션: `pipeline/sql/001_biz_schema.sql`(공고·상품) · `002_biz_community.sql`(회원·게시판) · `003_biz_community_web_reviews.sql`(웹 후기 글) — 모두 멱등
 - 회원·게시판 테이블: `biz_members`, `biz_community_posts`, `biz_community_comments` — RLS 켜고 공개 정책 없음(service_role 만 접근)
+- 웹 후기 글은 같은 `biz_community_posts` 에 `source_type='web_summary'`·`author_label='웹 후기'` 로 들어가고, `source_key`(원문 주소 지문)로 후기 1건 = 글 1건을 맞춥니다. 회원 글(`source_type='member'`)과 화면에서 구분됩니다.
 - 운영자는 SQL 한 줄로 켭니다: `update public.biz_members set is_admin = true where lower(email) = '본인주소';`
 - 2차 가공 반영: `biz_apply_refined(payload)` 가 원문(`content_hash`)·첨부(`attachment_hash`)가 그 사이에 바뀌었으면 `stale` 을 돌려주고 쓰지 않습니다(낡은 해설이 새 공고를 덮지 않게)
 - 대기열: `biz_refine_queue` 뷰 = 해설이 없거나 첨부가 바뀐 공고(마감 제외)
