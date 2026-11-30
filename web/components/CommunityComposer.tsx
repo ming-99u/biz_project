@@ -83,12 +83,14 @@ export default function CommunityComposer({
           setResults([]);
           return;
         }
-        const data = (await res.json()) as { records?: { id: string; fields?: Record<string, unknown> }[] };
+        const data = (await res.json()) as {
+          items?: { id: string; name: string; category?: string; region?: string }[];
+        };
         setResults(
-          (data.records ?? []).map((r) => ({
+          (data.items ?? []).map((r) => ({
             id: r.id,
-            name: String(r.fields?.사업명 ?? ""),
-            meta: [r.fields?.시도, r.fields?.카테고리].filter(Boolean).map(String).join(" · "),
+            name: r.name,
+            meta: [r.region, r.category].filter(Boolean).join(" · "),
           })),
         );
       } catch {

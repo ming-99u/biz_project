@@ -9,6 +9,7 @@ import { currentAdmin } from "@/lib/admin";
 import { currentMember } from "@/lib/current-member";
 import { createComment, deleteComment, getCommunityPost, listComments } from "@/lib/community";
 import { isUuid, maskAuthor, validateCommentInput } from "@/lib/community-rules";
+import { isDbConfigured } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ async function canReadPostComments(id: string, viewer: { memberId: string | null
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) return NextResponse.json({ error: "글을 찾을 수 없어요" }, { status: 404 });
+  if (!isDbConfigured()) return NextResponse.json({ comments: [] });
   // 로그인한 회원은 방금 쓴 댓글이 보이도록 캐시를 건너뛴다
   const member = await currentMember().catch(() => null);
   const admin = await currentAdmin().catch(() => null);

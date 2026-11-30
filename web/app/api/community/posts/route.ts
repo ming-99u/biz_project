@@ -12,11 +12,16 @@ import {
   createPost, findProgramRef, listBoardPosts, listProgramPosts,
 } from "@/lib/community";
 import { isCategory, maskAuthor, validatePostInput } from "@/lib/community-rules";
+import { isDbConfigured } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
+  // DB 값이 아직 없으면(배포 전) 빈 목록 + ready:false — 화면은 "준비 중"을 보여 준다
+  if (!isDbConfigured()) {
+    return NextResponse.json({ items: [], lockedCount: 0, total: 0, ready: false, loggedIn: false });
+  }
   try {
     const memberId = await currentMember().then((m) => m?.id ?? null).catch(() => null);
     const admin = await currentAdmin().catch(() => null);

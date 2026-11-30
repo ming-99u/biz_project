@@ -12,6 +12,7 @@ import { currentMember } from "@/lib/current-member";
 import { currentAdmin } from "@/lib/admin";
 import { deletePost, getCommunityPost, listComments, setPostHidden, updatePost } from "@/lib/community";
 import { isUuid, validatePostInput } from "@/lib/community-rules";
+import { isDbConfigured } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ const isPrivate = () =>
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isUuid(id)) return notFound();
+  if (!isDbConfigured()) return NextResponse.json({ error: "게시판을 준비하고 있어요" }, { status: 503 });
   try {
     const member = await currentMember().catch(() => null);
     const admin = await currentAdmin().catch(() => null);

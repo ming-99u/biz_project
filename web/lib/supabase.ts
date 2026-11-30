@@ -36,8 +36,10 @@ export const PUBLIC_REVALIDATE = 1800;
 export const REVIEW_REVALIDATE = 300;
 
 function create(cacheInit: RequestInit & { next?: { revalidate?: number; tags?: string[] } }): SupabaseClient {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_KEY;
+  // 이름 두 가지를 모두 받는다 — 웹은 SUPABASE_URL·SUPABASE_SERVICE_KEY,
+  // 수집 파이프라인·기존 안내문은 NEXT_PUBLIC_SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 를 쓴다.
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY_ROLE;
   if (!url || !key) {
     throw new Error("SUPABASE_URL / SUPABASE_SERVICE_KEY 환경변수가 설정되지 않았습니다");
   }
@@ -74,6 +76,13 @@ export function publicDb(revalidate: number = PUBLIC_REVALIDATE): SupabaseClient
     _publicClients.set(revalidate, client);
   }
   return client;
+}
+
+/** DB 접속 값이 있는지 — 없으면 게시판을 "준비 중"으로 보여 주고 500 을 내지 않는다 */
+export function isDbConfigured(): boolean {
+  const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return !!url && !!key;
 }
 
 /** Supabase 요청 상한 (ms) */
