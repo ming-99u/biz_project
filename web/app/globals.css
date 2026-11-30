@@ -245,6 +245,8 @@ button, [role="button"] { cursor: pointer; }
   color: var(--text-subtle);
 }
 .ad-slot { min-height: 120px; }
+/* 애드센스가 '광고 없음(unfilled)' 이라고 표시하면 라벨까지 함께 거둔다 — 빈 칸에 '광고'만 남지 않게 */
+.ad-wrap:has(ins[data-ad-status="unfilled"]) { display: none; }
 .ad-placeholder { min-height: 120px; border-radius: var(--r-md); background: var(--surface-subtle); }
 @media (max-width: 767px) { .ad-slot, .ad-placeholder { min-height: 250px; } }
 

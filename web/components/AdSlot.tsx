@@ -24,20 +24,24 @@ export type AdSlotName =
   | "list-feed" // 목록 아래
   | "footer-banner"; // 페이지 하단
 
-const ENV_KEY: Record<AdSlotName, string> = {
-  "post-top": "NEXT_PUBLIC_ADSENSE_SLOT_POST_TOP",
-  "post-mid": "NEXT_PUBLIC_ADSENSE_SLOT_POST_MID",
-  "post-bottom": "NEXT_PUBLIC_ADSENSE_SLOT_POST_BOTTOM",
-  "calc-mid": "NEXT_PUBLIC_ADSENSE_SLOT_CALC_MID",
-  "list-feed": "NEXT_PUBLIC_ADSENSE_SLOT_LIST_FEED",
-  "footer-banner": "NEXT_PUBLIC_ADSENSE_SLOT_FOOTER_BANNER",
+/**
+ * 환경변수는 **이름을 직접 적어** 읽어야 빌드할 때 브라우저 번들에 값이 박힌다
+ * (`process.env[변수명]` 처럼 동적으로 읽으면 NEXT_PUBLIC_* 도 브라우저에서 undefined 가 된다).
+ */
+const ENV_IDS: Record<AdSlotName, string | undefined> = {
+  "post-top": process.env.NEXT_PUBLIC_ADSENSE_SLOT_POST_TOP,
+  "post-mid": process.env.NEXT_PUBLIC_ADSENSE_SLOT_POST_MID,
+  "post-bottom": process.env.NEXT_PUBLIC_ADSENSE_SLOT_POST_BOTTOM,
+  "calc-mid": process.env.NEXT_PUBLIC_ADSENSE_SLOT_CALC_MID,
+  "list-feed": process.env.NEXT_PUBLIC_ADSENSE_SLOT_LIST_FEED,
+  "footer-banner": process.env.NEXT_PUBLIC_ADSENSE_SLOT_FOOTER_BANNER,
 };
+
+const DEFAULT_SLOT = process.env.NEXT_PUBLIC_ADSENSE_SLOT_DEFAULT;
 
 /** 슬롯 ID — 지면별 값이 없으면 공통 기본값, 둘 다 없으면 "" */
 function slotIdOf(slot: AdSlotName): string {
-  const own = (process.env[ENV_KEY[slot]] || "").trim();
-  const fallback = (process.env.NEXT_PUBLIC_ADSENSE_SLOT_DEFAULT || "").trim();
-  const id = own || fallback;
+  const id = (ENV_IDS[slot] || DEFAULT_SLOT || "").trim();
   return /^\d{6,}$/.test(id) ? id : "";
 }
 
