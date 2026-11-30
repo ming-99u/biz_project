@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import refine
+from . import refine, reviews
 from .models import NormalizedProgram
 from .supabase import Supabase
 
@@ -140,7 +140,11 @@ def export_pending(
             continue
         if only_missing and not needs_refine(row):
             continue
-        picked.append({key: row.get(key) for key in QUEUE_FIELDS if key in row})
+        item = {key: row.get(key) for key in QUEUE_FIELDS if key in row}
+        # 옛 기준(2026-11-30 이전)으로 적힌 후기는 원문을 다시 열어 7항대로 다시 쓴다 — 대기열에 이유를 붙인다
+        if reviews.reviews_need_recollect(row.get("guide")):
+            item["reviews_recollect"] = reviews.RECOLLECT_MESSAGE
+        picked.append(item)
     picked.sort(key=lambda item: (-int(item.get("views") or 0), str(item.get("apply_end") or "9999-12-31")))
     return picked[:limit] if limit else picked
 
@@ -232,7 +236,17 @@ def refined_payload(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def apply_refined(rows: Iterable[dict[str, Any]], db: Supabase | None, *, dry_run: bool = False) -> dict[str, int]:
-    counts = {"uploaded": 0, "refined": 0, "stale": 0, "missing": 0, "errors": 0}
+    counts = {
+        "uploaded": 0,
+        "refined": 0,
+        "stale": 0,
+        "missing": 0,
+        "errors": 0,
+        "posts_created": 0,
+        "posts_updated": 0,
+        "posts_hidden": 0,
+        "posts_skipped": 0,
+    }
     for row in rows:
         if dry_run or db is None:
             counts["uploaded"] += 1
@@ -247,6 +261,19 @@ def apply_refined(rows: Iterable[dict[str, Any]], db: Supabase | None, *, dry_ru
         counts["uploaded"] += 1
         if result == "applied":
             counts["refined"] += 1
+            # 해설의 웹 후기를 후기 게시판에도 후기별로 올린다(003 전 DB 면 건너뜀) — 해설 저장은 이미 끝났다
+            synced = reviews.sync_community_summary(
+                str(row.get("id") or ""),
+                row.get("guide"),
+                row.get("name"),
+                row.get("name"),
+                db=db,
+            )
+            counts["posts_created"] += int(synced.get("created") or 0)
+            counts["posts_updated"] += int(synced.get("updated") or 0)
+            counts["posts_hidden"] += int(synced.get("hidden") or 0)
+            if synced.get("skipped"):
+                counts["posts_skipped"] += 1
         elif result == "stale":
             counts["stale"] += 1
         else:

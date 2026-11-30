@@ -18,6 +18,27 @@ export type CommunityCategory = "review" | "question" | "suggestion";
 /** 새 글·탭에서 고를 수 있는 분류 — question 은 옛 글 읽기용이라 여기 없다 */
 export type WritableCategory = Exclude<CommunityCategory, "question">;
 
+/**
+ * 글의 출처 — member = 회원이 직접 쓴 글 / web_summary = 웹에 공개된 신청 후기를 정리해 올린 글.
+ * 웹 후기 글은 해설(guide.reviews)의 후기 1건이 글 1건이다(파이프라인이 올린다).
+ */
+export type PostSourceType = "member" | "web_summary";
+
+/** 화면에 보이는 회원 작성자 — 누가 썼든 "익명" (DB author_label 은 내부 구분용) */
+export const DISPLAY_AUTHOR = "익명";
+/** 웹 후기 글의 작성자 표시 — 회원이 쓴 글처럼 보이게 하지 않는다(2026-11-30) */
+export const WEB_REVIEW_AUTHOR = "웹 후기";
+
+/** 이 글이 웹 후기 글인가 (source_type 칸이 없는 옛 DB 에서는 늘 false) */
+export function isWebReview(sourceType?: string | null): boolean {
+  return sourceType === "web_summary";
+}
+
+/** 글·댓글에 보여 줄 작성자 — 웹 후기 글만 "웹 후기", 나머지는 "익명" */
+export function authorOf(sourceType?: string | null): string {
+  return isWebReview(sourceType) ? WEB_REVIEW_AUTHOR : DISPLAY_AUTHOR;
+}
+
 export const COMMUNITY_CATEGORIES: { value: WritableCategory; label: string; short: string; hint: string }[] = [
   { value: "review", label: "후기·꿀팁", short: "후기", hint: "직접 신청해 본 결과·소요기간·막혔던 점" },
   { value: "suggestion", label: "건의·제보", short: "건의", hint: "잘못된 정보 제보, 사이트에 바라는 점 — 작성한 본인과 관리자만 봐요" },

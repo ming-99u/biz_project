@@ -25,8 +25,9 @@ export interface CommunityPost {
   commentCount: number;
   createdAt: string;
   /**
-   * 글의 출처 구분(내부용) — member = 회원이 직접 쓴 글 / web_summary = 파이프라인이 채운 후기 글.
-   * 화면에서는 둘을 나눠 보여 주지 않는다(글쓴이는 늘 같은 익명 닉네임). 026 전 DB 에서는 늘 member 로 온다.
+   * 글의 출처 구분 — member = 회원이 직접 쓴 글 / web_summary = 웹에 공개된 신청 후기를 정리해 올린 글.
+   * 웹 후기 글은 author 가 "웹 후기" 로 오고, 화면에서도 그렇게 표시한다(회원 글은 "익명").
+   * source_type 칸이 없는 옛 DB 에서는 늘 member 로 온다.
    */
   sourceType?: "member" | "web_summary";
 }

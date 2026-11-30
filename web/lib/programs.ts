@@ -13,6 +13,23 @@ export interface ProgramGuideSection {
   lines: string[];
 }
 
+/**
+ * 웹에 공개된 신청 후기를 우리 말로 다시 쓴 것 — 규칙 7항(docs/refine-rules.md).
+ * 후기 1건은 한 사람의 1인칭 경험이다. 화면에는 작성자를 "웹 후기" 로 적고 원문 링크는 싣지 않는다.
+ */
+export interface ProgramReview {
+  /** 원문의 경험을 우리 말로 다시 쓴 글 (인용 아님, 700자까지) */
+  summary: string;
+  /** 그 후기에서 뽑은 제목 한 줄 — 후기 게시판 글의 제목과 같다 (2026-11-30 이전 후기에는 없다) */
+  headline?: string;
+  /** 원문 사이트 이름 (예: 네이버 블로그) — 화면에 내보내지 않는다 */
+  site: string;
+  /** 원문 주소 — 화면에 링크로 싣지 않는다 */
+  url: string;
+  /** 작성 연월 YYYY-MM */
+  date: string;
+}
+
 /** 2차 가공 결과 — 공고문 첨부에서 뽑은 조건·서류·함정과 해설(pipeline/refine.py) */
 export interface ProgramGuide {
   version?: number;
@@ -35,6 +52,10 @@ export interface ProgramGuide {
   attachment_hash?: string;
   /** 내려받을 서식 — 2차 가공(pipeline/refine.py)이 첨부에서 뽑아 둔다 (최대 8개) */
   forms?: ProgramForm[];
+  /** 웹 후기 — 후기 1건이 게시판 글 1건이다 (아래 reviewsOf 로 거른 값만 화면에 쓴다) */
+  reviews?: ProgramReview[];
+  /** 후기를 마지막으로 찾아본 날 YYYY-MM-DD */
+  reviews_checked?: string;
 }
 
 /** 서식 파일 하나 — 이름과 공식(https) 주소 */
@@ -178,6 +199,34 @@ export function guideOf(program: Program): ProgramGuide | null {
     documents: program.documents,
     pitfalls: program.pitfalls,
   };
+}
+
+/**
+ * 해설의 웹 후기를 화면에 쓸 모양으로 거른다 — 규격(규칙 7항)을 벗어난 후기는 화면에 내보내지 않는다.
+ *
+ * 서버(API)가 이미 거른 값을 주지만, 스냅샷(programs.json)처럼 사람이 고친 값도 화면으로 들어오므로
+ * 여기서 한 번 더 본다: summary ≤700, headline ≤50, https 주소, 연월, 같은 원문 중복 없음. 최대 3건.
+ */
+export function reviewsOf(guide: ProgramGuide | null | undefined): ProgramReview[] {
+  if (!guide || !Array.isArray(guide.reviews)) return [];
+  const out: ProgramReview[] = [];
+  const seen = new Set<string>();
+  for (const raw of guide.reviews) {
+    if (!raw || typeof raw !== "object") continue;
+    const summary = String(raw.summary ?? "").replace(/\s+/g, " ").trim();
+    const headline = String(raw.headline ?? "").replace(/\s+/g, " ").trim();
+    const site = String(raw.site ?? "").trim().slice(0, 30);
+    const url = String(raw.url ?? "").trim();
+    const date = String(raw.date ?? "").trim().slice(0, 7);
+    if (!summary || summary.length > 700) continue;
+    if (headline.length > 50) continue;
+    if (!site || !url.startsWith("https://") || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(date)) continue;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    out.push({ summary, ...(headline ? { headline } : {}), site, url, date });
+    if (out.length >= 3) break;
+  }
+  return out;
 }
 
 /** 첨부에서 뽑은 발췌 — 문단 단위로 잘라 화면에 보여 준다 */

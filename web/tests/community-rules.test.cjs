@@ -86,4 +86,31 @@ const ex = rules.excerpt("첫 줄입니다.\n\n둘째 줄입니다.\n셋째 줄�
 assert.equal(ex.text, "첫 줄입니다.\n둘째 줄입니다.");
 assert.equal(ex.truncated, true);
 
+// ── 웹 후기 글은 '웹 후기' 로 표시한다 — 회원이 쓴 글처럼 보이게 하지 않는다 (2026-11-30) ──
+assert.equal(rules.DISPLAY_AUTHOR, "익명");
+assert.equal(rules.WEB_REVIEW_AUTHOR, "웹 후기");
+assert.equal(rules.isWebReview("web_summary"), true);
+assert.equal(rules.isWebReview("member"), false);
+assert.equal(rules.isWebReview(null), false, "source_type 칸이 없는 옛 DB 는 회원 글");
+assert.equal(rules.authorOf("web_summary"), "웹 후기");
+assert.equal(rules.authorOf("member"), "익명");
+assert.equal(rules.authorOf(undefined), "익명");
+
+// 화면·라이브러리가 같은 라벨을 쓴다 (파일 내용으로 확인 — 화면 번들이 없어도 검사한다)
+const fs = require("node:fs");
+const path = require("node:path");
+const read = (rel) => fs.readFileSync(path.join(__dirname, "..", rel), "utf8");
+const communityLib = read("lib/community.ts");
+assert.ok(/author: authorOf\(row\.source_type\)/.test(communityLib), "글 목록·상세가 웹 후기 라벨을 쓴다");
+const reviewsSection = read("components/CommunityProgramReviews.tsx");
+assert.ok(/isWebReview\(post\.sourceType\)/.test(reviewsSection), "회원 후기 칸은 웹 후기 글을 뺀다");
+const detailView = read("components/CommunityPostView.tsx");
+assert.ok(/post\.sourceType === "web_summary"/.test(detailView) && /웹에 공개된 신청 후기를 정리한 글/.test(detailView), "글 상세에 웹 후기 안내 한 줄");
+const postPage = read("app/community/[id]/page.tsx");
+assert.ok(/post\.sourceType === "web_summary"/.test(postPage) && /"@type": "Organization"/.test(postPage), "웹 후기 글의 JSON-LD 작성자는 사이트");
+const programReviews = read("components/ProgramReviews.tsx");
+assert.ok(/웹 후기 · /.test(programReviews) && !/익명 · /.test(programReviews), "상세 후기 칸도 '웹 후기' 로 적는다");
+assert.ok(/review\.headline/.test(programReviews), "후기 제목(headline)을 보여 준다");
+assert.equal(/href=\{review\.url\}|href=\{r\.url\}/.test(programReviews), false, "원문 링크는 싣지 않는다");
+
 console.log("community-rules.test.cjs 통과");

@@ -7,13 +7,14 @@
  *     (판단은 community-rules 의 canReadPost·visibleFilter 하나). 쓰기·수정·삭제는 로그인 회원(수정·삭제는 작성자 본인)이다.
  *  2) 025 마이그레이션 전 DB(테이블 없음)에서도 500 이 나지 않는다 — 빈 목록 + ready:false.
  *  3) 개인정보 코드(lib/pii.ts)를 임포트하지 않는다. 작성자 이름은 화면에 내보내지 않는다 —
- *     DB 의 author_label 은 구분용으로만 남기고(회원 = 김○○, 수집 후기 = 익명(evan)),
- *     화면·API 로는 늘 "익명" 하나로 내보낸다(DISPLAY_AUTHOR).
+ *     회원 글은 늘 "익명"(DISPLAY_AUTHOR), 웹에 공개된 후기를 정리해 올린 글(source_type=web_summary)은
+ *     **"웹 후기"**(WEB_REVIEW_AUTHOR)로 내보낸다. 웹에서 모은 후기를 회원이 쓴 글처럼 보이게 하지 않는다(2026-11-30).
  *  4) 읽기는 ISR 페이지가 부를 수 있게 캐시 클라이언트(publicDb), 쓰기·로그인 화면용 읽기는 db(no-store).
  *     후기·게시판 공개 읽기만 REVIEW_REVALIDATE(5분) 캐시를 쓴다 — 공고(30분)와 주기를 나눈다.
  */
 import { db, publicDb, REVIEW_REVALIDATE } from "./supabase";
 import {
+  authorOf,
   canReadPost,
   excerpt,
   isCategory,
@@ -22,6 +23,7 @@ import {
   isMissingTable,
   isRangeNotSatisfiable,
   visibleFilter,
+  DISPLAY_AUTHOR,
   type CommunityCategory,
   type PostInput,
 } from "./community-rules";
@@ -30,11 +32,9 @@ export type { CommunityCategory, CommunityPost, CommunityComment, PostList } fro
 import type { CommunityPost, CommunityComment, PostList } from "./community-types";
 
 /**
- * 화면에 보이는 작성자 — 누가 썼든 늘 "익명".
- * DB 의 author_label("익명(evan)", "김○○")은 글이 회원 글인지 수집 후기인지 구분하려고 남겨 두는 값이고,
- * 읽는 사람에게는 어느 쪽도 드러내지 않는다.
+ * 화면에 보이는 작성자 — 회원이 쓴 글·댓글은 누가 썼든 "익명"(community-rules.DISPLAY_AUTHOR).
+ * 웹 후기 글은 authorOf 가 "웹 후기" 로 바꿔 준다 — 회원 글과 섞이지 않게.
  */
-const DISPLAY_AUTHOR = "익명";
 
 /** 026 이전 DB 에도 있는 칸 */
 const POST_COLS_BASE =
@@ -160,7 +160,7 @@ function toPost(row: PostRow, viewer: Viewer): CommunityPost {
     title: row.title,
     body: content,
     excerpt: ex.text,
-    author: DISPLAY_AUTHOR,
+    author: authorOf(row.source_type),
     mine: !!viewer.memberId && row.member_id === viewer.memberId,
     programId: row.program_id,
     programName: row.program_name,

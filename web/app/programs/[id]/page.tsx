@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProgram, getPrograms, periodText, statusOf, daysLeft, STATUS_LABEL, Program, guideOf, excerpt } from "@/lib/programs";
+import { getProgram, getPrograms, periodText, statusOf, daysLeft, STATUS_LABEL, Program, guideOf, excerpt, reviewsOf } from "@/lib/programs";
 import { formsOf, downloadPath } from "@/lib/forms";
 import AdGate from "@/components/AdGate";
 import RelatedForms from "@/components/RelatedForms";
 import CommunityProgramReviews from "@/components/CommunityProgramReviews";
+import ProgramReviews from "@/components/ProgramReviews";
 import { SITE_URL } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
 
@@ -50,6 +51,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const status = statusOf(program);
   const left = daysLeft(program.apply_end);
   const guide = guideOf(program);
+  const reviews = reviewsOf(guide);
   const forms = formsOf(guide, program.attachments ?? []);
   const quotes = excerpt(program, 4);
   const related = (await getPrograms())
@@ -303,6 +305,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               </ul>
             </section>
           ) : null}
+
+          {/* 웹 후기 — 직접 신청해 본 사람들 이야기. 회원 후기 칸과 겹치지 않게 웹 후기 글은 빼고 보여 준다 */}
+          <ProgramReviews reviews={reviews} name={program.name} />
 
           {/* 후기·사례 — 이 공고를 신청해 본 사장님의 경험. 로그인 회원이 쓰고, 누구나 읽는다 */}
           <div className="mt-8">

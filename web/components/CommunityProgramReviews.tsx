@@ -4,8 +4,9 @@
  * 지원사업 상세의 "후기·사례" 칸.
  *
  * 제목에 건수를 붙이던 자리는 `질문1` 처럼 숫자가 라벨에 붙어 보였다 — 이제 구분자와 단위를 붙인다.
- * 또 이 칸에는 회원이 쓴 글과 공개 후기를 정리한 글(source_type=web_summary)이 함께 있어서
- * "회원이 직접 신청해 본" 이라고 단정하지 않는다 (자동 요약만 있는 사업도 있다).
+ * 이 칸은 **회원이 직접 쓴 글만** 보여 준다. 웹 후기 글(source_type=web_summary)은 바로 위
+ * "직접 신청해 본 사람들 이야기"(ProgramReviews) 칸에 '웹 후기' 로 이미 나오므로 여기서는 뺀다 —
+ * 후기 1건이 글 1건이 된 뒤로(2026-11-30) 그대로 두면 같은 글이 한 화면에 두 번 보인다.
  *
  * 규칙 (lib/community-rules.ts · lib/community.ts 와 같은 규칙)
  *  - 읽기: 후기·꿀팁은 **누구나 전문**(블러·잠금 없음, 2026-11-30 부터). 건의·제보는 작성자·관리자만 본다.
@@ -26,6 +27,7 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import CommunityComposer from "./CommunityComposer";
 import CommunityPostCard from "./CommunityPostCard";
+import { isWebReview } from "@/lib/community-rules";
 import type { CommunityPost, PostList } from "@/lib/community-types";
 
 interface Props {
@@ -90,7 +92,9 @@ export default function CommunityProgramReviews({ programId, programName, initia
     );
   }
 
-  const total = Math.max(data.total, data.items.length);
+  // 웹 후기 글은 위 ProgramReviews 칸에 나온다 — 여기서는 회원 글만 세고 보여 준다
+  const items = data.items.filter((post) => !isWebReview(post.sourceType));
+  const total = Math.max(data.total - (data.items.length - items.length), items.length);
 
   return (
     <section id="community" aria-labelledby="community-heading" className="scroll-mt-20">
@@ -106,8 +110,8 @@ export default function CommunityProgramReviews({ programId, programName, initia
               )}
             </Heading>
             <Text as="p" display="block" size="sm" color="secondary">
-              이 사업의 신청 경험을 모아 둔 칸이에요. 공개된 후기를 정리한 글과 회원이 직접 쓴 글이 함께 있고,
-              결과·소요기간·막혔던 점을 적었어요.
+              이 사업을 신청해 본 회원이 직접 남긴 글이에요. 결과·소요기간·막혔던 점을 적어 주시면
+              다음 사람에게 도움이 돼요.
             </Text>
           </VStack>
           {loggedIn ? (
@@ -136,9 +140,9 @@ export default function CommunityProgramReviews({ programId, programName, initia
           </div>
         )}
 
-        {data.items.length > 0 ? (
+        {items.length > 0 ? (
           <ul className="mt-4 space-y-2.5">
-            {data.items.map((post) => (
+            {items.map((post) => (
               <li key={post.id}>
                 <CommunityPostCard
                   post={post}
@@ -156,11 +160,11 @@ export default function CommunityProgramReviews({ programId, programName, initia
               회원 후기 게시판을 준비하고 있어요. 곧 이 자리에서 실제 후기를 볼 수 있어요.
             </Text>
           </Card>
-        ) : data.items.length === 0 ? (
+        ) : items.length === 0 ? (
           <Card className="mt-4">
             <EmptyState
               isCompact
-              title="아직 등록된 후기가 없어요"
+              title="아직 회원이 남긴 후기가 없어요"
               description="첫 후기를 남기면 다음 사람에게 가장 큰 도움이 돼요."
               actions={
                 loggedIn ? (

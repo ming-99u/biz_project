@@ -24,6 +24,7 @@ import datetime as dt
 import re
 from typing import Any, Iterable
 
+from . import reviews as review_rules
 from .normalize import parse_forms
 
 GUIDE_VERSION = 1
@@ -121,7 +122,14 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         for title, bullets in meaningful
     ][:5]
 
-    return {
+    # 웹 후기 — 규칙 기반 가공은 후기를 찾지 않는다. 이미 해설에 적어 둔 후기(사람·에이전트가 채운 값)는
+    # 규격(규칙 7항)에 맞는 것만 그대로 이어 싣는다 — 다시 가공해도 후기가 사라지지 않게.
+    kept_reviews, review_errors = review_rules.clean_reviews(
+        _raw_reviews(program),
+        name=program.get("name") or "",
+        checked=_reviews_checked(program),
+    )
+    guide: dict[str, Any] = {
         "version": GUIDE_VERSION,
         "generated_at": (generated_at or dt.datetime.now(dt.timezone.utc)).isoformat(timespec="seconds"),
         "headline": headline,
@@ -143,6 +151,32 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         "attachment_chars": len(text),
         "attachment_files": files,
     }
+    checked = _reviews_checked(program)
+    if kept_reviews:
+        guide["reviews"] = kept_reviews
+    if checked:
+        guide["reviews_checked"] = checked
+    if review_errors:
+        # 규격에 못 미친 후기는 싣지 않았음을 남긴다 — 조용히 사라지면 다시 채울 수 없다
+        guide["review_errors"] = review_errors
+    return guide
+
+
+def _raw_reviews(program: dict[str, Any]) -> Any:
+    """이어 실을 후기 — 프로그램 dict 의 reviews 칸, 없으면 지금 해설의 reviews."""
+    if isinstance(program.get("reviews"), list):
+        return program.get("reviews")
+    current = program.get("guide")
+    return (current or {}).get("reviews") if isinstance(current, dict) else None
+
+
+def _reviews_checked(program: dict[str, Any]) -> str:
+    """후기를 마지막으로 찾아본 날 — 프로그램 dict 또는 지금 해설에서."""
+    value = program.get("reviews_checked")
+    if not value:
+        current = program.get("guide")
+        value = (current or {}).get("reviews_checked") if isinstance(current, dict) else ""
+    return str(value or "")[:10]
 
 
 def columns_from_guide(guide: dict[str, Any]) -> dict[str, Any]:

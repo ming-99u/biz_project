@@ -14,6 +14,11 @@
   스냅샷에 바로 해설까지 넣기(웹이 읽는 파일):
   python -m biz_data refine --in ../web/data/programs.json --out ../web/data/programs.json --flat
 
+  웹 후기(규칙 7항) — 후기 1건 = 게시판 글 1건:
+  python -m biz_data reviews-sync --dry-run            # 해설의 후기와 게시판 글을 맞춘다(미리보기)
+  python -m biz_data reviews-sync --limit 20
+  python -m biz_data review-patch --in patch.json       # 공개 글의 후기 문장만 바꾼다(expect 일치할 때만)
+
 환경변수: BIZINFO_API_KEY(기업마당), GOV_API_KEY(K-Startup), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 키는 출력·예외 메시지에 남기지 않는다.
 """
@@ -25,7 +30,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import attachments, enrich, pipeline, refine
+from . import attachments, enrich, pipeline, refine, reviews
 from .sources import adapter
 from .supabase import Supabase, SupabaseError
 
@@ -180,7 +185,77 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
         f"{mode} {len(rows)}건 — 적재 {counts['uploaded']} · 해설 {counts['refined']} · "
         f"오래된 요청 {counts['stale']} · 없음 {counts['missing']} · 오류 {counts['errors']}"
     )
+    if counts.get("posts_created") or counts.get("posts_updated") or counts.get("posts_hidden"):
+        print(
+            f"  후기 게시판 — 새 글 {counts['posts_created']} · 고침 {counts['posts_updated']} · "
+            f"숨김 {counts['posts_hidden']}"
+        )
+    if counts.get("posts_skipped"):
+        print(f"  후기 게시판 적재를 건너뛴 글 {counts['posts_skipped']}건 — {reviews.MIGRATION_HINT}")
     return 0 if counts["errors"] == 0 else 1
+
+
+def cmd_reviews_sync(args: argparse.Namespace) -> int:
+    db = Supabase.from_env()
+    if db is None:
+        print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 필요합니다(해설·글을 읽어 와야 합니다).", file=sys.stderr)
+        return 2
+    try:
+        result = reviews.seed_community_posts(db, limit=args.limit, dry_run=args.dry_run)
+    except SupabaseError as error:
+        print(f"오류: {error}", file=sys.stderr)
+        return 3
+    if result.get("error"):
+        print(f"오류: {result['error']}", file=sys.stderr)
+        return 3
+    mode = "드라이런" if args.dry_run else "반영"
+    print(
+        f"{mode} — 손댈 사업 {result['count']}건(확인 {result['checked']} · 그대로 {result['already_ok']}) · "
+        f"새 글 {result['created']} · 고침 {result['updated']} · 숨김 {result['hidden']} · 중복 {result['duplicate']}"
+    )
+    for item in result["items"][:20]:
+        print(f"  · {str(item.get('name') or item['program_id'])[:50]} — {item.get('action') or item.get('skipped') or item['mode']}")
+    return 0
+
+
+def cmd_review_patch(args: argparse.Namespace) -> int:
+    payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    items = payload.get("items") if isinstance(payload, dict) else payload
+    if not isinstance(items, list):
+        print("입력은 [{program_id, review_patch, expect_content_hash?}] 목록이어야 합니다.", file=sys.stderr)
+        return 2
+    db = Supabase.from_env()
+    if db is None and not args.dry_run:
+        print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 없습니다. --dry-run 으로 확인하거나 시크릿을 넣으세요.", file=sys.stderr)
+        return 2
+    ok = failed = changed_total = 0
+    for item in items:
+        program_id = str(item.get("program_id") or "")
+        patch = item.get("review_patch")
+        try:
+            row = db.program(program_id) if db is not None else None
+            if db is not None and not row:
+                raise reviews.ReviewPatchError("그 id 의 글이 없다")
+            guide = (row or {}).get("guide") or {}
+            updated, changed = reviews.apply_review_patch(guide, patch)
+            if changed and not args.dry_run and db is not None:
+                if not db.patch_guide(
+                    program_id,
+                    updated,
+                    expect_content_hash=str(item.get("expect_content_hash") or ""),
+                ):
+                    raise reviews.ReviewPatchError("그사이 원문이 바뀌었다 (덮어쓰지 않는다)")
+                reviews.sync_community_summary(
+                    program_id, updated, (row or {}).get("name"), program_id, db=db
+                )
+            ok += 1
+            changed_total += changed
+            print(f"  · {program_id} — 후기 {changed}건 {'(드라이런)' if args.dry_run else '바꿈'}")
+        except reviews.ReviewPatchError as error:
+            failed += 1
+            print(f"  ! {program_id} — {error}", file=sys.stderr)
+    print(f"후기 문장 교체 {ok}건 처리 · {changed_total}개 문장 {'미리보기' if args.dry_run else '적용'} · 실패 {failed}")
+    return 0 if failed == 0 else 1
 
 
 def cmd_merge_refined(args: argparse.Namespace) -> int:
@@ -283,6 +358,16 @@ def main(argv: list[str] | None = None) -> int:
     merge_cmd.add_argument("--refined", required=True)
     merge_cmd.add_argument("--dry-run", action="store_true")
     merge_cmd.set_defaults(func=cmd_merge_refined)
+
+    sync_cmd = sub.add_parser("reviews-sync", help="해설의 웹 후기를 후기 게시판 글과 맞춘다(후기 1건=글 1건)")
+    sync_cmd.add_argument("--limit", type=int, default=20, help="손댈 사업 수")
+    sync_cmd.add_argument("--dry-run", action="store_true", help="무엇이 바뀔지만 본다")
+    sync_cmd.set_defaults(func=cmd_reviews_sync)
+
+    patch_cmd = sub.add_parser("review-patch", help="공개 글의 후기 문장만 바꾼다(지금 문장이 expect 와 같을 때만)")
+    patch_cmd.add_argument("--in", dest="input", required=True, help="[{program_id, review_patch:[{url,expect,set,headline?}|{url,drop}]}]")
+    patch_cmd.add_argument("--dry-run", action="store_true")
+    patch_cmd.set_defaults(func=cmd_review_patch)
 
     extract = sub.add_parser("extract", help="첨부 파일에서 텍스트 추출")
     extract.add_argument("path")

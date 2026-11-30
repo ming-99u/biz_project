@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     return { title: "비공개 글", robots: { index: false, follow: false } };
   }
   const { post } = found;
-  const description = post.excerpt || post.body || `${post.author} 님이 남긴 ${post.title}`;
+  const description = post.excerpt || post.body || post.title;
   const url = `${SITE_URL}/community/${post.id}`;
   return {
     title: post.title,
@@ -72,7 +72,11 @@ export default async function CommunityPostPage({ params }: { params: Promise<{ 
             "@type": "DiscussionForumPosting",
             headline: post.title,
             datePublished: `${shortDate(post.createdAt).replace(/\./g, "-")}`,
-            author: { "@type": "Person", name: post.author },
+            // 웹 후기 글은 사람 이름이 아니다 — 사이트가 정리해 올린 글로 적는다
+            author:
+              post.sourceType === "web_summary"
+                ? { "@type": "Organization", name: SITE_NAME, url: SITE_URL }
+                : { "@type": "Person", name: post.author },
             publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
             url: `${SITE_URL}/community/${post.id}`,
             articleBody: post.body,
