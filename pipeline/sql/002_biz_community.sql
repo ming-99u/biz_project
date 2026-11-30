@@ -109,7 +109,8 @@ security definer
 set search_path = public
 as $$
 declare
-  target uuid := coalesce(new.post_id, old.post_id);
+  -- DELETE 에서는 NEW 가 없으므로 TG_OP 로 고른다 (new.post_id 를 그대로 읽으면 오류가 난다)
+  target uuid := case when tg_op = 'DELETE' then old.post_id else new.post_id end;
 begin
   update public.biz_community_posts p
      set comment_count = (
