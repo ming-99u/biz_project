@@ -114,6 +114,8 @@
   어미를 기계로 바꾸지 않고, 팁(`guide.tips`·`site_tips`)과 원문 링크는 싣지 않는다.
 - 같은 원문이 이미 다른 사업의 글로 보이면 건너뛴다(`duplicate`). 해설에서 빠진 후기의 글은 지우지 않고
   숨긴다(`hidden`) — 달린 댓글이 남는다.
+- 웹 후기 글은 **파이프라인 산출물**이다. 나중에 회원 후기를 해설로 되돌리는 선순환(회원 후기 대기열)을 넣더라도
+  `source_type='web_summary'` 글은 그 대상에서 빼야 한다 — 해설에서 나온 글이 다시 해설로 들어가면 같은 후기가 돌고 돈다.
 - DB 마이그레이션: `pipeline/sql/003_biz_community_web_reviews.sql` (source_type·source_key·라벨 제약).
 - 손으로 고칠 때: `python -m biz_data reviews-sync --dry-run` 으로 무엇이 바뀔지 보고,
   `python -m biz_data review-patch --in patch.json --dry-run` 으로 후기 문장만 바꾼다(지금 문장이 `expect` 와 같을 때만).
