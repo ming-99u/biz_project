@@ -19,7 +19,7 @@
 - 계산 로직(`lib/loan.ts`)·진단 규칙(`lib/self-check.ts`)·상품 데이터(`lib/funds.ts`)를 바꾸면 `web/tests/` 의 해당 테스트를 함께 고친다.
 - 수집·추출·가공 파이프라인을 바꾸면 `cd pipeline && python -m unittest discover -s tests` 를 돌린다(네트워크·키 없이 돈다).
 - 첨부 추출을 건드리면 **실파일로 확인**한다: `python tools/verify_attachments.py --bizinfo <공고번호>` (HWP·HWPX·HWPML·PDF).
-- 워크플로 파일(`.github/workflows/`)은 GitHub App 권한상 푸시가 막힌다. 그때는 사용자가 GitHub 웹에서 직접 넣도록 `docs/workflows/README.md` 의 파일 경로와 클릭 순서를 안내한다.
+- 워크플로는 `.github/workflows/` 에 있고 `docs/workflows/` 는 사본이다 — 고칠 때 **두 곳을 같이** 고친다. GitHub App 에 Workflows 쓰기 권한이 없는 환경에서는 `.github/workflows/` 푸시가 막힌다. 그때는 사본만 고치고 사용자가 GitHub 웹에서 옮겨 넣도록 안내한다.
 - 커밋은 작게, 메시지는 `feat:`, `fix:`, `docs:`, `chore(data):` 접두사.
 
 ## 데이터 흐름

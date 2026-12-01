@@ -1,11 +1,18 @@
 name: Cloudflare 배포
 
-# main push → 운영 Worker(biz-project) / 그 밖의 브랜치 push → 미리보기 Worker(biz-project-preview).
-# 필요한 저장소 시크릿 (gov_project 와 같은 이름을 그대로 쓴다):
-#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
-#   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
-#   BIZINFO_API_KEY (수집 워크플로가 쓴다 — 배포에는 없어도 된다)
-# 공개값(도메인·운영자·애드센스)은 저장소 Variables 로 넣는다: NEXT_PUBLIC_SITE_URL 등.
+# main push → 운영 Worker(biz-project). 손으로도 돌릴 수 있다(Run workflow —
+# main 이 아닌 브랜치에서 돌리면 미리보기 Worker biz-project-preview 로 간다).
+#
+# 필요한 저장소 Secrets (Settings → Secrets and variables → Actions)
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   — 없으면 배포를 건너뛴다(빨간 X 아님)
+#   SUPABASE_SERVICE_ROLE_KEY                     — 로그인·게시판(서버가 DB 를 읽고 쓸 때)
+#   NEXT_PUBLIC_SUPABASE_ANON_KEY                 — 공고를 DB 에서 읽을 때(없으면 저장소 스냅샷으로 보여 준다)
+#   AUTH_SECRET (선택)                            — 비워 두면 첫 배포 때 한 번 만들어 Worker 에만 넣는다
+# 공개값(도메인·운영자·애드센스)은 Variables 로: NEXT_PUBLIC_SITE_URL 등 (없으면 아래 기본값).
+#
+# 이 워크플로가 대신 해 주는 것 — Cloudflare 화면에서 따로 할 필요가 없다
+#   · R2 버킷(biz-project-inc-cache)이 없으면 만든다
+#   · Worker 비밀값 SUPABASE_URL · SUPABASE_SERVICE_KEY · AUTH_SECRET 을 배포 뒤에 넣는다
 on:
   push:
     branches: [main]
@@ -22,33 +29,98 @@ jobs:
     env:
       # main 이 아니면 preview 환경으로 (wrangler.jsonc 의 env.preview)
       WRANGLER_ENV: ${{ github.ref != 'refs/heads/main' && 'preview' || '' }}
+      WORKER_NAME: ${{ github.ref != 'refs/heads/main' && 'biz-project-preview' || 'biz-project' }}
+      R2_BUCKET: ${{ github.ref != 'refs/heads/main' && 'biz-project-inc-cache-preview' || 'biz-project-inc-cache' }}
+      # gov_project 와 같은 Supabase 프로젝트를 쓴다(테이블은 biz_ 접두사). 주소는 비밀이 아니다
+      SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+
+      - name: 시크릿 확인
+        id: check
+        working-directory: .
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN·CLOUDFLARE_ACCOUNT_ID 가 없어 배포를 건너뜁니다. Secrets 를 넣은 뒤 Run workflow 로 다시 돌리세요."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-node@v4
+        if: steps.check.outputs.ready == 'true'
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
+
       - run: npm ci
+        if: steps.check.outputs.ready == 'true'
+
+      - name: R2 버킷 준비 (없으면 만든다)
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          if npx wrangler r2 bucket list | grep -qE "(^|[^A-Za-z0-9-])${R2_BUCKET}($|[^A-Za-z0-9-])"; then
+            echo "R2 버킷 있음: ${R2_BUCKET}"
+          else
+            npx wrangler r2 bucket create "${R2_BUCKET}" \
+              || echo "::warning::R2 버킷을 만들지 못했습니다 — 이미 있거나 토큰에 R2 권한이 없습니다. 배포가 'bucket not found' 로 실패하면 Cloudflare → R2 에서 ${R2_BUCKET} 를 만들어 주세요."
+          fi
 
       - name: OpenNext 빌드
+        if: steps.check.outputs.ready == 'true'
         run: npx opennextjs-cloudflare build ${WRANGLER_ENV:+--env $WRANGLER_ENV}
         env:
-          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          # 도메인을 정하기 전에는 실제로 열리는 workers.dev 주소를 쓴다 (비우면 lib/site.ts 기본값으로 잡힌다)
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://biz-project.bokji-alimi.workers.dev' }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_ADSENSE_CLIENT: ${{ vars.NEXT_PUBLIC_ADSENSE_CLIENT }}
           NEXT_PUBLIC_ADSENSE_PUB_ID: ${{ vars.NEXT_PUBLIC_ADSENSE_PUB_ID }}
-          NEXT_PUBLIC_OPERATOR_NAME: ${{ vars.NEXT_PUBLIC_OPERATOR_NAME }}
+          NEXT_PUBLIC_OPERATOR_NAME: ${{ vars.NEXT_PUBLIC_OPERATOR_NAME || '비즈모아' }}
           NEXT_PUBLIC_CONTACT_EMAIL: ${{ vars.NEXT_PUBLIC_CONTACT_EMAIL }}
           NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ${{ vars.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }}
           NEXT_PUBLIC_NAVER_SITE_VERIFICATION: ${{ vars.NEXT_PUBLIC_NAVER_SITE_VERIFICATION }}
 
       - name: 배포
+        if: steps.check.outputs.ready == 'true'
         run: npx opennextjs-cloudflare deploy ${WRANGLER_ENV:+--env $WRANGLER_ENV}
+
+      # 사이트가 켜져 있을 때 읽는 값은 GitHub 이 아니라 Worker 에 있어야 한다 — 배포 뒤에 넣는다.
+      # AUTH_SECRET 은 GitHub Secret 이 있으면 그 값을, 없으면 Worker 에 아직 없을 때만 한 번 만들어 넣는다
+      # (배포할 때마다 바꾸면 로그인한 사람이 모두 풀린다). 값은 로그에 찍지 않는다.
+      - name: Worker 비밀값 맞추기
+        if: steps.check.outputs.ready == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AUTH_SECRET_VALUE: ${{ secrets.AUTH_SECRET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          EXISTING="$(npx wrangler secret list --name "$WORKER_NAME" 2>/dev/null || true)"
+          HAS_AUTH=no
+          if printf '%s' "$EXISTING" | grep -q '"AUTH_SECRET"'; then HAS_AUTH=yes; fi
+          export HAS_AUTH
+          FILE="$RUNNER_TEMP/worker-secrets.json"
+          python3 - "$FILE" <<'PY'
+          import json, os, secrets, sys
+          out = {"SUPABASE_URL": os.environ["SUPABASE_URL"]}
+          if os.environ.get("SERVICE_KEY"):
+              out["SUPABASE_SERVICE_KEY"] = os.environ["SERVICE_KEY"]
+          else:
+              print("::warning::SUPABASE_SERVICE_ROLE_KEY 가 없어 Worker 에 DB 키를 넣지 못했습니다 — 로그인·게시판이 동작하지 않습니다.")
+          if os.environ.get("AUTH_SECRET_VALUE"):
+              out["AUTH_SECRET"] = os.environ["AUTH_SECRET_VALUE"]
+          elif os.environ.get("HAS_AUTH") != "yes":
+              out["AUTH_SECRET"] = secrets.token_urlsafe(48)
+              print("AUTH_SECRET 이 없어 새로 만들어 Worker 에 넣습니다(값은 출력하지 않습니다).")
+          json.dump(out, open(sys.argv[1], "w"))
+          print("넣을 비밀값:", ", ".join(sorted(out)))
+          PY
+          npx wrangler secret bulk "$FILE" --name "$WORKER_NAME"
+          rm -f "$FILE"

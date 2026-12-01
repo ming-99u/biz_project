@@ -34,16 +34,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 기업마당 키가 없으면 수집을 건너뛴다(빨간 X 아님) — 키를 넣은 뒤 Run workflow 로 돌린다
+      - name: 시크릿 확인
+        id: check
+        working-directory: .
+        env:
+          KEY: ${{ secrets.BIZINFO_API_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::notice::BIZINFO_API_KEY 가 없어 수집을 건너뜁니다."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-python@v5
+        if: steps.check.outputs.ready == 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: "의존성 (HWP: olefile, PDF: pypdf)"
+        if: steps.check.outputs.ready == 'true'
         run: pip install "pypdf>=6.0" "olefile>=0.46"
 
       # 첨부 파일 캐시 — 같은 공고를 다시 받지 않는다(토큰 만료에도 강함)
       - uses: actions/cache@v4
+        if: steps.check.outputs.ready == 'true'
         with:
           path: pipeline/tmp/attachments
           key: biz-attachments-${{ github.run_id }}
@@ -51,6 +68,7 @@ jobs:
             biz-attachments-
 
       - name: 수집·정리 (첨부 본문 + 2차 가공)
+        if: steps.check.outputs.ready == 'true'
         env:
           PYTHONPATH: src
           BIZINFO_API_KEY: ${{ secrets.BIZINFO_API_KEY }}
@@ -68,6 +86,7 @@ jobs:
             --out ../web/data/programs.json
 
       - name: 바뀐 것이 있으면 커밋
+        if: steps.check.outputs.ready == 'true'
         run: |
           cd ..
           if git diff --quiet -- web/data/programs.json; then
