@@ -376,7 +376,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <li>· 출처: {program.source === "bizinfo" ? "기업마당(중소벤처기업부)" : program.source}</li>
               <li>· 공고번호: {program.source_id}</li>
               {program.updated_at ? <li>· 원문 수정: {program.updated_at}</li> : null}
-              <li>· 정리 기준일: {FUNDS_CHECKED}</li>
+              <li>· 정리 기준일: {guide?.generated_at ? guide.generated_at.slice(0, 10) : FUNDS_CHECKED}</li>
             </ul>
             <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--text-subtle)]">
               본 페이지는 공고를 요약한 것이며 공식 공고문이 아닙니다. 접수·자격 판단은 원문과 담당 기관 안내를 따르세요.

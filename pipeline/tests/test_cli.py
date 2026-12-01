@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from biz_data import cli  # noqa: E402
+from biz_data import cli, enrich  # noqa: E402
 from biz_data.models import NormalizedProgram  # noqa: E402
 
 NOTICE = """사업개요
@@ -30,6 +30,12 @@ NOTICE = """사업개요
 유의사항
 ※ 예산 소진 시 조기 마감될 수 있습니다.
 ※ 동일 시설에 중복 지원은 불가합니다.
+※ 허위 서류 제출 시 지원금 환수 및 참여 제한됩니다.
+
+문의처
+○ 소상공인지원센터 02-000-0000 (평일 09:00~18:00)
+○ 접수는 온라인 신청서 제출 후 담당자 확인 순서로 진행됩니다.
+○ 지원 대상 확인을 위해 현장 확인이 있을 수 있습니다.
 """
 
 
@@ -86,7 +92,19 @@ class CollectTest(unittest.TestCase):
             out = pathlib.Path(tmp) / "programs.json"
             with mock.patch("biz_data.cli.adapter", return_value=self.FakeSource()):
                 with contextlib.redirect_stdout(io.StringIO()):
-                    code = cli.main(["collect", "--source", "bizinfo", "--out", str(out), "--store-chars", "60"])
+                    code = cli.main(
+                        [
+                            "collect",
+                            "--source",
+                            "bizinfo",
+                            "--out",
+                            str(out),
+                            "--store-chars",
+                            "60",
+                            "--queue-out",
+                            "",
+                        ]
+                    )
             self.assertEqual(code, 0)
             rows = json.loads(out.read_text(encoding="utf-8"))
             self.assertEqual(len(rows), 1)
@@ -97,6 +115,61 @@ class CollectTest(unittest.TestCase):
             self.assertIn("조기 마감", " ".join(row["pitfalls"]))
             self.assertLessEqual(len(row["attachment_text"]), 61, "저장 길이는 --store-chars 로 줄인다")
             self.assertTrue(row["guide"]["headline"])
+
+
+class CollectOrderTest(unittest.TestCase):
+    """첨부는 '저장할 공고'에 받는다.
+
+    예전에는 수집 직후 앞쪽 30건에서 첨부를 받은 뒤 정렬·절단해서, 버려질 공고에 첨부 비용을 쓰고
+    실제로 저장되는 공고는 본문 없이 남았다(2026-12-01 실측 5/120건).
+    """
+
+    class FakeSource:
+        def collect(self, **kwargs):
+            self.collect_kwargs = kwargs
+            out = []
+            for source_id, end in (("A", "2027-06-30"), ("B", "2026-12-05"), ("C", "2026-12-10")):
+                program = NormalizedProvider()
+                program.source_id = source_id
+                program.apply_end = end
+                out.append(program)
+            return out
+
+    def test_attachments_go_to_rows_that_are_kept(self):
+        captured: list[str] = []
+
+        def fake_enrich(programs, **_kwargs):
+            captured.extend(program.source_id for program in programs)
+            for program in programs:
+                program.attachment_text = "[공고문.hwp]\n" + NOTICE
+            return enrich.EnrichStats(tried=len(captured), ok=len(captured))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "programs.json"
+            with mock.patch("biz_data.cli.adapter", return_value=self.FakeSource()):
+                with mock.patch("biz_data.cli.enrich.enrich", side_effect=fake_enrich):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        code = cli.main(
+                            [
+                                "collect",
+                                "--source",
+                                "bizinfo",
+                                "--out",
+                                str(out),
+                                "--limit",
+                                "2",
+                                "--attachments",
+                                "5",
+                                "--queue-out",
+                                "",
+                            ]
+                        )
+            self.assertEqual(code, 0)
+            self.assertEqual(captured, ["B", "C"], "마감이 이른 순으로 남는 2건에만 첨부를 받는다")
+            rows = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual([row["source_id"] for row in rows], ["B", "C"])
+            self.assertTrue(all(row["attachment_text"] for row in rows), "저장된 공고는 본문이 있어야 한다")
+            self.assertEqual([row["limit_text"] for row in rows], ["5,000만원", "5,000만원"])
 
 
 class CliRoundTripTest(unittest.TestCase):

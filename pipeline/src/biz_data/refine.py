@@ -24,7 +24,7 @@ import datetime as dt
 import re
 from typing import Any, Iterable
 
-from . import reviews as review_rules
+from . import quality, reviews as review_rules
 from .normalize import parse_forms
 
 GUIDE_VERSION = 1
@@ -97,6 +97,13 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
     documents = _pick_documents(sections, lines)
     pitfalls = _pick_pitfalls(sections, lines)
 
+    # 첨부 본문 없이 공고 요약(사업개요·지원대상·신청방법)만 있을 때는 서류·제외·함정을 뽑지 않는다.
+    # 요약의 '지원 대상' 줄이 '사업자등록증…' 같은 낱말 때문에 제출서류로, '중소 제조업체' 때문에
+    # 제외 대상·놓치면 안 되는 조건으로 둔갑해 화면이 틀린 안내를 하던 문제(2026-12-01 라이브 확인).
+    # 비우면 화면이 그 칸을 감추고 "공고 확인" 만 남긴다 — 추측보다 빈 칸이 낫다.
+    if not text:
+        documents, exclusions, pitfalls = [], [], []
+
     missing = []
     if not limit:
         missing.append("지원한도")
@@ -159,7 +166,8 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
     if review_errors:
         # 규격에 못 미친 후기는 싣지 않았음을 남긴다 — 조용히 사라지면 다시 채울 수 없다
         guide["review_errors"] = review_errors
-    return guide
+    # 공개 여부 판정 — 수집 직후 바로 공개하지 않고 이 검증을 통과한 것만 사이트에 올린다
+    return quality.annotate(guide, attachment_chars=len(text))
 
 
 def _raw_reviews(program: dict[str, Any]) -> Any:

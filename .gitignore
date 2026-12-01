@@ -29,6 +29,8 @@ __pycache__/
 # 수집 산출물 (필요한 것만 커밋한다)
 pipeline/out/
 pipeline/tmp/
+# 로컬 collect 가 만드는 대기열 사본 — 저장소에 남기는 것은 web/data/queue.json 하나뿐
+pipeline/data/queue.json
 
 # OS
 .DS_Store
