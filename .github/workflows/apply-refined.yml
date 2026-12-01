@@ -1,0 +1,79 @@
+name: DB 반영 (수집 → 2차 가공 → Supabase)
+
+# web/data/programs.json 스냅샷을 Supabase(biz_programs)에 적재하고, 첨부에서 뽑은
+# 해설(한도·금리·서류·함정)을 biz_apply_refined 로 반영해 refined_at 을 갱신한다.
+#
+# 매일 수집(collect)이 끝나면 이어서 돌고, 수동 실행도 된다.
+# 필요 시크릿(없으면 반영 단계만 건너뛴다 — 수집·배포는 계속 돈다):
+#   SUPABASE_SERVICE_ROLE_KEY
+#   (Supabase 주소는 gov_project 와 같은 프로젝트가 기본값 — SUPABASE_URL·NEXT_PUBLIC_SUPABASE_URL 로 바꿀 수 있다)
+# 사전 준비: Supabase SQL Editor 에서 pipeline/sql/001_biz_schema.sql 실행
+on:
+  workflow_run:
+    workflows: ["매일 공고 수집"]
+    types: [completed]
+  schedule:
+    - cron: "10 23 * * *"   # 08:10 KST
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "반영할 최대 건수"
+        required: false
+        default: "200"
+
+concurrency:
+  group: apply-refined
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 의존성
+        run: pip install "pypdf>=6.0" "olefile>=0.46"
+
+      - name: 시크릿 확인
+        id: check
+        env:
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::notice::SUPABASE_SERVICE_ROLE_KEY 가 없어 DB 반영을 건너뜁니다(스냅샷·배포는 정상)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 대기열·가공
+        if: steps.check.outputs.ready == 'true'
+        env:
+          PYTHONPATH: src
+        run: |
+          set -euo pipefail
+          LIMIT="${{ github.event.inputs.limit || '200' }}"
+          # 스냅샷에는 수집 때 만든 해설이 이미 있다 — 없는 것만 새로 계산한다
+          python -m biz_data export-pending --in ../web/data/programs.json --include-refined --limit "$LIMIT" --out refined_queue.json
+          python -m biz_data refine --keep-guide --in refined_queue.json --out refined.json
+
+      - name: Supabase 반영
+        if: steps.check.outputs.ready == 'true'
+        env:
+          PYTHONPATH: src
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          python -m biz_data apply-refined --in refined.json

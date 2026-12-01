@@ -1,59 +1,55 @@
-# 워크플로 파일 (GitHub 웹에서 올려 주세요)
+# 워크플로 파일
 
-이 네 파일은 GitHub App 에 **Workflows 쓰기 권한이 없어** 에이전트가 푸시하지 못합니다
-(`refusing to allow a GitHub App to create or update workflow … without workflows permission`).
-그래서 저장소에는 `docs/workflows/` 에 두었습니다. 아래처럼 GitHub 웹에서 옮겨 주세요.
+실제로 도는 파일은 `.github/workflows/` 에 있고, 이 폴더(`docs/workflows/`)는 같은 내용의 사본입니다.
+워크플로를 고칠 때는 **두 곳을 같이** 고칩니다. (에이전트의 GitHub App 에 Workflows 쓰기 권한이 없는 환경에서는
+`.github/workflows/` 푸시가 막힙니다 — 그때는 여기 사본을 GitHub 웹에서 옮겨 넣습니다.)
 
 | 파일 | 하는 일 | 도는 때 |
 |---|---|---|
 | `ci.yml` | 타입·빌드·테스트(웹 + 파이프라인) | PR·main push |
 | `collect.yml` | 기업마당 공고 수집 + **첨부 공고문 텍스트** + 2차 가공 → `web/data/programs.json` 커밋 | 매일 07:40 KST |
 | `apply-refined.yml` | 스냅샷을 Supabase `biz_programs` 에 적재하고 해설 반영(`refined_at`) | 수집이 끝나면 자동 · 매일 08:10 KST |
-| `cloudflare-deploy.yml` | Cloudflare Workers 배포 | `web/**` 가 바뀌면 |
+| `cloudflare-deploy.yml` | R2 버킷 준비 → 빌드·배포 → Worker 비밀값 넣기 | `web/**` 가 바뀌면 · 손으로 |
 
-## 1. `ci.yml`
-
-1. https://github.com/ming-99u/biz_project/new/main/.github/workflows 열기
-   (폴더가 없으면 주소에 `.github/workflows/ci.yml` 을 그대로 넣으면 자동으로 만듭니다)
-2. File name: `ci.yml`
-3. 이 폴더의 `ci.yml` 내용을 전부 붙여넣기
-4. `Commit changes…` → `Commit directly to the main branch` → Commit
-
-## 2. `collect.yml` — 매일 07:40 공고 + 첨부 분석
-
-같은 방법으로 `.github/workflows/collect.yml` 을 만들고 `collect.yml` 내용을 붙여넣습니다.
-
-## 3. `apply-refined.yml` — DB 반영
-
-같은 방법으로 `.github/workflows/apply-refined.yml`.
-이 파일의 `workflow_run.workflows` 값은 위 2번 워크플로 이름과 같아야 합니다(`매일 공고 수집`).
-
-## 4. `cloudflare-deploy.yml`
-
-같은 방법으로 `.github/workflows/cloudflare-deploy.yml`.
-
-## 먼저 넣어야 하는 값 (저장소 Settings → Secrets and variables → Actions)
+## 넣어야 하는 값 (저장소 Settings → Secrets and variables → Actions)
 
 ### Secrets
-- `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` — 배포(gov_project 와 같은 값 그대로 사용 가능)
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — 화면이 DB 를 읽을 때
-- `SUPABASE_SERVICE_ROLE_KEY` — 수집·가공 반영용(서버·워크플로 전용, `NEXT_PUBLIC_` 금지)
-- `BIZINFO_API_KEY` — 기업마당 키(6자리)
-- `GOV_API_KEY` — K-Startup 까지 받을 때(선택)
 
-### Variables
-- `NEXT_PUBLIC_SITE_URL` = `https://mmooaa.com`
-- `NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_CONTACT_EMAIL`
+| 이름 | 값 | 없으면 |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Cloudflare → My Profile → API Tokens → 템플릿 `Edit Cloudflare Workers` (gov_project 와 같은 값 가능) | 배포를 건너뜀 |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 대시보드 주소창의 32자리 | 배포를 건너뜀 |
+| `SUPABASE_SERVICE_ROLE_KEY` | gov_project 와 같은 Supabase 프로젝트 → Settings → API → `service_role` | DB 반영을 건너뜀 · 로그인·게시판 안 됨 |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 같은 화면의 `anon`(publishable) 키 | 공고를 DB 대신 저장소 스냅샷으로 보여 줌 |
+| `BIZINFO_API_KEY` | 기업마당 키(6자리) | 수집을 건너뜀 |
+| `GOV_API_KEY` (선택) | K-Startup 까지 받을 때 | — |
+| `AUTH_SECRET` (선택) | 긴 임의 문자열 | 첫 배포 때 한 번 만들어 Worker 에만 넣음 |
+
+값이 없는 단계는 **건너뜁니다**(빨간 X 가 아니라 안내만 남습니다). 넣은 뒤 Actions → Run workflow.
+Supabase 주소는 gov_project 프로젝트 주소가 기본값이라 따로 넣지 않아도 됩니다
+(`NEXT_PUBLIC_SUPABASE_URL` Secret/Variable 로 바꿀 수 있습니다).
+
+### Variables — 전부 선택
+
+- `NEXT_PUBLIC_SITE_URL` — 기본값은 실제로 열리는 `https://biz-project.bokji-alimi.workers.dev`. 도메인을 붙이면 그 주소로 바꿉니다.
+- `NEXT_PUBLIC_OPERATOR_NAME`(기본 `비즈모아`), `NEXT_PUBLIC_CONTACT_EMAIL`
 - `NEXT_PUBLIC_ADSENSE_CLIENT`, `NEXT_PUBLIC_ADSENSE_PUB_ID` (애드센스 승인 뒤)
 - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, `NEXT_PUBLIC_NAVER_SITE_VERIFICATION` (서치콘솔, 선택)
 
-## Supabase — SQL 먼저
+## Cloudflare 화면에서 따로 할 일이 없습니다
 
-`apply-refined.yml` 은 아래 테이블·함수가 있어야 동작합니다. **Supabase SQL Editor 에서
-`pipeline/sql/001_biz_schema.sql` 전체를 1회 실행**하세요(멱등 — 다시 실행해도 같습니다).
+배포 워크플로가 대신 합니다.
+
+- R2 버킷 `biz-project-inc-cache` 가 없으면 만듭니다.
+- 배포 뒤 Worker 비밀값 `SUPABASE_URL`·`SUPABASE_SERVICE_KEY`·`AUTH_SECRET` 을 넣습니다.
+
+## Supabase — SQL
+
+`pipeline/sql/001_biz_schema.sql` → `002_biz_community.sql` → `003_biz_community_web_reviews.sql` 순서로 실행합니다
+(멱등 — 다시 실행해도 같습니다). **운영 프로젝트에는 2026-12-01 에 적용했습니다.** 미리보기 프로젝트를 쓰려면 거기에도 실행합니다.
 
 - 만드는 것: `biz_programs`(첨부·해설 컬럼 포함), `biz_funds`, `biz_collect_runs`, `biz_refine_rules`,
-  `biz_upsert_program()`, `biz_apply_refined()`, `biz_refine_queue` 뷰
+  `biz_members`, `biz_community_posts`, `biz_community_comments`, `biz_upsert_program()`, `biz_apply_refined()`, `biz_refine_queue` 뷰
 - gov_project 의 기존 테이블(`programs` 등)은 건드리지 않습니다(전부 `biz_` 접두사)
 
 ## Cloudflare — 도메인 연결 순서
