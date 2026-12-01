@@ -30,7 +30,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import attachments, enrich, pipeline, refine, reviews
+from . import attachments, enrich, pipeline, quality, refine, reviews
 from .sources import adapter
 from .supabase import Supabase, SupabaseError
 
@@ -40,6 +40,16 @@ DEFAULT_STORE_CHARS = 1_500
 def _write(path: Path, payload: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _previous_rows(path: str | None) -> list[dict]:
+    """지난 실행이 남긴 파일(공개 스냅샷·대기열)을 읽는다 — 없거나 깨졌으면 조용히 빈 목록."""
+    if not path or not Path(path).exists():
+        return []
+    try:
+        return pipeline.load_rows(path)
+    except (OSError, ValueError):
+        return []
 
 
 def _progress(program, meta) -> None:
@@ -62,23 +72,34 @@ def _attach_config(args: argparse.Namespace) -> enrich.AttachConfig:
 # ── 수집 ────────────────────────────────────────────────────
 def cmd_collect(args: argparse.Namespace) -> int:
     source = adapter(args.source)
-    attach_config = _attach_config(args) if args.attachments else None
+    attach_config = _attach_config(args)
     if args.source == "bizinfo":
-        programs = source.collect(
-            pages=args.pages,
-            category=args.category,
-            attach_limit=args.attachments,
-            attach_config=attach_config,
-            progress=_progress if args.attachments else None,
-        )
+        programs = source.collect(pages=args.pages, category=args.category)
     else:
         programs = source.collect(pages=args.pages)
-        if args.attachments:
-            enrich.enrich(programs, config=attach_config, limit=args.attachments, progress=_progress)
 
+    # 남길 공고를 먼저 정하고 첨부를 받는다.
+    # (예전에는 수집 직후 앞쪽 30건에서 첨부를 받은 뒤 정렬·절단해서, 버려질 공고에 첨부를 쓰고
+    #  실제로 저장되는 공고는 본문 없이 남았다 — 2026-12-01 실측 5/120건)
     programs.sort(key=lambda p: (-p.views, p.apply_end or "9999-12-31"))
     if args.limit:
         programs = programs[: args.limit]
+    # 지난번에 이미 추출한 첨부 본문은 다시 받지 않는다 — 하루 한도(30건)가 늘 같은 공고에만 쓰이지 않게
+    previous = _previous_rows(args.out) + _previous_rows(args.queue_out)
+    if previous:
+        restored = pipeline.carry_over_attachments(programs, previous)
+        if restored:
+            print(f"지난 스냅샷·대기열의 첨부 본문 되살림: {restored}건", flush=True)
+    if args.attachments:
+        stats = enrich.enrich(programs, config=attach_config, limit=args.attachments, progress=_progress)
+        print(
+            f"첨부: 시도 {stats.tried} · 성공 {stats.ok} · 실패 {stats.failed} · 건너뜀 {stats.skipped}"
+            f" · {stats.chars:,}자",
+            flush=True,
+        )
+        for warning in stats.warnings[:3]:
+            print(f"  ! {warning}", flush=True)
+
     rows: list[dict] = []
     for program in programs:
         guide = None if args.no_refine else refine.build_guide(program.to_dict())
@@ -90,18 +111,26 @@ def cmd_collect(args: argparse.Namespace) -> int:
         if args.store_chars and len(text) > args.store_chars:
             row["attachment_text"] = text[: args.store_chars].rstrip() + "…"
         rows.append(row)
+
+    # 공개 스냅샷·DB 에는 검증을 통과한 것만 넣는다(어제 공개된 공고는 그대로 유지).
+    # 전부는 대기열 파일로 넘겨 2차 가공·검증 단계가 마저 채운다.
+    public, pending = pipeline.split_for_publish(rows, previously_public=pipeline.public_ids(_previous_rows(args.out)))
     if args.out:
-        _write(Path(args.out), rows)
-        print(f"{len(rows)}건 → {args.out}")
+        _write(Path(args.out), public)
+        print(f"{len(public)}건 공개 → {args.out}", flush=True)
     else:
-        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        print(json.dumps(public, ensure_ascii=False, indent=2))
+    if args.queue_out:
+        _write(Path(args.queue_out), rows)
+        print(f"대기열 {len(rows)}건(공개 {len(public)} · 보류 {len(pending)}) → {args.queue_out}", flush=True)
+        for row in pending[:5]:
+            print(f"  · 보류 {str(row.get('name') or row.get('id'))[:40]} — {quality.pending_reason(row.get('guide'))}", flush=True)
     counts: dict[str, int] = {}
-    for row in rows:
+    for row in public:
         counts[row["status"]] = counts.get(row["status"], 0) + 1
-    print("상태:", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
-    with_text = sum(1 for row in rows if row.get("attachment_text"))
-    with_guide = sum(1 for row in rows if (row.get("guide") or {}).get("headline"))
-    print(f"첨부 본문 확보: {with_text}/{len(rows)}건 · 해설 {with_guide}건")
+    print("공개 상태:", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    with_text = sum(1 for row in public if row.get("attachment_text"))
+    print(f"공개분 첨부 본문: {with_text}/{len(public)}건 · 보류 {len(pending)}건")
     return 0
 
 
@@ -184,6 +213,7 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
     print(
         f"{mode} {len(rows)}건 — 적재 {counts['uploaded']} · 해설 {counts['refined']} · "
         f"오래된 요청 {counts['stale']} · 없음 {counts['missing']} · 오류 {counts['errors']}"
+        f" · 검증 미달로 제외 {counts['rejected']}"
     )
     if counts.get("posts_created") or counts.get("posts_updated") or counts.get("posts_hidden"):
         print(
@@ -310,7 +340,12 @@ def main(argv: list[str] | None = None) -> int:
     collect.add_argument("--pages", type=int, default=1)
     collect.add_argument("--limit", type=int, default=0, help="저장할 최대 건수(0=전부)")
     collect.add_argument("--category", default=None, help="기업마당 분야 코드(01 금융, 06 창업, 07 경영 …)")
-    collect.add_argument("--out", default=None)
+    collect.add_argument("--out", default=None, help="공개 스냅샷(검증 통과분만)")
+    collect.add_argument(
+        "--queue-out",
+        default="data/queue.json",
+        help="대기열 파일 — 수집한 전부를 담는다(검증 전). 비우면 만들지 않는다",
+    )
     collect.add_argument("--attachments", type=int, default=0, help="첨부 본문을 받을 공고 수(0=받지 않음)")
     collect.add_argument("--attachment-files", type=int, default=2, help="공고당 첨부 파일 수")
     collect.add_argument("--attachment-bytes", type=int, default=8_000_000, help="파일당 최대 바이트")

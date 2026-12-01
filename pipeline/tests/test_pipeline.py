@@ -33,7 +33,14 @@ def row(source_id: str, **overrides):
         "updated_at": None,
         "extra": {},
         "content_hash": "hash-" + source_id,
-        "attachment_text": "업체당 최대 5,000만원\n",
+        "attachment_text": (
+            "[공고문.hwp]\n2026년 소상공인 시설개선 자금 지원 공고\n\n"
+            "지원내용\n○ 업체당 최대 5,000만원 (자부담 30%)\n○ 금리: 연 2.5% 고정\n\n"
+            "신청자격\n○ 창업 3년 이상 소상공인\n○ 연매출 5억원 이하 사업자\n\n"
+            "제출서류\n□ 사업자등록증명원\n□ 시설개선 견적서\n\n"
+            "유의사항\n※ 예산 소진 시 조기 마감될 수 있습니다.\n※ 허위 서류 제출 시 지원금 환수 및 참여 제한됩니다.\n\n"
+            "문의처\n○ 소상공인지원센터 02-000-0000 (평일 09:00~18:00)\n"
+        ),
         "attachment_meta": [{"name": "공고문.hwp", "chars": 20}],
         "attachment_hash": "att-" + source_id,
     }
@@ -139,7 +146,7 @@ class FileTest(unittest.TestCase):
 
     def test_row_to_program_keeps_attachment_text(self):
         program = pipeline.row_to_program(row("A"))
-        self.assertEqual(program.attachment_text, "업체당 최대 5,000만원\n")
+        self.assertIn("업체당 최대 5,000만원", program.attachment_text)
         self.assertEqual(program.attachment_meta[0]["name"], "공고문.hwp")
         self.assertTrue(program.attachment_hash().startswith(""))
 

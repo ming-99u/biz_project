@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import refine, reviews
+from . import quality, refine, reviews
 from .models import NormalizedProgram
 from .supabase import Supabase
 
@@ -184,6 +184,61 @@ def merge_rows(snapshot: Iterable[dict[str, Any]], refined: Iterable[dict[str, A
     return merged, changed
 
 
+# ── 공개 게이트 ───────────────────────────────────────────────
+def split_for_publish(
+    rows: Iterable[dict[str, Any]],
+    *,
+    previously_public: Iterable[str] = (),
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """행을 '지금 공개할 것'과 '가공이 더 필요한 것'으로 나눈다.
+
+    수집 직후 바로 사이트에 올리지 않는다(2026-12-01 사용자 결정). 기준:
+      * 검증(quality)을 통과한 해설 — `quality.publishable`
+      * 어제 이미 공개됐고 이번에도 수집된 공고 — 갑자기 사라지지 않게 그대로 둔다
+        (첨부가 나중에 읽히면 다음 수집에서 새 해설로 바뀜)
+
+    돌려주는 값: (공개할 행, 대기열에 둘 행)
+    """
+    keep = {str(item) for item in previously_public if item}
+    public: list[dict[str, Any]] = []
+    pending: list[dict[str, Any]] = []
+    for row in rows:
+        if quality.publishable(row.get("guide")) or str(row.get("id") or "") in keep:
+            public.append(row)
+        else:
+            pending.append(row)
+    return public, pending
+
+
+def carry_over_attachments(
+    programs: Iterable[NormalizedProgram],
+    previous: Iterable[dict[str, Any]],
+) -> int:
+    """지난 스냅샷에 이미 추출해 둔 첨부 본문을 같은 공고에 다시 붙인다.
+
+    수집은 매번 새 객체를 만들기 때문에, 이게 없으면 첨부 내려받기 한도(하루 30건)가 늘 같은
+    앞쪽 공고에만 쓰여 나머지 공고는 영영 본문을 못 얻는다. 첨부 목록(이름·주소)이 그대로인 공고만 옮긴다.
+    돌려주는 값: 본문을 되살린 공고 수.
+    """
+    by_id = {str(row.get("id") or ""): row for row in previous if row.get("id")}
+    restored = 0
+    for program in programs:
+        old = by_id.get(program.id)
+        if not old or not (old.get("attachment_text") or "").strip():
+            continue
+        if (old.get("attachments") or []) != [dict(item) for item in (program.attachments or [])]:
+            continue
+        program.attachment_text = str(old.get("attachment_text") or "")
+        program.attachment_meta = [dict(item) for item in (old.get("attachment_meta") or [])]
+        restored += 1
+    return restored
+
+
+def public_ids(rows: Iterable[dict[str, Any]]) -> set[str]:
+    """지금 공개 중인 공고 id (공개 스냅샷 또는 DB 에서)."""
+    return {str(row.get("id") or "") for row in rows if row.get("id")}
+
+
 # ── 반영 ────────────────────────────────────────────────────
 def upsert_payload(row: dict[str, Any]) -> dict[str, Any]:
     """biz_upsert_program(payload) — DB 함수가 읽는 키만 담는다."""
@@ -242,12 +297,17 @@ def apply_refined(rows: Iterable[dict[str, Any]], db: Supabase | None, *, dry_ru
         "stale": 0,
         "missing": 0,
         "errors": 0,
+        "rejected": 0,
         "posts_created": 0,
         "posts_updated": 0,
         "posts_hidden": 0,
         "posts_skipped": 0,
     }
     for row in rows:
+        # 검증을 통과하지 못한 해설은 DB 에 쓰지 않는다 — DB 가 공개 원본이므로 여기서 막으면 공개도 막힌다
+        if not quality.publishable(row.get("guide")):
+            counts["rejected"] += 1
+            continue
         if dry_run or db is None:
             counts["uploaded"] += 1
             counts["refined"] += 1

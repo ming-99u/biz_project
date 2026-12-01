@@ -254,7 +254,14 @@ class ApplySyncTest(unittest.TestCase):
                 return "applied"
 
         db = Db()
-        row = {"id": "bizinfo:A", "name": "시설자금", "content_hash": "h", "attachment_hash": "a", "guide": {"reviews": [review()]}}
+        row = {
+            "id": "bizinfo:A",
+            "name": "시설자금",
+            "content_hash": "h",
+            "attachment_hash": "a",
+            # 공개 게이트: 검증(quality)을 통과한 해설만 DB 에 쓴다
+            "guide": {"reviews": [review()], "quality": {"ok": True, "problems": []}},
+        }
         counts = pipeline.apply_refined([row], db)
         self.assertEqual(counts["refined"], 1)
         self.assertEqual(counts["posts_created"], 1)

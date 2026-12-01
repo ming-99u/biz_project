@@ -1,0 +1,60 @@
+# 공개 흐름 — 수집 → 2차 가공 → 검증 → 공개
+
+2026-12-01 사용자 결정: **비즈모아도 복지모아(gov_project)처럼 수집한 공고를 바로 사이트에 올리지 않는다.**
+공고문을 읽어 정리하고(2차 가공) 검증을 통과한 공고만 공개한다.
+
+## 지금 돌아가는 순서 (워크플로 기준)
+
+```
+07:40  collect.yml      기업마당 수집 → 첨부(HWPX/HWP/PDF) 텍스트 → 2차 가공(규칙) → 검증(quality.py)
+                        ├─ web/data/programs.json  ← 검증 통과분만 (공개 스냅샷)
+                        └─ web/data/queue.json     ← 수집한 전부 (대기열, 공개 아님)
+08:10  apply-refined.yml 대기열에서 해설을 만들고 biz_programs 에 반영 (검증 미달은 rejected)
+       (collect 가 끝나면 workflow_run 으로 이어서 돈다)
+이어서  cloudflare-deploy.yml  web/** 이 바뀌면 배포
+```
+
+## 공개 조건 (`pipeline/src/biz_data/quality.py`)
+
+`guide.quality = {ok, problems, filled, attachment_chars, checked_at}` 로 남고, 아래를 모두 만족해야 `ok` 다.
+
+1. **공고문 첨부를 실제로 읽었다** — `attachment_chars >= 200`
+   요약문(사업개요·지원대상)만으로 만든 해설은 공개하지 않는다.
+2. 제목(`headline`)이 8~140자로 있다.
+3. 한도·금리·대상·서류·함정·제외 중 **2가지 이상** 채워졌다.
+4. 규격 위반이 없다 — 길이 초과, HTML·마크다운 기호, `https` 아닌 서식 주소, 규격 밖 웹 후기(3인칭·전언).
+
+공개하지 않은 공고는 `quality.problems` 로 이유가 남고, `collect` 로그에
+`· 보류 <공고명> — 첨부 본문을 읽지 못함(0자) …` 처럼 찍힌다.
+
+## 이미 공개된 공고는 사라지지 않는다
+
+`collect` 는 지난 `web/data/programs.json`(공개 스냅샷)에 있던 공고 id 를 기억하고, 이번에도 수집됐으면
+검증과 무관하게 **그대로 공개 상태로 둔다**. 첨부가 나중에 읽히면 다음 수집에서 새 해설로 바뀐다.
+(그래서 게이트를 켠 첫날 사이트가 비지 않는다.)
+
+## 첨부는 하루에 몰아서가 아니라 조금씩 쌓인다
+
+- `collect` 는 지난 스냅샷·대기열에 이미 추출해 둔 첨부 본문을 같은 공고(첨부 목록이 그대로일 때)에 다시 붙인다.
+- 그래서 첨부 내려받기 한도(`--attachments`, 기본 120 · 15분 예산)가 매일 같은 앞쪽 공고에만 쓰이지 않고,
+  아직 못 읽은 공고로 넘어간다. 같은 파일은 디스크 캐시(`tmp/attachments`, Actions cache)에서 다시 쓴다.
+- 예전에는 정렬·절단 전에 앞쪽 30건에 첨부를 받아, 실제로 저장되는 공고 120건 중 5건만 본문을 가졌다(2026-12-01 실측).
+
+## 손으로 볼 때
+
+```bash
+cd pipeline
+# 오늘 공개할 것 / 보류할 것 미리보기
+PYTHONPATH=src python -m biz_data collect --source bizinfo --pages 1 --limit 20 --attachments 3 \
+  --out /tmp/preview.json --queue-out /tmp/queue.json
+# 검증 결과만 보기
+PYTHONPATH=src python -m biz_data export-pending --in /tmp/queue.json --limit 5 --out /tmp/pending.json
+PYTHONPATH=src python -m biz_data apply-refined --in /tmp/pending.json --dry-run
+```
+
+## 아직 남은 일 (사람이 하는 것)
+
+- `.github/workflows/collect.yml` 을 이 폴더의 사본으로 바꿔 올리기(에이전트 GitHub App 에 Workflows 쓰기 권한이 없다).
+  `web/data/queue.json` 이 저장소에 함께 커밋되므로 `.gitignore` 는 건드리지 않는다(무시되지 않는 경로).
+- 2차 가공을 **AI로 다듬는 단계**는 아직 없다. 지금은 규칙 가공 + 검증까지이고, 대기열(`web/data/queue.json`)을
+  읽어 해설을 다시 쓰는 단계는 매일 아침 자동화(스케줄 작업)로 붙인다 — 그때 `apply-refined` 가 검증을 다시 본다.

@@ -1,8 +1,10 @@
 name: 매일 공고 수집
 
-# 매일 07:40 KST(22:40 UTC 전날) 기업마당 공고를 받고, 앞쪽 공고의 **첨부 공고문 텍스트**까지 뽑아
-# web/data/programs.json 을 갱신한다. 파일이 바뀌면 커밋·푸시 → cloudflare-deploy 가 이어서 배포한다.
-# 첨부는 공고당 2개·8MB·전체 4분 예산으로 제한한다(수집이 밀리지 않게).
+# 매일 07:40 KST(22:40 UTC 전날) 기업마당 공고를 받고, **공고문 첨부 텍스트**까지 뽑아 2차 가공한다.
+# 2차 가공 검증(pipeline/quality.py)을 통과한 공고만 web/data/programs.json(공개)에 들어가고,
+# 수집한 전부는 web/data/queue.json(대기열)에 남는다 — 수집 직후 바로 공개하지 않는다(2026-12-01).
+# 파일이 바뀌면 커밋·푸시 → cloudflare-deploy 가 이어서 배포한다.
+# 첨부는 공고당 2개·8MB·전체 15분 예산으로 제한한다(수집이 밀리지 않게). 지난번에 읽은 본문은 다시 받지 않는다.
 # 필요 시크릿: BIZINFO_API_KEY (기업마당). GOV_API_KEY 는 K-Startup 까지 받을 때.
 on:
   schedule:
@@ -16,7 +18,7 @@ on:
       attachments:
         description: "첨부 본문을 받을 공고 수 (0 이면 첨부 생략)"
         required: false
-        default: "30"
+        default: "120"
 
 concurrency:
   group: collect
@@ -28,6 +30,7 @@ permissions:
 jobs:
   collect:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: pipeline
@@ -67,7 +70,9 @@ jobs:
           restore-keys: |
             biz-attachments-
 
-      - name: 수집·정리 (첨부 본문 + 2차 가공)
+      # 공개 스냅샷(programs.json)에는 2차 가공 검증(quality)을 통과한 공고만 들어간다.
+      # 수집한 전부는 queue.json 으로 남겨 2차 가공·검증 단계가 마저 채운다(바로 공개하지 않는다 — 2026-12-01).
+      - name: 수집·정리 (첨부 본문 + 2차 가공 + 검증)
         if: steps.check.outputs.ready == 'true'
         env:
           PYTHONPATH: src
@@ -78,23 +83,24 @@ jobs:
           python -m biz_data collect --source bizinfo \
             --pages "${{ github.event.inputs.pages || '3' }}" \
             --limit 120 \
-            --attachments "${{ github.event.inputs.attachments || '30' }}" \
+            --attachments "${{ github.event.inputs.attachments || '120' }}" \
             --attachment-files 2 \
-            --budget 240 \
+            --budget 900 \
             --store-chars 1500 \
             --cache-dir tmp/attachments \
-            --out ../web/data/programs.json
+            --out ../web/data/programs.json \
+            --queue-out ../web/data/queue.json
 
       - name: 바뀐 것이 있으면 커밋
         if: steps.check.outputs.ready == 'true'
         run: |
           cd ..
-          if git diff --quiet -- web/data/programs.json; then
+          if git diff --quiet -- web/data/programs.json web/data/queue.json; then
             echo "변경 없음"
             exit 0
           fi
           git config user.name "biz-collect-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add web/data/programs.json
-          git commit -m "chore(data): 공고 스냅샷·첨부 요약 갱신 $(date -u +%Y-%m-%d)"
+          git add web/data/programs.json web/data/queue.json
+          git commit -m "chore(data): 공고 스냅샷(공개)·대기열 갱신 $(date -u +%Y-%m-%d)"
           git push

@@ -56,6 +56,20 @@ export interface ProgramGuide {
   reviews?: ProgramReview[];
   /** 후기를 마지막으로 찾아본 날 YYYY-MM-DD */
   reviews_checked?: string;
+  /**
+   * 2차 가공 검증 결과 (pipeline/quality.py). `ok: false` 면 공개하지 않는다.
+   * 검증 기록이 없는 옛 글(공개 게이트 도입 전, 2026-12-01)은 그대로 공개한다.
+   */
+  quality?: GuideQuality;
+}
+
+/** 해설 검증 결과 — 왜 공개하지 않았는지 읽을 수 있게 사유를 함께 둔다 */
+export interface GuideQuality {
+  ok: boolean;
+  problems?: string[];
+  filled?: number;
+  attachment_chars?: number;
+  checked_at?: string;
 }
 
 /** 서식 파일 하나 — 이름과 공식(https) 주소 */

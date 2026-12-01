@@ -144,6 +144,42 @@ class NoticeOnlyTest(unittest.TestCase):
         self.assertEqual(guide["source"], "none")
         self.assertEqual(guide["headline"], "이름만 있는 공고")
 
+    def test_notice_only_does_not_invent_documents_or_exclusions(self):
+        """첨부 본문이 없으면 서류·제외·함정을 뽑지 않는다.
+
+        요약의 '지원 대상' 줄이 낱말(사업자등록증·중소기업) 때문에 제출서류·지원제외·놓치면 안 되는 조건으로
+        둔갑해 라이브 화면이 틀린 안내를 하던 문제(2026-12-01). 추측값 대신 빈 칸으로 둔다.
+        """
+        guide = refine.build_guide(
+            program(
+                attachment_text="",
+                attachment_meta=[],
+                summary="관내 사업자등록증을 보유한 중소 제조업체의 온라인몰 입점을 지원합니다.",
+                target="관내 사업자등록증을 보유한 중소 제조업체",
+                apply_method="온라인 접수",
+            )
+        )
+        self.assertEqual(guide["source"], "notice")
+        self.assertEqual(guide["documents"], [])
+        self.assertEqual(guide["exclusions"], [])
+        self.assertEqual(guide["pitfalls"], [])
+        # 못 뽑은 항목은 missing 에 남겨 화면이 "공고 확인"으로 표시하게 한다
+        for key in ("제출서류", "제외조건", "유의사항"):
+            self.assertIn(key, guide["missing"])
+
+    def test_notice_only_still_reads_amount_from_summary(self):
+        """금액·금리는 요약 문장에도 숫자와 근거가 함께 있으니 그대로 뽑는다."""
+        guide = refine.build_guide(
+            program(
+                attachment_text="",
+                attachment_meta=[],
+                summary="업체당 최대 5,000만원을 연 2.5% 고정 금리로 융자 지원합니다.",
+            )
+        )
+        self.assertEqual(guide["source"], "notice")
+        self.assertEqual(guide["limit_text"], "5,000만원")
+        self.assertEqual(guide["rate_text"], "연 2.5% 고정")
+
     def test_forms_are_taken_from_attachments(self):
         """첨부에서 서식을 뽑아 guide.forms 에 넣는다 — 자리표시 이름은 화면에 내보내지 않는다."""
         guide = refine.build_guide(
