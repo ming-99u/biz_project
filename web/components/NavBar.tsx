@@ -14,6 +14,13 @@ import { scrollToTop } from "@/lib/scroll";
  *  - 로그인 상태면 오른쪽에 이름·로그아웃(운영자는 `운영자` 링크), 아니면 로그인·시작하기.
  *    로그인 뒤에는 보던 화면으로 돌아오게 callbackUrl 을 붙인다.
  *  - 지금 보고 있는 탭을 다시 누르면 주소가 그대로라 이동이 없다 — 그때는 맨 위로 올라간다.
+ *
+ * 2026-12-01 (모바일에서 `로그인` 이 안 보이던 문제)
+ *  - 로그인 링크에 `hidden ... sm:inline-flex` 가 걸려 있어서 폭 640px 미만(휴대폰)에서는
+ *    `로그인` 이 아예 사라지고 `시작하기` 만 남았다. 이미 가입한 사람은 다시 들어올 길이 없었다.
+ *  - 이제 좁은 화면에서도 두 버튼을 나란히 둔다. 대신 휴대폰에서는 좌우 여백·글자를 조금 줄이고
+ *    줄바꿈을 막아(whitespace-nowrap) 320px 폭에서도 헤더 한 줄에 들어가게 했다.
+ *    자리가 모자라면 사이트 이름만 줄어들고 버튼은 그대로 남는다(로고에 min-w-0, 이름에 truncate).
  */
 export default function NavBar() {
   const pathname = usePathname() || "/";
@@ -32,12 +39,12 @@ export default function NavBar() {
     <>
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-white/95 backdrop-blur">
         <div className="shell flex h-14 items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2 shrink-0" aria-label={`${SITE_NAME} 홈`}>
-            <span className="brand-mark" aria-hidden="true">
+          <Link href="/" className="flex min-w-0 items-center gap-2" aria-label={`${SITE_NAME} 홈`}>
+            <span className="brand-mark shrink-0" aria-hidden="true">
               {SITE_MARK}
               <span />
             </span>
-            <span className="text-[15px] font-extrabold tracking-[-0.02em] text-[var(--text)]">{SITE_SHORT_NAME}</span>
+            <span className="truncate text-[15px] font-extrabold tracking-[-0.02em] text-[var(--text)]">{SITE_SHORT_NAME}</span>
           </Link>
 
           <nav aria-label="주요 메뉴" className="hidden md:block">
@@ -61,17 +68,17 @@ export default function NavBar() {
             </ul>
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             {status === "loading" ? (
               <span className="skeleton-shimmer h-8 w-20" aria-hidden="true" />
             ) : session ? (
               <NavUser name={session.user?.name} isAdmin={(session.user as { isAdmin?: boolean } | undefined)?.isAdmin} />
             ) : pathname.startsWith("/auth") ? null : (
               <>
-                <Link href={`/auth/login${back}`} className="btn btn-ghost hidden h-9 px-3 text-[13px] sm:inline-flex">
+                <Link href={`/auth/login${back}`} className="btn btn-ghost inline-flex h-9 shrink-0 whitespace-nowrap px-2.5 text-[12.5px] sm:px-3 sm:text-[13px]">
                   로그인
                 </Link>
-                <Link href={`/auth/signup${back}`} className="btn btn-primary h-9 px-3.5 text-[13px]">
+                <Link href={`/auth/signup${back}`} className="btn btn-primary h-9 shrink-0 whitespace-nowrap px-3 text-[12.5px] sm:px-3.5 sm:text-[13px]">
                   시작하기
                 </Link>
               </>
