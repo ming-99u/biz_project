@@ -215,7 +215,7 @@
         "problems": [],
         "filled": 5,
         "attachment_chars": 8001,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "d4b42531add948080e1ca707834924ed",
       "hand_refined_at": "2026-12-02",
@@ -410,7 +410,7 @@
         "problems": [],
         "filled": 6,
         "attachment_chars": 8001,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "fea0ba579cc775c30493d4e2b2f8aba6",
       "hand_refined_at": "2026-12-02",
@@ -608,7 +608,7 @@
         "problems": [],
         "filled": 5,
         "attachment_chars": 8001,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "a1ab7fda6cc5844a8494cec3ef3f5338",
       "hand_refined_at": "2026-12-02",
@@ -808,7 +808,7 @@
         "problems": [],
         "filled": 5,
         "attachment_chars": 8001,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "2d134fe2a1bf9b817f7684d1beff25cd",
       "hand_refined_at": "2026-12-02",
@@ -931,11 +931,8 @@
       "limit_text": "컴퓨팅 자원 무상 지원(기업부담금 30만원/월)",
       "rate_text": "",
       "targets": [
-        "ㅇ (신청자격) 국내 기업, 공공기관, 연구소(원), 대학교(원), 협‧단체 중 아래 자격에 해당하여 증빙서류를 제출 한 자 순번 구분 지원대상 지원자격 증빙서류",
-        "‘중견기업 확인서’",
-        "‘중소기업 확인서’ 또는",
-        "‘벤처기업 확인서’를 발급받을 수 있는",
-        "법인 또는 개인사업자"
+        "국내 기업·공공기관·연구소(원)·대학(원)·협·단체 (소속 없는 개인과 대기업은 제외)",
+        "2027년 기업(관)당 최대 2건 — 과제명과 과제책임자가 달라야 합니다"
       ],
       "exclusions": [
         "중복할인불가",
@@ -971,7 +968,7 @@
           "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780369&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NjE2Njg0MiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwMzY5IiwiZmlsZVNuIjoiMSJ9.Zpzuxwkm0KHt8BUMGYIKG2tnh-2cIauxMYP4noPKt44"
         }
       ],
-      "guide_text": "과학기술정보통신부의 인공지능산업융합사업단(AICA)에서는 인공지능 융복합단지 조성 활성화를 위해 AI 데이터센터에서 확보한 컴퓨팅자원을 활용할 이용자 모집을 추진하오니 관심 있는 분들의 많은 지원 바랍니다. 지원 한도는 컴퓨팅 자원 무상 지원(기업부담금 30만원/월)입니다. 신청 대상 — ㅇ (신청자격) 국내 기업, 공공기관, 연구소(원), 대학교(원), 협‧단체 중 아래 자격에 해당하여 증빙서류를 제출 한 자 순번 구분 지원대상 지원자격 증빙서류 놓치기 쉬운 점 — 공짜가 아니에요 — H100·HPC 1장당 기업부담금 30만원/월을 냅니다 공고문에서 확인하지 못한 항목(금리)은 원문 공고에서 확인하세요.",
+      "guide_text": "과학기술정보통신부의 인공지능산업융합사업단(AICA)에서는 인공지능 융복합단지 조성 활성화를 위해 AI 데이터센터에서 확보한 컴퓨팅자원을 활용할 이용자 모집을 추진하오니 관심 있는 분들의 많은 지원 바랍니다. 지원 한도는 컴퓨팅 자원 무상 지원(기업부담금 30만원/월)입니다. 신청 대상 — 국내 기업·공공기관·연구소(원)·대학(원)·협·단체 (소속 없는 개인과 대기업은 제외) 놓치기 쉬운 점 — 공짜가 아니에요 — H100·HPC 1장당 기업부담금 30만원/월을 냅니다 공고문에서 확인하지 못한 항목(금리)은 원문 공고에서 확인하세요.",
       "sections": [
         {
           "title": "제출 서류",
@@ -1034,7 +1031,7 @@
         "problems": [],
         "filled": 5,
         "attachment_chars": 8000,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "3eb6ae94204735a29da655e4ccb45582",
       "hand_refined_at": "2026-12-02",
@@ -1521,7 +1518,7 @@
         "problems": [],
         "filled": 6,
         "attachment_chars": 8001,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "01cdd819f4c5660879269c5fc24afa17",
       "hand_refined_at": "2026-12-02",
@@ -1727,7 +1724,7 @@
         "problems": [],
         "filled": 6,
         "attachment_chars": 8000,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "51c144750493d9b9d447dc75c040849f",
       "hand_refined_at": "2026-12-02",
@@ -2396,12 +2393,8 @@
       "limit_text": "융자한도 상향(시설 20억·운영 6억원)",
       "rate_text": "이자지원 2.0→2.5%·1.1→1.4%",
       "targets": [
-        "(신청대상) 다음의 요건을 모두 충족하는 기업",
-        "옛 광주광역시 소재 기업은 신청 제외대상임",
-        "중소기업기본법 제2조제1항제1호에 따른 기업일 것",
-        "18세 이상 45세 이하의 청년이 대표로서 경영할 것 (2008~1980년생)",
-        "〈신청 및 지정 제외대상〉",
-        "국세 및 지방세 체납 중인 기업"
+        "전남광주 옛 전라남도 지역에 소재한 중소기업 (옛 광주광역시 소재 기업은 제외)",
+        "18세 이상 45세 이하 청년(2008~1980년생)이 대표로 경영하는 기업"
       ],
       "exclusions": [
         "옛 광주광역시 소재 기업은 신청 제외대상임",
@@ -2434,7 +2427,7 @@
           "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000777593&fileSn=2&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NjE2Njg0NywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc3NTkzIiwiZmlsZVNuIjoiMiJ9.fBfCb1hSFxRrIA6o3Cz9Eoth1bvRjJ_PXkjlWjTANx0"
         }
       ],
-      "guide_text": "전남광주통합특별시의 「전라남도 청년기업 육성 및 지원 조례」제7조에 따라 전남광주통합특별시 청년기업의 활동을 적극적으로 지원하여 청년 인구 유출을 막고 ‘청년들이 기업하기 좋은 전남광주’ 조성을 위해 2026년도 전남광주통합특별시 청년기업 인증 계획을 다음과 같이 공고…. 지원 한도는 융자한도 상향(시설 20억·운영 6억원), 금리는 이자지원 2.0→2.5%·1.1→1.4%입니다. 신청 대상 — (신청대상) 다음의 요건을 모두 충족하는 기업 놓치기 쉬운 점 — 인증을 받아도 지원금이 나오는 사업이 아니에요 — 융자 한도 상향과 각종 지원사업 가점이 혜택입니다",
+      "guide_text": "전남광주통합특별시의 「전라남도 청년기업 육성 및 지원 조례」제7조에 따라 전남광주통합특별시 청년기업의 활동을 적극적으로 지원하여 청년 인구 유출을 막고 ‘청년들이 기업하기 좋은 전남광주’ 조성을 위해 2026년도 전남광주통합특별시 청년기업 인증 계획을 다음과 같이 공고…. 지원 한도는 융자한도 상향(시설 20억·운영 6억원), 금리는 이자지원 2.0→2.5%·1.1→1.4%입니다. 신청 대상 — 전남광주 옛 전라남도 지역에 소재한 중소기업 (옛 광주광역시 소재 기업은 제외) 놓치기 쉬운 점 — 인증을 받아도 지원금이 나오는 사업이 아니에요 — 융자 한도 상향과 각종 지원사업 가점이 혜택입니다",
       "sections": [
         {
           "title": "신청 방법",
@@ -2488,7 +2481,7 @@
         "problems": [],
         "filled": 6,
         "attachment_chars": 3570,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "210d0950ba4f7e0117f1c87d38ae7aa4",
       "hand_refined_at": "2026-12-02",
@@ -9314,12 +9307,9 @@
       "limit_text": "6억원",
       "rate_text": "",
       "targets": [
-        "(도입기업) 국내 제조기업 중 관련법*에 따른 중소·중견기업으로, '중간1' 이상 스마트공장 구축기업 또는 수준확인기업, 또는 수준확인을 받지 않았으나 ‘중간1’ 수준 이상으로 판단되는 기업",
-        "중소기업기본법, 중견기업 성장촉진 및 경쟁력 강화에 관한 특별법",
-        "* 'ICT융합 스마트공장 보급확산 사업' 지원받은 도입기업 중 점검·감리 등을 통해 스마트화 수준 '중간1' 이상 확인된 기업",
-        "'스마트공장 수준확인사업'을 통해 스마트화 수준 '중간1' 이상 확인된 기업",
-        "구축 대상 사업장은 전북특별자치도 내 소재하여야 함",
-        "(공급기업) 스마트공장 사업관리시스템의 공급기업 Pool에 등록 된 기업 중 제조AI 구축 역량 보유기업"
+        "(도입기업) 국내 제조기업 중 중소·중견기업으로 '중간1' 이상 스마트공장 구축기업 또는 수준확인기업",
+        "구축 대상 사업장이 전북특별자치도 안에 있어야 합니다",
+        "(공급기업) 스마트공장 사업관리시스템 공급기업 Pool에 등록된 제조AI 구축 역량 보유기업"
       ],
       "exclusions": [
         "* 기획기관은 공급기업을 겸할 수 없으며, 협업체 구성 및 하도급 불가",
@@ -9356,7 +9346,7 @@
           "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780479&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NjE2Njg0MiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwNDc5IiwiZmlsZVNuIjoiMCJ9.vvdnZJIXNdJWjzy46WrMe9__TcofJRKSJrbkZJhI8xU"
         }
       ],
-      "guide_text": "전북특별자치도의 「전북형 스마트 제조AI 시범공장 조성사업」의 지원계획을 다음과 같이 공고하오니, 동 사업 참여를 희망하는 기업은 다음 안내에 따라 신청하시기 바랍니다. 지원 한도는 6억원입니다. 신청 대상 — (도입기업) 국내 제조기업 중 관련법*에 따른 중소·중견기업으로, '중간1' 이상 스마트공장 구축기업 또는 수준확인기업, 또는 수준확인을 받지 않았으나 ‘중간1’ 수준 이상으로 판단되는 기업 놓치기 쉬운 점 — 1, 2차년도 현물 편성 시 동일 기구축장비에 대해 중복 불가 공고문에서 확인하지 못한 항목(금리)은 원문 공고에서 확인하세요.",
+      "guide_text": "전북특별자치도의 「전북형 스마트 제조AI 시범공장 조성사업」의 지원계획을 다음과 같이 공고하오니, 동 사업 참여를 희망하는 기업은 다음 안내에 따라 신청하시기 바랍니다. 지원 한도는 6억원입니다. 신청 대상 — (도입기업) 국내 제조기업 중 중소·중견기업으로 '중간1' 이상 스마트공장 구축기업 또는 수준확인기업 놓치기 쉬운 점 — 1, 2차년도 현물 편성 시 동일 기구축장비에 대해 중복 불가 공고문에서 확인하지 못한 항목(금리)은 원문 공고에서 확인하세요.",
       "sections": [
         {
           "title": "사업 개요",
@@ -9421,7 +9411,7 @@
         "problems": [],
         "filled": 5,
         "attachment_chars": 8001,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "e73fdb830fc31c886f2653ee1662adee",
       "hand_refined_at": "2026-12-02",
@@ -11565,7 +11555,7 @@
         "problems": [],
         "filled": 5,
         "attachment_chars": 4016,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "6443399a3c87716cba0cd921ef9b7fef",
       "hand_refined_at": "2026-12-02",
@@ -13827,7 +13817,7 @@
         "problems": [],
         "filled": 4,
         "attachment_chars": 8001,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "3605b7ac0bc430160f5d2fbaab256087",
       "hand_refined_at": "2026-12-02",
@@ -17270,7 +17260,7 @@
         "problems": [],
         "filled": 5,
         "attachment_chars": 8001,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "9a0bd71f7ec6f666ce09efa8138dc2d0",
       "hand_refined_at": "2026-12-02",
@@ -20503,7 +20493,7 @@
         "problems": [],
         "filled": 4,
         "attachment_chars": 4009,
-        "checked_at": "2026-12-01T23:26:55+00:00"
+        "checked_at": "2026-12-01T23:30:53+00:00"
       },
       "attachment_hash": "48c6d0db618a9467e56290a4d9b416c0",
       "hand_refined_at": "2026-12-02",
