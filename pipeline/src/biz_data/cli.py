@@ -10,6 +10,9 @@
   python -m biz_data refine --in pending_refine.json --out refined.json
   python -m biz_data apply-refined --in refined.json            # SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 필요
   python -m biz_data apply-refined --in refined.json --dry-run   # 키 없이 payload 확인
+  python -m biz_data apply-refined --in refined.json --max-new 30  # 하루 신규 공개 상한(기본 30, 0=없음)
+  python -m biz_data expire                                     # 마감일 지난 공고를 status=closed 로 내림
+  python -m biz_data expire --today 2026-12-02 --dry-run         # 몇 건 내릴지 미리보기
 
   스냅샷에 바로 해설까지 넣기(웹이 읽는 파일):
   python -m biz_data refine --in ../web/data/programs.json --out ../web/data/programs.json --flat
@@ -26,6 +29,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -198,23 +202,52 @@ def cmd_refine(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_expire(args: argparse.Namespace) -> int:
+    db = Supabase.from_env()
+    if db is None:
+        print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 필요합니다(DB 의 마감 공고를 내려야 합니다).", file=sys.stderr)
+        return 2
+    try:
+        today = dt.date.fromisoformat(args.today) if args.today else None
+        count = pipeline.expire_programs(db, today=today, dry_run=args.dry_run)
+    except SupabaseError as error:
+        print(f"오류: {error}", file=sys.stderr)
+        return 3
+    mode = "드라이런 — " if args.dry_run else ""
+    verb = "내릴 예정" if args.dry_run else "내림(status=closed)"
+    print(f"{mode}마감일이 지난 공고 {count}건 {verb}")
+    return 0
+
+
 def cmd_apply_refined(args: argparse.Namespace) -> int:
     rows = [row for row in pipeline.load_rows(args.input) if row.get("id")]
     db = Supabase.from_env()
     if db is None and not args.dry_run:
         print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 없습니다. --dry-run 으로 payload 를 확인하거나 시크릿을 넣으세요.", file=sys.stderr)
         return 2
+    expired = 0
+    if db is not None and not args.dry_run:
+        # 반영 전에 마감일이 지난 공고를 먼저 내린다 — 지우지 않고 status='closed'
+        # (따로 워크플로 단계를 둘 필요 없이 apply-refined 가 매일 이 일을 같이 한다)
+        try:
+            expired = pipeline.expire_programs(db)
+        except SupabaseError as error:
+            print(f"주의: 마감 공고 내리기 실패 — {error}", file=sys.stderr)
     try:
-        counts = pipeline.apply_refined(rows, db, dry_run=args.dry_run)
+        counts = pipeline.apply_refined(rows, db, dry_run=args.dry_run, max_new=args.max_new)
     except SupabaseError as error:
         print(f"오류: {error}", file=sys.stderr)
         return 3
     mode = "드라이런" if args.dry_run else "반영"
+    if expired:
+        print(f"마감 지난 공고 {expired}건 내림(status=closed)")
     print(
-        f"{mode} {len(rows)}건 — 적재 {counts['uploaded']} · 해설 {counts['refined']} · "
+        f"{mode} {len(rows)}건 — 적재 {counts['uploaded']}(신규 {counts['inserted']}) · 해설 {counts['refined']} · "
         f"오래된 요청 {counts['stale']} · 없음 {counts['missing']} · 오류 {counts['errors']}"
         f" · 검증 미달로 제외 {counts['rejected']}"
     )
+    if counts.get("deferred"):
+        print(f"  하루 신규 상한({args.max_new}건)을 넘어 다음 날로 미룬 {counts['deferred']}건 — 대기열에 그대로 남습니다")
     if counts.get("posts_created") or counts.get("posts_updated") or counts.get("posts_hidden"):
         print(
             f"  후기 게시판 — 새 글 {counts['posts_created']} · 고침 {counts['posts_updated']} · "
@@ -386,7 +419,18 @@ def main(argv: list[str] | None = None) -> int:
     apply_cmd = sub.add_parser("apply-refined", help="가공 결과를 Supabase 에 반영")
     apply_cmd.add_argument("--in", dest="input", required=True)
     apply_cmd.add_argument("--dry-run", action="store_true", help="전송하지 않고 payload 만 확인")
+    apply_cmd.add_argument(
+        "--max-new",
+        type=int,
+        default=pipeline.DAILY_NEW_LIMIT,
+        help=f"하루(KST) 새로 공개할 공고 수 상한(기본 {pipeline.DAILY_NEW_LIMIT}, 0=상한 없음) — 기존 글 갱신은 상관없음",
+    )
     apply_cmd.set_defaults(func=cmd_apply_refined)
+
+    expire_cmd = sub.add_parser("expire", help="마감일이 지난 공고를 내린다(status=closed)")
+    expire_cmd.add_argument("--today", default=None, help="이 날짜(KST, YYYY-MM-DD)로 판단 — 기본은 오늘")
+    expire_cmd.add_argument("--dry-run", action="store_true", help="내리지 않고 몇 건인지만 본다")
+    expire_cmd.set_defaults(func=cmd_expire)
 
     merge_cmd = sub.add_parser("merge-refined", help="가공 결과를 스냅샷(programs.json)에 합친다")
     merge_cmd.add_argument("--snapshot", required=True)

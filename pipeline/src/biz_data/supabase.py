@@ -92,6 +92,46 @@ class Supabase:
             pass  # 실행 기록은 없어도 수집을 막지 않는다
 
     # ── 읽기 ──────────────────────────────────────────────
+    def _ids_where(self, filters: dict[str, str], *, cap: int = 5000) -> list[str]:
+        """조건에 맞는 공고 id 만 모은다 — PostgREST 1000행 상한을 나눠 받는다."""
+        out: list[str] = []
+        while len(out) < cap:
+            page = min(1000, cap - len(out))
+            query = dict(filters)
+            query.update({"select": "id", "order": "id", "limit": str(page), "offset": str(len(out))})
+            rows = self._request("GET", f"biz_programs?{urllib.parse.urlencode(query)}")
+            if not isinstance(rows, list):
+                break
+            out.extend(str(row["id"]) for row in rows if isinstance(row, dict) and row.get("id"))
+            if len(rows) < page:
+                break
+        return out
+
+    def existing_ids(self, ids: list[str]) -> set[str]:
+        """이미 DB 에 있는 공고 id — 하루 신규 상한을 셀 때 '새 글'과 '갱신'을 가른다."""
+        found: set[str] = set()
+        clean = [item for item in dict.fromkeys(ids) if item]
+        for start in range(0, len(clean), 100):
+            chunk = clean[start : start + 100]
+            found |= set(self._ids_where({"id": f"in.({','.join(chunk)})"}, cap=len(chunk)))
+        return found
+
+    def count_created_since(self, since_iso: str) -> int:
+        """그 시각 이후에 새로 들어온 공고 수 — 하루 신규 공개 상한의 남은 몫을 계산한다."""
+        return len(self._ids_where({"created_at": f"gte.{since_iso}"}, cap=2000))
+
+    def expire_programs(self, today: str, *, dry_run: bool = False) -> int:
+        """마감일이 지난 공고를 status='closed' 로 내린다(deleted_at 은 건드리지 않는다 — 상세는 참고용으로 남긴다).
+
+        돌려주는 값: 내린(내릴) 공고 수. 지우지 않으므로 살아 있는 공고는 그대로 쌓인다.
+        """
+        filters = {"apply_end": f"lt.{today}", "status": "neq.closed", "deleted_at": "is.null"}
+        ids = self._ids_where(filters)
+        if not ids or dry_run:
+            return len(ids)
+        self._request("PATCH", f"biz_programs?{urllib.parse.urlencode(filters)}", {"status": "closed"}, prefer="return=minimal")
+        return len(ids)
+
     def pending(self, limit: int = 50) -> list[dict[str, Any]]:
         query = urllib.parse.urlencode({"select": "*", "limit": str(max(1, limit))})
         rows = self._request("GET", f"biz_refine_queue?{query}")

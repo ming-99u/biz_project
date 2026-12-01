@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from biz_data import cli, enrich  # noqa: E402
+from biz_data import cli, enrich, pipeline  # noqa: E402
 from biz_data.models import NormalizedProgram  # noqa: E402
 
 NOTICE = """사업개요
@@ -230,6 +230,32 @@ class CliRoundTripTest(unittest.TestCase):
             code = cli.main(["export-pending", "--out", "/tmp/none.json"])
         self.assertEqual(code, 2)
         self.assertIn("--in", err.getvalue())
+
+    def test_apply_dry_run_prints_daily_cap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "refined.json"
+            items = []
+            for source_id in ("A", "B", "C"):
+                base = row(source_id)
+                base["name"] = f"2026년 시설개선 자금 지원 공고 {source_id}"
+                base["attachment_text"] = "[공고문.hwp]\n" + NOTICE
+                base["attachment_meta"] = [{"name": "공고문.hwp", "chars": len(NOTICE)}]
+                items.append(base)
+            items = pipeline.refine_items(items)
+            path.write_text(json.dumps({"items": items}, ensure_ascii=False), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = cli.main(["apply-refined", "--in", str(path), "--dry-run", "--max-new", "1"])
+            self.assertEqual(code, 0)
+            self.assertIn("다음 날로 미룬 2건", out.getvalue())
+
+    def test_expire_without_secrets_fails_clearly(self):
+        err = io.StringIO()
+        with mock.patch("biz_data.cli.Supabase.from_env", return_value=None):
+            with contextlib.redirect_stderr(err):
+                code = cli.main(["expire", "--dry-run"])
+            self.assertEqual(code, 2)
+            self.assertIn("SUPABASE", err.getvalue())
 
 
 if __name__ == "__main__":

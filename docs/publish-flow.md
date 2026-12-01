@@ -7,10 +7,10 @@
 
 ```
 07:40  collect.yml      기업마당 수집 → 첨부(HWPX/HWP/PDF) 텍스트 → 2차 가공(규칙) → 검증(quality.py)
-                        ├─ web/data/programs.json  ← 검증 통과분만 (공개 스냅샷)
+                        ├─ web/data/programs.json  ← 검증 통과분만 (공개 스냅샷, 마감 지난 공고는 뺌)
                         └─ web/data/queue.json     ← 수집한 전부 (대기열, 공개 아님)
-08:10  apply-refined.yml 대기열에서 해설을 만들고 biz_programs 에 반영 (검증 미달은 rejected)
-       (collect 가 끝나면 workflow_run 으로 이어서 돈다)
+08:10  apply-refined.yml 마감 지난 공고 내림(status=closed) → 대기열에서 해설을 만들고 biz_programs 에 반영
+       (collect 가 끝나면 workflow_run 으로 이어서 돈다)     ← 새 공고는 하루 30건까지(넘치면 다음 날)
 이어서  cloudflare-deploy.yml  web/** 이 바뀌면 배포
 ```
 
@@ -33,6 +33,14 @@
 검증과 무관하게 **그대로 공개 상태로 둔다**. 첨부가 나중에 읽히면 다음 수집에서 새 해설로 바뀐다.
 (그래서 게이트를 켠 첫날 사이트가 비지 않는다.)
 
+단, **마감일이 지난 공고는 예외**다 — 어제 공개였어도 오늘 목록·스냅샷에 다시 싣지 않고 DB 에서도 내린다
+(자세한 규칙은 `docs/refine-rules.md` 9항).
+
+## 하루 새 공고는 30건까지
+
+`apply-refined` 는 하루(KST) 새로 넣는 공고를 30건으로 제한한다(`--max-new`, 0=없음).
+기존 글의 갱신은 상한과 무관하고, 넘친 새 공고는 다음 날로 미룬다(`deferred`) — 대기열에 그대로 남는다.
+
 ## 첨부는 하루에 몰아서가 아니라 조금씩 쌓인다
 
 - `collect` 는 지난 스냅샷·대기열에 이미 추출해 둔 첨부 본문을 같은 공고(첨부 목록이 그대로일 때)에 다시 붙인다.
@@ -50,6 +58,10 @@ PYTHONPATH=src python -m biz_data collect --source bizinfo --pages 1 --limit 20 
 # 검증 결과만 보기
 PYTHONPATH=src python -m biz_data export-pending --in /tmp/queue.json --limit 5 --out /tmp/pending.json
 PYTHONPATH=src python -m biz_data apply-refined --in /tmp/pending.json --dry-run
+
+# 마감 지난 것 몇 건 내릴지(DB 필요) · 하루 상한 확인
+PYTHONPATH=src python -m biz_data expire --dry-run
+PYTHONPATH=src python -m biz_data apply-refined --in /tmp/pending.json --dry-run --max-new 30
 ```
 
 ## 아직 남은 일 (사람이 하는 것)

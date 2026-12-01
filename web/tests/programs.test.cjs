@@ -81,6 +81,15 @@ const programs = load("programs");
   const openOnly = programs.filterPrograms(all, { status: "open" }, "2026-11-27");
   assert.ok(openOnly.every((p) => programs.statusOf(p, "2026-11-27") === "open"));
 
+  // 마감된 공고는 기본 목록에서 빠지고, 상태=마감을 고르면 보인다 (2026-12-02)
+  const samples = [
+    { id: "a", name: "마감 공고", category: "금융", region: "전국", apply_start: "2026-10-01", apply_end: "2026-11-20", views: 1, hashtags: [], summary: "", provider: "", agency: "" },
+    { id: "b", name: "접수중 공고", category: "금융", region: "전국", apply_start: "2026-11-01", apply_end: "2026-12-31", views: 2, hashtags: [], summary: "", provider: "", agency: "" },
+  ];
+  assert.deepEqual(programs.filterPrograms(samples, {}, "2026-11-27").map((p) => p.id), ["b"]);
+  assert.deepEqual(programs.filterPrograms(samples, { status: "closed" }, "2026-11-27").map((p) => p.id), ["a"]);
+  assert.deepEqual(programs.filterPrograms(samples, { status: "open" }, "2026-11-27").map((p) => p.id), ["b"]);
+
   // 상태 계산
   assert.equal(programs.statusOf({ apply_start: "2026-11-01", apply_end: "2026-12-31" }, "2026-11-27"), "open");
   assert.equal(programs.statusOf({ apply_start: "2026-11-01", apply_end: "2026-11-30" }, "2026-11-27"), "soon");

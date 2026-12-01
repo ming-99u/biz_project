@@ -265,7 +265,7 @@ export async function getProgram(id: string): Promise<Program | undefined> {
   return SEED.find((p) => p.id === id || p.source_id === id);
 }
 
-/** 목록 필터 — 분야·지역·검색어·상태 */
+/** 목록 필터 조건 */
 export interface ProgramFilter {
   category?: string;
   region?: string;
@@ -273,6 +273,12 @@ export interface ProgramFilter {
   q?: string;
 }
 
+/** 목록 필터 — 분야·지역·검색어·상태
+ *
+ * 마감된 공고(statusOf === "closed")는 상태를 고르지 않은 기본 목록에 내보내지 않는다 —
+ * 파이프라인이 마감 공고를 자동으로 내려도 DB 의 status 가 늦게 따라오므로 날짜로 판단한다.
+ * 상세·서식 페이지는 참고용으로 남기고, 상태=마감을 고르면 목록에서도 볼 수 있다.
+ */
 export function filterPrograms(rows: Program[], filter: ProgramFilter, today = todayKst()): Program[] {
   const q = (filter.q || "").trim().toLowerCase();
   return rows.filter((p) => {
@@ -282,7 +288,11 @@ export function filterPrograms(rows: Program[], filter: ProgramFilter, today = t
         if (p.region !== "전국") return false;
       } else if (!p.region.includes(filter.region)) return false;
     }
-    if (filter.status && statusOf(p, today) !== filter.status) return false;
+    if (filter.status) {
+      if (statusOf(p, today) !== filter.status) return false;
+    } else if (statusOf(p, today) === "closed") {
+      return false;
+    }
     if (q) {
       const haystack = `${p.name} ${p.summary} ${p.provider} ${p.agency} ${p.hashtags.join(" ")} ${p.region}`.toLowerCase();
       if (!haystack.includes(q)) return false;
