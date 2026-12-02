@@ -5,6 +5,7 @@ import { BUSINESS_TYPES, EMPTY_PROFILE, Profile, runSelfCheck, FundJudgement, pr
 import { digits, withCommas, num } from "@/lib/format";
 import { rateText, type FundProduct } from "@/lib/funds";
 import type { SelfCheckRules } from "@/lib/calc-rules";
+import type { SelfCheckPrefill } from "@/lib/prefill";
 
 const FLAGS: { key: keyof Profile["flags"]; label: string; help?: string }[] = [
   { key: "isWoman", label: "여성기업", help: "우대 0.1%p" },
@@ -27,9 +28,33 @@ function VerdictBadge({ verdict }: { verdict: FundJudgement["verdict"] }) {
   return <span className="badge badge-muted">제외</span>;
 }
 
-export default function SelfCheck({ rules, products }: { rules: SelfCheckRules; products: FundProduct[] }) {
-  const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
-  const [revenue, setRevenue] = useState("80000000");
+/**
+ * initial: URL 파라미터(`?type=retail&revenue=80000000&flags=woman`)로 미리 채운 값.
+ * 값은 서버(page.tsx)에서 검증해 넘긴다 — 여기서는 받은 것만 입력 상태에 넣는다.
+ */
+export default function SelfCheck({
+  rules,
+  products,
+  initial,
+}: {
+  rules: SelfCheckRules;
+  products: FundProduct[];
+  initial?: SelfCheckPrefill;
+}) {
+  const [profile, setProfile] = useState<Profile>(() => ({
+    ...EMPTY_PROFILE,
+    ...(initial?.businessTypeId ? { businessTypeId: initial.businessTypeId } : {}),
+    ...(initial?.years !== undefined ? { years: initial.years } : {}),
+    ...(initial?.age !== undefined ? { age: initial.age } : {}),
+    ...(initial?.annualRevenue !== undefined ? { annualRevenue: initial.annualRevenue } : {}),
+    ...(initial?.employees !== undefined ? { employees: initial.employees } : {}),
+    ...(initial?.creditScore !== undefined ? { creditScore: initial.creditScore } : {}),
+    ...(initial?.region ? { region: initial.region } : {}),
+    flags: { ...EMPTY_PROFILE.flags, ...(initial?.flags ?? {}) },
+  }));
+  const [revenue, setRevenue] = useState(
+    initial?.annualRevenue !== undefined ? String(initial.annualRevenue) : "80000000",
+  );
   const [showExcluded, setShowExcluded] = useState(false);
 
   const current: Profile = useMemo(() => ({ ...profile, annualRevenue: Number(digits(revenue) || 0) }), [profile, revenue]);

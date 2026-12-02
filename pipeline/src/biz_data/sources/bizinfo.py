@@ -91,9 +91,10 @@ class Bizinfo:
             provider=n.clean(item.get("jrsdInsttNm")),
             agency=n.clean(item.get("excInsttNm")),
             contact=n.clean(item.get("refrncNm")),
-            target=n.clean(item.get("trgetNm")),
-            summary=n.html_to_text(item.get("bsnsSumryCn"), limit=800),
-            apply_method=n.html_to_text(item.get("reqstMthPapersCn"), limit=800),
+            target=n.tidy_notice(n.clean(item.get("trgetNm"))),
+            # 사업개요·신청방법은 공고문 말투 그대로 온다 — 기호(☞ ※ ㅇ)와 상투 문구를 걷어 낸다(2026-12-02)
+            summary=n.tidy_notice(n.html_to_text(item.get("bsnsSumryCn"), limit=800)),
+            apply_method=n.tidy_notice(n.html_to_text(item.get("reqstMthPapersCn"), limit=800)),
             apply_start=start,
             apply_end=end,
             status=n.recruit_status(start, end),

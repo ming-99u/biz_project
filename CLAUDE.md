@@ -30,8 +30,19 @@
                                                      refine(규칙) ────┤ guide·한도·금리·서류·함정
                                                                       │
                                        apply-refined(Secrets 있을 때) ─┴─> Supabase biz_programs ──> lib/programs.ts
-정책자금 금리표(분기 1회 수동) ──> web/lib/funds.ts ──> /funds · /me · /calculator
+                                                                      └─> IndexNow (새·갱신 공고 URL, NEXT_PUBLIC_SITE_URL)
+정책자금 금리표(분기 1회 수동) ──> web/data/calc-rules.json ──> biz_calc_rules ──> /funds · /me · /calculator · /compare
 ```
+
+### 에이전트·검색 유입 (2026-12-02)
+
+| 파일 | 역할 |
+|---|---|
+| `web/lib/seo.ts` | robots.txt 에 명시하는 AI 크롤러 목록(GPTBot·ClaudeBot·PerplexityBot 등) |
+| `web/lib/prefill.ts` | 계산기·자가진단 URL 파라미터 검증(프리필). `llms.txt` 예시와 같은 이름을 쓴다 |
+| `web/lib/related.ts` | 계산기·서식 아래에 붙일 '지금 접수 중인 공고' 고르기(마감·기간 미상 제외) |
+| `web/lib/compare.ts` | `/compare` 비교 글 3편 — 숫자는 `biz_calc_rules` 에서 계산해 넣는다 |
+| `web/lib/indexnow.ts` · `pipeline/.../indexnow.py` | IndexNow 키(두 곳이 같아야 함 — `pipeline/tests/test_indexnow.py`)와 전송 |
 
 ### 첨부 추출 (`pipeline/src/biz_data/`)
 
@@ -52,5 +63,6 @@ cd web && npm test          # 5개 테스트 파일
 cd web && npm run typecheck && npm run build
 cd pipeline && python -m unittest discover -s tests -v
 cd pipeline && python -m biz_data reviews-sync --dry-run    # 해설의 후기와 게시판 글 맞추기(미리보기)
+cd pipeline && python -m biz_data tidy-notices --dry-run     # 이미 모인 공고 요약의 원문 기호·공고 문구 다듬기(--push 면 DB 까지)
 cd pipeline && python tools/verify_attachments.py --bizinfo PBLN_000000000128155
 ```

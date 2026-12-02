@@ -11,8 +11,14 @@
   python -m biz_data apply-refined --in refined.json            # SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 필요
   python -m biz_data apply-refined --in refined.json --dry-run   # 키 없이 payload 확인
   python -m biz_data apply-refined --in refined.json --max-new 30  # 하루 신규 공개 상한(기본 30, 0=없음)
+  python -m biz_data apply-refined --in refined.json --no-indexnow # 새·갱신 URL 을 IndexNow 로 보내지 않는다
   python -m biz_data expire                                     # 마감일 지난 공고를 status=closed 로 내림
   python -m biz_data expire --today 2026-12-02 --dry-run         # 몇 건 내릴지 미리보기
+
+  공고 요약문 재정제(원문 기호 ☞ ※ ㅇ 와 상투 문구 정리) — 이미 모인 스냅샷·DB 글:
+  python -m biz_data tidy-notices --dry-run                    # 바뀔 문장만 본다
+  python -m biz_data tidy-notices                              # web/data/programs.json 저장
+  python -m biz_data tidy-notices --push                        # DB(biz_programs)까지 반영
 
   계산기·금리표 기준값(기준금리·상품별 금리·상환구조·소상공인 기준 → biz_calc_rules):
   python -m biz_data rules --dry-run            # 무엇이 들어갈지만 본다
@@ -39,7 +45,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import attachments, calc_rules, enrich, pipeline, quality, refine, reviews
+from . import attachments, calc_rules, enrich, indexnow, pipeline, quality, refine, reviews, tidy
 from .sources import adapter
 from .supabase import Supabase, SupabaseError
 
@@ -239,7 +245,8 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
         except SupabaseError as error:
             print(f"주의: 마감 공고 내리기 실패 — {error}", file=sys.stderr)
     try:
-        counts = pipeline.apply_refined(rows, db, dry_run=args.dry_run, max_new=args.max_new)
+        changed: list[str] = []
+        counts = pipeline.apply_refined(rows, db, dry_run=args.dry_run, max_new=args.max_new, changed=changed)
     except SupabaseError as error:
         print(f"오류: {error}", file=sys.stderr)
         return 3
@@ -268,7 +275,49 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
             print(f"  계산기 기준값 {len(synced)}건 반영(biz_calc_rules) — {', '.join(item['slug'] for item in synced)}")
         except (calc_rules.CalcRulesError, SupabaseError) as error:
             print(f"  계산기 기준값은 건너뜀 — {error}", file=sys.stderr)
+    if not args.dry_run and not args.no_indexnow:
+        # 새·갱신 공고 주소를 IndexNow 로 알린다 — ChatGPT Search(Bing 인덱스)가 당일 후보에 올린다.
+        # 실패해도 반영은 이미 끝났으므로 종료 코드를 바꾸지 않는다(다음 실행이 다시 보낸다).
+        result = indexnow.submit(changed)
+        if result["skipped"]:
+            print(f"  IndexNow 건너뜀 — {result['skipped']}")
+        elif result["error"]:
+            print(f"  IndexNow 실패 — {result['error']}", file=sys.stderr)
+        else:
+            print(f"  IndexNow 전송 — URL {result['urls']}건 (HTTP {result['status']})")
     return 0 if counts["errors"] == 0 else 1
+
+
+def cmd_tidy_notices(args: argparse.Namespace) -> int:
+    rows = pipeline.load_rows(args.input)
+    tidied, changed = tidy.tidy_rows(rows)
+    print(f"다듬을 글 {len(changed)}/{len(rows)}건 (칸: summary·target·apply_method)")
+    for program_id, diffs in changed[: args.show]:
+        print(f"  · {program_id}")
+        for key, (before, after) in diffs.items():
+            print(f"    - {key}: {before[:80]!r}")
+            print(f"      → {after[:80]!r}")
+    if not changed:
+        return 0
+    if args.dry_run:
+        print("드라이런 — 파일·DB 에 쓰지 않았습니다")
+        return 0
+    pipeline.write_rows(args.input, tidied)
+    print(f"스냅샷 저장 → {args.input}")
+    if args.push:
+        db = Supabase.from_env()
+        if db is None:
+            print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 없어 DB 반영은 건너뜁니다", file=sys.stderr)
+            return 2
+        done = 0
+        for program_id, diffs in changed:
+            try:
+                if db.patch_notice(program_id, tidy.db_fields(diffs)):
+                    done += 1
+            except SupabaseError as error:
+                print(f"  ! {program_id} — {error}", file=sys.stderr)
+        print(f"DB 반영 {done}/{len(changed)}건(biz_programs.summary·target·apply_method)")
+    return 0
 
 
 def cmd_reviews_sync(args: argparse.Namespace) -> int:
@@ -462,6 +511,7 @@ def main(argv: list[str] | None = None) -> int:
     apply_cmd.add_argument("--in", dest="input", required=True)
     apply_cmd.add_argument("--dry-run", action="store_true", help="전송하지 않고 payload 만 확인")
     apply_cmd.add_argument("--no-rules", action="store_true", help="계산기 기준값(biz_calc_rules) 반영을 건너뛴다")
+    apply_cmd.add_argument("--no-indexnow", action="store_true", help="새·갱신 공고 주소를 IndexNow 로 알리지 않는다")
     apply_cmd.add_argument(
         "--max-new",
         type=int,
@@ -475,6 +525,12 @@ def main(argv: list[str] | None = None) -> int:
     expire_cmd.add_argument("--dry-run", action="store_true", help="내리지 않고 몇 건인지만 본다")
     expire_cmd.set_defaults(func=cmd_expire)
 
+    tidy_cmd = sub.add_parser("tidy-notices", help="이미 모인 공고 요약·신청방법의 원문 기호와 상투 문구를 다듬는다")
+    tidy_cmd.add_argument("--in", dest="input", default="../web/data/programs.json", help="공개 스냅샷(기본 ../web/data/programs.json)")
+    tidy_cmd.add_argument("--dry-run", action="store_true", help="바뀔 문장만 보고 저장은 하지 않는다")
+    tidy_cmd.add_argument("--push", action="store_true", help="DB(biz_programs)의 summary·target·apply_method 도 바꾼다 — SUPABASE 키 필요")
+    tidy_cmd.add_argument("--show", type=int, default=3, help="앞에서 몇 건의 전·후를 보여 줄지")
+    tidy_cmd.set_defaults(func=cmd_tidy_notices)
     rules_cmd = sub.add_parser("rules", help="계산기·금리표 기준값(web/data/calc-rules.json)을 biz_calc_rules 에 반영")
     rules_cmd.add_argument("--in", dest="input", default=None, help="기준값 JSON (기본 web/data/calc-rules.json)")
     rules_cmd.add_argument("--slug", default=None, help="한 규칙만 (funds · repay · refinance · self-check)")

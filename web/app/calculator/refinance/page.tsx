@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import AdGate from "@/components/AdGate";
 import Link from "next/link";
 import RefinanceCalculator from "@/components/RefinanceCalculator";
+import RefinanceExamples from "@/components/RefinanceExamples";
+import RelatedPrograms from "@/components/RelatedPrograms";
 import { SITE_URL } from "@/lib/site";
 import { loadCalcRule } from "@/lib/calc-config";
+import { getPrograms } from "@/lib/programs";
+import { pickRelated } from "@/lib/related";
+import { refinancePrefill, type SearchParamsLike } from "@/lib/prefill";
 
 // 대환대출 금리는 Supabase biz_calc_rules(slug='refinance')에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
 export const revalidate = 300;
@@ -15,8 +20,16 @@ export const metadata: Metadata = {
   alternates: { canonical: "/calculator/refinance" },
 };
 
-export default async function RefinancePage() {
+export default async function RefinancePage({ searchParams }: { searchParams: Promise<SearchParamsLike> }) {
   const rules = await loadCalcRule("refinance");
+  // URL 파라미터 프리필 — `?balance=50000000&oldRate=9.5&years=5`
+  const initial = refinancePrefill(await searchParams);
+
+  const related = pickRelated(await getPrograms().catch(() => []), {
+    category: "금융",
+    keywords: ["대환", "고금리", "만기연장", "이자", "정책자금"],
+    limit: 4,
+  });
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -40,10 +53,25 @@ export default async function RefinancePage() {
       </p>
 
       <section className="mt-7">
-        <RefinanceCalculator rules={rules} />
+        <RefinanceCalculator rules={rules} initial={initial} />
       </section>
 
-      {/* 결과를 본 뒤 — 해설로 넘어가는 자리 */}
+      {/* 결과를 본 뒤 — 대환 대상 공고로 이어 준다 */}
+      <div className="mt-8">
+        <RelatedPrograms
+          programs={related}
+          title="대환·정책자금 공고 중 접수 중인 것"
+          note="대환대출은 분기별 접수라 공고가 열렸을 때 신청해야 합니다. 마감이 가까운 순서로 골랐습니다."
+          moreHref="/programs?category=금융"
+          moreLabel="금융 분야 공고 전체 →"
+        />
+      </div>
+
+      {/* 조견표 — 잔액·금리별 절감액(에이전트 인용용 정적 표) */}
+      <div className="mt-4">
+        <RefinanceExamples rules={rules} />
+      </div>
+
       <AdGate surface="in-article" slot="calc-mid" />
 
       <section className="mt-12 rounded-[var(--r-lg)] border border-[var(--border)] p-5">

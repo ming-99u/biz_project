@@ -10,22 +10,28 @@ import {
   rateText,
   rateWithPreference,
 } from "@/lib/funds";
+import type { FundFilterPrefill } from "@/lib/prefill";
 
 type SortKey = "official" | "rate" | "name" | "channel";
 
-/** 정책자금 18개 상품 비교표 — 방식·자금군·정렬·우대금리 반영 토글 */
+/** 정책자금 18개 상품 비교표 — 방식·자금군·정렬·우대금리 반영 토글
+ *
+ * initial: URL 파라미터(`?channel=대리대출&sort=rate`)로 미리 고른 필터 — 에이전트·공유 링크용.
+ */
 export default function FundExplorer({
   products = FUNDS,
   maxPreferentialRate = MAX_PREFERENTIAL_RATE,
+  initial,
 }: {
   products?: FundProduct[];
   maxPreferentialRate?: number;
+  initial?: FundFilterPrefill;
 }) {
-  const [channel, setChannel] = useState<string>("전체");
-  const [group, setGroup] = useState<string>("전체");
-  const [applyPreference, setApplyPreference] = useState(false);
-  const [sort, setSort] = useState<SortKey>("official");
-  const [query, setQuery] = useState("");
+  const [channel, setChannel] = useState<string>(initial?.channel ?? "전체");
+  const [group, setGroup] = useState<string>(initial?.group ?? "전체");
+  const [applyPreference, setApplyPreference] = useState(initial?.prefer ?? false);
+  const [sort, setSort] = useState<SortKey>(initial?.sort ?? "official");
+  const [query, setQuery] = useState(initial?.q ?? "");
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();

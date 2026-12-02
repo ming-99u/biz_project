@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import AdGate from "@/components/AdGate";
 import Link from "next/link";
 import RepayCalculator, { type RatePreset } from "@/components/RepayCalculator";
+import RepayExamples from "@/components/RepayExamples";
+import RelatedPrograms from "@/components/RelatedPrograms";
 import { SITE_URL } from "@/lib/site";
 import { loadCalcRules } from "@/lib/calc-config";
 import { fundsWithRules } from "@/lib/funds";
+import { getPrograms } from "@/lib/programs";
+import { pickRelated } from "@/lib/related";
+import { repayPrefill, type SearchParamsLike } from "@/lib/prefill";
 
 // 상환구조·금리 프리셋은 Supabase biz_calc_rules(repay·funds)에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
 export const revalidate = 300;
@@ -16,13 +21,31 @@ export const metadata: Metadata = {
   alternates: { canonical: "/calculator/repay" },
 };
 
-export default async function RepayPage() {
+export default async function RepayPage({ searchParams }: { searchParams: Promise<SearchParamsLike> }) {
   const rules = await loadCalcRules();
   const products = fundsWithRules(rules.funds);
   const presets: RatePreset[] = rules.repay.ratePresetFundIds
     .map((id) => products.find((fund) => fund.id === id))
     .filter((fund): fund is NonNullable<typeof fund> => Boolean(fund))
     .map((fund) => ({ rate: fund.rate, label: `${fund.name.replace(/\s*\(.+\)$/, "")} ${fund.rate}%` }));
+
+  // URL 파라미터 프리필 — 에이전트가 링크에 조건을 담아 보낼 수 있게(llms.txt 에 예시를 적는다)
+  const initial = repayPrefill(await searchParams);
+
+  // 조견표에 쓸 대표 금리 3개 — 실제로 비교하는 상품(일반경영안정·혁신성장·신용취약)의 금리.
+  // 재해·거제 같은 특수 고정금리(1~2%)는 일반 사장님의 예시로 보기 어려우니 표에서 뺀다.
+  const exampleIds = [rules.repay.defaultFundId, "innovation-growth", "credit-weak"];
+  const exampleRates = exampleIds
+    .map((id) => products.find((fund) => fund.id === id))
+    .filter((fund): fund is NonNullable<typeof fund> => Boolean(fund))
+    .map((fund) => ({ rate: fund.rate, label: fund.name.replace(/\s*\(.+\)$/, "") }))
+    .filter((item, index, list) => list.findIndex((other) => other.rate === item.rate) === index);
+
+  const related = pickRelated(await getPrograms().catch(() => []), {
+    category: "금융",
+    keywords: ["정책자금", "융자", "경영안정", "대환", "이자"],
+    limit: 4,
+  });
 
   const FAQ = [
     {
@@ -76,10 +99,25 @@ export default async function RepayPage() {
       </p>
 
       <section className="mt-7">
-        <RepayCalculator rules={rules.repay} presets={presets} />
+        <RepayCalculator rules={rules.repay} presets={presets} initial={initial} />
       </section>
 
-      {/* 결과를 본 뒤 — 해설로 넘어가는 자리 */}
+      {/* 결과를 본 뒤 — 지금 신청할 수 있는 공고로 이어 준다 */}
+      <div className="mt-8">
+        <RelatedPrograms
+          programs={related}
+          title="내 대출 조건, 지금 신청할 수 있는 공고"
+          note="정책자금 융자사업 공고 중 접수 중인 것입니다. 금리·한도는 상품마다 다르니 공고 상세에서 확인하세요."
+          moreHref="/programs?category=금융"
+          moreLabel="금융 분야 공고 전체 →"
+        />
+      </div>
+
+      {/* 조견표 — 계산기를 만지지 않아도 읽히는 표(에이전트 인용용) */}
+      <div className="mt-4">
+        <RepayExamples rules={rules.repay} rates={exampleRates} />
+      </div>
+
       <AdGate surface="in-article" slot="calc-mid" />
 
       <section className="mt-12">

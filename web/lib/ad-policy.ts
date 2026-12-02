@@ -53,6 +53,10 @@ export function allowedSurfaces(pathname: string): AdSurface[] {
   // ── 자금 비교표 — 표를 읽는 화면 ──
   if (pathname === "/funds") return ["grid", "footer"];
 
+  // ── 비교 가이드 — 목록은 카드 아래, 글은 본문 위·아래 (마감과 무관하게 남는 편집 콘텐츠) ──
+  if (pathname === "/compare") return ["grid", "footer"];
+  if (pathname.startsWith("/compare/")) return ["in-article", "footer"];
+
   // ── 계산기: 입력 칸 사이에는 넣지 않고, 결과↔해설 사이 1개 ──
   if (pathname === "/calculator") return ["footer"];
   if (pathname.startsWith("/calculator/")) return ["in-article", "footer"];

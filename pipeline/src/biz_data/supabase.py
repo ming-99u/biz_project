@@ -220,6 +220,20 @@ class Supabase:
         )
         return isinstance(result, list) and len(result) > 0
 
+    def patch_notice(self, program_id: str, fields: dict[str, str]) -> bool:
+        """요약·대상·신청방법 칸만 갱신(요약문 재정제) — 해설(guide)은 건드리지 않는다.
+
+        반환: 실제로 바뀌었나.
+        """
+        params = {"id": f"eq.{program_id}"}
+        result = self._request(
+            "PATCH",
+            f"biz_programs?{urllib.parse.urlencode(params)}",
+            fields,
+            prefer="return=representation",
+        )
+        return isinstance(result, list) and len(result) > 0
+
     # ── 웹 후기 글 (후기 1건 = 글 1건) ──────────────────────
     SUMMARY_COLUMNS = "id,program_id,title,content,is_hidden,author_label,source_key"
 
