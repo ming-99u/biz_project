@@ -10,6 +10,7 @@
  */
 import { FUNDS, FundProduct, rateWithPreference } from "./funds";
 import { won } from "./format";
+import { DEFAULT_CALC_RULES, type SelfCheckRules } from "./calc-rules";
 
 export type Verdict = "eligible" | "check" | "excluded";
 
@@ -39,8 +40,10 @@ export const BUSINESS_TYPES: BusinessType[] = [
   { id: "other", label: "그 밖의 업종", employeeLimit: 5, excluded: false },
 ];
 
-export function businessTypeById(id: string): BusinessType {
-  return BUSINESS_TYPES.find((b) => b.id === id) ?? BUSINESS_TYPES[BUSINESS_TYPES.length - 1];
+export function businessTypeById(id: string, rules: SelfCheckRules = DEFAULTS): BusinessType {
+  const type = BUSINESS_TYPES.find((b) => b.id === id) ?? BUSINESS_TYPES[BUSINESS_TYPES.length - 1];
+  // 상시근로자 기준은 DB 규칙이 이기고, 없으면 업종표 기본값
+  return { ...type, employeeLimit: rules.employeeLimits[type.id] ?? type.employeeLimit };
 }
 
 export interface Profile {
@@ -120,12 +123,12 @@ export interface SelfCheckResult {
   blockingReasons: string[];
 }
 
-const REVENUE_SMALL = 104000000; // 1억 400만원
-const CREDIT_WEAK = 839;
+/** 자가진단 기준 기본값 — web/data/calc-rules.json(self-check). 화면은 DB 규칙을 넘긴다 */
+const DEFAULTS: SelfCheckRules = DEFAULT_CALC_RULES["self-check"];
 
 /** 공통 요건 — 하나라도 걸리면 모든 자금이 제외된다 */
-export function commonBlocks(p: Profile): string[] {
-  const type = businessTypeById(p.businessTypeId);
+export function commonBlocks(p: Profile, rules: SelfCheckRules = DEFAULTS): string[] {
+  const type = businessTypeById(p.businessTypeId, rules);
   const reasons: string[] = [];
   if (type.excluded) reasons.push(type.excludedReason ?? "정책자금 융자제외 업종입니다.");
   if (p.flags.isClosed) reasons.push("휴·폐업 중인 사업자는 융자 대상이 아닙니다.");
@@ -139,10 +142,10 @@ export function commonBlocks(p: Profile): string[] {
 }
 
 /** 상품별 판정 — 공통 요건을 통과한 사람에게만 의미가 있다 */
-function judge(fund: FundProduct, p: Profile): { verdict: Verdict; reasons: string[] } {
-  const type = businessTypeById(p.businessTypeId);
-  const weak = p.creditScore <= CREDIT_WEAK;
-  const young = p.age <= 39;
+function judge(fund: FundProduct, p: Profile, rules: SelfCheckRules = DEFAULTS): { verdict: Verdict; reasons: string[] } {
+  const type = businessTypeById(p.businessTypeId, rules);
+  const weak = p.creditScore <= rules.creditWeakMax;
+  const young = p.age <= rules.youthAgeMax;
 
   switch (fund.id) {
     case "general-stability":
@@ -152,25 +155,25 @@ function judge(fund: FundProduct, p: Profile): { verdict: Verdict; reasons: stri
       if (type.id !== "manufacturing") {
         return { verdict: "excluded", reasons: ["소공인특화자금은 제조업을 영위하는 소공인만 신청할 수 있습니다."] };
       }
-      if (p.employees >= 10) {
-        return { verdict: "excluded", reasons: ["제조업 상시근로자 10인 미만 소공인만 해당합니다."] };
+      if (p.employees >= rules.smallMakerEmployeesUnder) {
+        return { verdict: "excluded", reasons: [`제조업 상시근로자 ${rules.smallMakerEmployeesUnder}인 미만 소공인만 해당합니다.`] };
       }
       return { verdict: "eligible", reasons: [] };
 
     case "youth-hire": {
-      if (young && p.years < 3) return { verdict: "eligible", reasons: [] };
+      if (young && p.years < rules.youthHireYearsUnder) return { verdict: "eligible", reasons: [] };
       if (p.flags.hasYouthWorker) return { verdict: "eligible", reasons: [] };
       if (young) {
         return {
           verdict: "check",
-          reasons: [`청년(만 39세 이하)이지만 업력이 ${p.years}년입니다. 청년고용연계자금은 업력 3년 미만이거나 청년 근로자를 고용·유지 중이어야 합니다.`],
+          reasons: [`청년(만 ${rules.youthAgeMax}세 이하)이지만 업력이 ${p.years}년입니다. 청년고용연계자금은 업력 ${rules.youthHireYearsUnder}년 미만이거나 청년 근로자를 고용·유지 중이어야 합니다.`],
         };
       }
-      return { verdict: "excluded", reasons: ["청년 대표(만 39세 이하)도, 청년 근로자 고용 요건도 해당하지 않습니다."] };
+      return { verdict: "excluded", reasons: [`청년 대표(만 ${rules.youthAgeMax}세 이하)도, 청년 근로자 고용 요건도 해당하지 않습니다.`] };
     }
 
     case "credit-weak": {
-      if (!weak) return { verdict: "excluded", reasons: [`신용취약소상공인자금은 NCB ${CREDIT_WEAK}점 이하가 대상입니다(입력 ${p.creditScore}점).`] };
+      if (!weak) return { verdict: "excluded", reasons: [`신용취약소상공인자금은 NCB ${rules.creditWeakMax}점 이하가 대상입니다(입력 ${p.creditScore}점).`] };
       if (!p.flags.creditEducation) {
         return { verdict: "check", reasons: ["NCB 839점 이하로 대상 범위에는 들지만, 신청 전 소상공인 지식배움터의 신용관리 교육을 이수해야 합니다."] };
       }
@@ -199,7 +202,7 @@ function judge(fund: FundProduct, p: Profile): { verdict: Verdict; reasons: stri
         : { verdict: "excluded", reasons: ["2026년 거제·통영 호우피해 확인증이 있어야 합니다."] };
 
     case "temp-hardship": {
-      if (p.annualRevenue >= REVENUE_SMALL) {
+      if (p.annualRevenue >= rules.revenueSmallWon) {
         return { verdict: "excluded", reasons: [`직접대출 일시적경영애로자금은 연매출 1억 400만원 미만이 대상입니다(입력 ${won(p.annualRevenue)}).`] };
       }
       if (p.years >= 7) {
@@ -234,7 +237,7 @@ function judge(fund: FundProduct, p: Profile): { verdict: Verdict; reasons: stri
     case "refinance": {
       if (weak && p.flags.hasHighRateLoan) return { verdict: "eligible", reasons: [] };
       if (weak) return { verdict: "check", reasons: ["중·저신용에 해당합니다. 갈아탈 7% 이상 고금리 대출이나 만기연장에 어려운 대출이 있는지 확인하세요."] };
-      if (p.flags.hasHighRateLoan) return { verdict: "check", reasons: ["고금리 대출은 있지만 신용점수가 중·저신용 기준(NCB 839점 이하)을 넘습니다. 보증기관 심사에서 결정됩니다."] };
+      if (p.flags.hasHighRateLoan) return { verdict: "check", reasons: [`고금리 대출은 있지만 신용점수가 중·저신용 기준(NCB ${rules.creditWeakMax}점 이하)을 넘습니다. 보증기관 심사에서 결정됩니다.`] };
       return { verdict: "excluded", reasons: ["중·저신용이면서 갈아탈 고금리 대출이 있어야 대상입니다."] };
     }
 
@@ -251,12 +254,12 @@ export function preferenceSum(p: Profile): number {
   return Math.min(0.8, Math.round(sum * 10) / 10);
 }
 
-export function runSelfCheck(p: Profile): SelfCheckResult {
-  const blocks = commonBlocks(p);
+export function runSelfCheck(p: Profile, rules: SelfCheckRules = DEFAULTS, funds: FundProduct[] = FUNDS): SelfCheckResult {
+  const blocks = commonBlocks(p, rules);
   const prefer = preferenceSum(p);
 
-  const judgements: FundJudgement[] = FUNDS.map((fund) => {
-    const base = blocks.length > 0 ? { verdict: "excluded" as Verdict, reasons: blocks } : judge(fund, p);
+  const judgements: FundJudgement[] = funds.map((fund) => {
+    const base = blocks.length > 0 ? { verdict: "excluded" as Verdict, reasons: blocks } : judge(fund, p, rules);
     return {
       fund,
       verdict: base.verdict,

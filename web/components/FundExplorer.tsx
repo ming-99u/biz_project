@@ -14,7 +14,13 @@ import {
 type SortKey = "official" | "rate" | "name" | "channel";
 
 /** 정책자금 18개 상품 비교표 — 방식·자금군·정렬·우대금리 반영 토글 */
-export default function FundExplorer({ products = FUNDS }: { products?: FundProduct[] }) {
+export default function FundExplorer({
+  products = FUNDS,
+  maxPreferentialRate = MAX_PREFERENTIAL_RATE,
+}: {
+  products?: FundProduct[];
+  maxPreferentialRate?: number;
+}) {
   const [channel, setChannel] = useState<string>("전체");
   const [group, setGroup] = useState<string>("전체");
   const [applyPreference, setApplyPreference] = useState(false);
@@ -29,14 +35,14 @@ export default function FundExplorer({ products = FUNDS }: { products?: FundProd
       if (q && !`${fund.name} ${fund.target}`.toLowerCase().includes(q)) return false;
       return true;
     });
-    const value = (fund: FundProduct) => (applyPreference ? rateWithPreference(fund) : fund.rate);
+    const value = (fund: FundProduct) => (applyPreference ? rateWithPreference(fund, maxPreferentialRate) : fund.rate);
     return filtered.sort((a, b) => {
       if (sort === "name") return a.name.localeCompare(b.name, "ko");
       if (sort === "channel") return a.channel.localeCompare(b.channel, "ko") || value(a) - value(b);
       if (sort === "official") return products.indexOf(a) - products.indexOf(b);
       return value(a) - value(b);
     });
-  }, [products, channel, group, applyPreference, sort, query]);
+  }, [products, channel, group, applyPreference, sort, query, maxPreferentialRate]);
 
   return (
     <div>
@@ -89,7 +95,7 @@ export default function FundExplorer({ products = FUNDS }: { products?: FundProd
               checked={applyPreference}
               onChange={(event) => setApplyPreference(event.target.checked)}
             />
-            우대 최대 {MAX_PREFERENTIAL_RATE}%p 반영
+            우대 최대 {maxPreferentialRate}%p 반영
           </label>
 
           <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13.5px] font-semibold text-[var(--text-muted)]">
@@ -126,7 +132,7 @@ export default function FundExplorer({ products = FUNDS }: { products?: FundProd
           </thead>
           <tbody>
             {rows.map((fund) => {
-              const shown = applyPreference ? rateWithPreference(fund) : fund.rate;
+              const shown = applyPreference ? rateWithPreference(fund, maxPreferentialRate) : fund.rate;
               const discounted = shown < fund.rate;
               return (
                 <tr key={fund.id}>

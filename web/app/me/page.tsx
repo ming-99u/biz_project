@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import SelfCheck from "@/components/SelfCheck";
+import { loadCalcRules } from "@/lib/calc-config";
+import { fundsWithRules } from "@/lib/funds";
 
 export const metadata: Metadata = {
   title: "3분 자가진단 — 받을 수 있는 정책자금과 제외 사유",
@@ -9,7 +11,12 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-export default function SelfCheckPage() {
+// 소상공인 기준·금리표는 Supabase biz_calc_rules 에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
+export const revalidate = 300;
+
+export default async function SelfCheckPage() {
+  const rules = await loadCalcRules();
+
   return (
     <div className="shell py-10">
       <p className="eyebrow">3분 자가진단</p>
@@ -20,7 +27,7 @@ export default function SelfCheckPage() {
       </p>
 
       <section className="mt-7">
-        <SelfCheck />
+        <SelfCheck rules={rules["self-check"]} products={fundsWithRules(rules.funds)} />
       </section>
     </div>
   );

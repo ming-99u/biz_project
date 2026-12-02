@@ -1,0 +1,303 @@
+{
+  "$comment": "비즈모아 계산기·금리표의 기준값 단일 원본. 웹(lib/calc-rules.ts)과 파이프라인(biz-data rules)이 같은 파일을 읽고, Supabase biz_calc_rules 로 들어간다. 분기 금리표가 나오면 이 파일만 고치고 PR 한다.",
+  "funds": {
+    "_comment": "소상공인 정책자금 금리표 — 분기마다 바뀐다. products 는 id 로 기본 상품표(funds.ts)에 덮어쓴다.",
+    "year": 2026,
+    "quarter": 4,
+    "quarterLabel": "2026년 4분기",
+    "effectiveFrom": "2026-10-06",
+    "checkedAt": "2026-11-27",
+    "verifiedAt": "2026-11-27",
+    "sourceUrl": "https://semas.or.kr/web/SUP01/SUP0103/SUP010301.kmdc",
+    "baseRate": 4.12,
+    "maxPreferentialRate": 0.8,
+    "preferentials": [
+      {
+        "id": "policy",
+        "label": "정책 우대",
+        "detail": "소진공·은행권 컨설팅 수료, 제로페이·디지털 온누리상품권 가맹점",
+        "rate": 0.1
+      },
+      {
+        "id": "care",
+        "label": "정책 배려",
+        "detail": "여성기업, 장애인기업, 일회용품 사용규제 적응 우수기업",
+        "rate": 0.1
+      },
+      {
+        "id": "safety",
+        "label": "사회안전망",
+        "detail": "자영업자 고용보험, 전통시장 화재공제, 풍수해보험, 노란우산공제",
+        "rate": 0.1
+      },
+      {
+        "id": "faithful",
+        "label": "성실상환",
+        "detail": "소진공 직접대출을 최근 3년 이내 연속 10일 이상 연체 없이 상환 중이거나 완제",
+        "rate": 0.3
+      },
+      {
+        "id": "region",
+        "label": "지역 격차해소",
+        "detail": "비수도권 소재(수도권 내 인구감소지역 포함)",
+        "rate": 0.2
+      }
+    ],
+    "products": [
+      {
+        "id": "innovation-growth",
+        "rate": 4.52,
+        "baseRate": 4.12,
+        "spread": 0.4,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "private-matching",
+        "rate": 4.52,
+        "baseRate": 4.12,
+        "spread": 0.4,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "credit-weak",
+        "rate": 5.72,
+        "baseRate": 4.12,
+        "spread": 1.6,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "temp-hardship",
+        "rate": 4.12,
+        "baseRate": 4.12,
+        "spread": 0,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "retry-general",
+        "rate": 5.72,
+        "baseRate": 4.12,
+        "spread": 1.6,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "retry-hope",
+        "rate": 4.72,
+        "baseRate": 4.12,
+        "spread": 0.6,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "retry-leap",
+        "rate": 4.52,
+        "baseRate": 4.12,
+        "spread": 0.4,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "win-win",
+        "rate": 4.52,
+        "baseRate": 4.12,
+        "spread": 0.4,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "homeplus",
+        "rate": 2.5,
+        "baseRate": null,
+        "spread": null,
+        "rateType": "고정",
+        "limitAnnualManwon": 10000,
+        "limitText": "최대 1억원",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "geoje-direct",
+        "rate": 1.5,
+        "baseRate": null,
+        "spread": null,
+        "rateType": "고정",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "small-maker",
+        "rate": 4.72,
+        "baseRate": 4.12,
+        "spread": 0.6,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "general-stability",
+        "rate": 4.72,
+        "baseRate": 4.12,
+        "spread": 0.6,
+        "rateType": "변동",
+        "limitAnnualManwon": 7000,
+        "limitText": "연 7,000만원",
+        "termText": "5년 이내 (거치 2년 포함)",
+        "repayText": "거치 후 70%는 3개월마다 분할, 30%는 만기 일시상환"
+      },
+      {
+        "id": "disaster",
+        "rate": 2,
+        "baseRate": null,
+        "spread": null,
+        "rateType": "고정",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "temp-hardship-agency",
+        "rate": 4.12,
+        "baseRate": 4.12,
+        "spread": 0,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "disabled",
+        "rate": 2,
+        "baseRate": null,
+        "spread": null,
+        "rateType": "고정",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "youth-hire",
+        "rate": 4.12,
+        "baseRate": 4.12,
+        "spread": 0,
+        "rateType": "변동",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "refinance",
+        "rate": 4.5,
+        "baseRate": null,
+        "spread": null,
+        "rateType": "고정",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      },
+      {
+        "id": "geoje-agency",
+        "rate": 1.4,
+        "baseRate": null,
+        "spread": null,
+        "rateType": "고정",
+        "limitAnnualManwon": null,
+        "limitText": "공고 확인",
+        "termText": "공고 확인",
+        "repayText": "공고 확인"
+      }
+    ],
+    "companyLimit": {
+      "working": "운전자금 5억원",
+      "withFacility": "시설자금 포함 10억원",
+      "note": "소진공 정책자금 대출잔액과 신규 대출예정액을 합산한 기업당 한도입니다. 긴급경영안정자금은 이 한도와 별도로 운용됩니다."
+    }
+  },
+  "repay": {
+    "_comment": "상환 계산기의 기본 조건 — 소진공 표준 상환구조(5년·거치 2년·70% 3개월 분할·30% 만기).",
+    "year": 2026,
+    "verifiedAt": "2026-11-27",
+    "standard": {
+      "termYears": 5,
+      "graceYears": 2,
+      "splitRatio": 0.7,
+      "splitIntervalMonths": 3
+    },
+    "generalLimitManwon": 7000,
+    "defaultFundId": "general-stability",
+    "ratePresetFundIds": [
+      "youth-hire",
+      "innovation-growth",
+      "general-stability",
+      "credit-weak"
+    ]
+  },
+  "refinance": {
+    "_comment": "대환대출 절감 계산기의 기본 금리 — 분기마다 바뀔 수 있다.",
+    "year": 2026,
+    "verifiedAt": "2026-11-27",
+    "rate": 4.5,
+    "note": "2026년 4분기 소진공 대환대출은 연 4.50% 고정입니다(우대금리 없음)."
+  },
+  "self-check": {
+    "_comment": "3분 자가진단의 소상공인·자금별 기준 — 법령·공고에 따라 바뀐다.",
+    "year": 2026,
+    "verifiedAt": "2026-11-27",
+    "revenueSmallWon": 104000000,
+    "creditWeakMax": 839,
+    "youthAgeMax": 39,
+    "youthHireYearsUnder": 3,
+    "smallMakerEmployeesUnder": 10,
+    "employeeLimits": {
+      "manufacturing": 10,
+      "construction": 10,
+      "transport": 10,
+      "mining": 10,
+      "retail": 5,
+      "food": 5,
+      "service": 5,
+      "beauty": 5,
+      "realestate": 5,
+      "finance": 5,
+      "professional": 5,
+      "leisure": 5,
+      "other": 5
+    }
+  }
+}

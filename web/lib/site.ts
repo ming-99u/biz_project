@@ -5,6 +5,8 @@
  * 모든 절대 주소(OG·canonical·sitemap·robots·구조화 데이터·ads.txt)는 이 파일을 거쳐
  * NEXT_PUBLIC_SITE_URL 하나로 바뀌도록 한다. 코드에 도메인을 직접 쓰지 않는다.
  */
+import { DEFAULT_CALC_RULES } from "./calc-rules";
+
 const RAW_SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://mmooaa.com";
 
 /** 끝의 슬래시를 떼어 둔다 — `${SITE_URL}/path` 조합이 `//`가 되지 않게 */
@@ -82,10 +84,11 @@ export const ADSENSE_PUB_ID = (() => {
 })();
 
 /** 정책자금 데이터 기준 분기 — 화면·구조화 데이터의 "확인일" 표기 */
-export const FUNDS_QUARTER = "2026년 4분기";
-export const FUNDS_EFFECTIVE_FROM = "2026-10-06";
-export const FUNDS_CHECKED_AT = "2026-11-27";
-export const FUNDS_SOURCE_URL = "https://semas.or.kr/web/SUP01/SUP0103/SUP010301.kmdc";
+// 금리표 기준일은 계산기 기준값 파일(web/data/calc-rules.json)이 단일 원본이다.
+export const FUNDS_QUARTER = DEFAULT_CALC_RULES.funds.quarterLabel;
+export const FUNDS_EFFECTIVE_FROM = DEFAULT_CALC_RULES.funds.effectiveFrom;
+export const FUNDS_CHECKED_AT = DEFAULT_CALC_RULES.funds.checkedAt;
+export const FUNDS_SOURCE_URL = DEFAULT_CALC_RULES.funds.sourceUrl;
 
 /** 화면에서 짧게 쓰는 이름 (같은 값을 가리킨다) */
 export const FUNDS_CHECKED = FUNDS_CHECKED_AT;

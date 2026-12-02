@@ -3,18 +3,19 @@
 import { useMemo, useState } from "react";
 import { num, withCommas, digits } from "@/lib/format";
 import { simulateRefinance } from "@/lib/loan";
+import type { RefinanceRules } from "@/lib/calc-rules";
 
 /**
  * 대환대출 절감 계산기.
  *  - 왼쪽: 지금 갚고 있는 고금리 대출
- *  - 오른쪽: 4.50% 고정 정책 대환대출로 바꿨을 때(같은 기간, 원리금균등)
+ *  - 오른쪽: 정책 대환대출(기본 연 4.50% 고정 — DB 규칙)로 바꿨을 때(같은 기간, 원리금균등)
  * 두 값을 나란히 놓고 월 납부액·총 이자·순 절감을 보여 준다.
  */
-export default function RefinanceCalculator() {
+export default function RefinanceCalculator({ rules }: { rules: RefinanceRules }) {
   const [balance, setBalance] = useState("50000000");
   const [oldRate, setOldRate] = useState("9.5");
   const [years, setYears] = useState("5");
-  const [newRate, setNewRate] = useState("4.5");
+  const [newRate, setNewRate] = useState(String(rules.rate));
   const [feeRate, setFeeRate] = useState("0");
 
   const result = useMemo(
@@ -68,7 +69,7 @@ export default function RefinanceCalculator() {
               <input className="input pr-7 text-right" inputMode="decimal" value={newRate} onChange={(event) => setNewRate(event.target.value)} />
               <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[13px] text-[var(--text-subtle)]">%</span>
             </div>
-            <p className="hint">2026년 4분기 소진공 대환대출은 연 4.50% 고정입니다(우대금리 없음).</p>
+            <p className="hint">{rules.note}</p>
           </label>
 
           <label className="field">
@@ -157,7 +158,7 @@ export default function RefinanceCalculator() {
           <p className="font-bold text-[var(--text)]">대환대출 조건 (공식 안내)</p>
           <ul className="mt-1.5 space-y-1">
             <li>· 대상: 중·저신용 소상공인이 가진 은행권·비은행권 고금리 대출, 또는 만기연장에 어려움이 있는 대출</li>
-            <li>· 금리: 연 4.50% 고정(2026년 4분기) · 우대금리 없음</li>
+            <li>· 금리: 연 {rules.rate}% 고정({rules.year}년 기준) · 우대금리 없음</li>
             <li>· 한도·기간은 공고에서 확인해야 합니다. 신청은 소상공인정책자금(ols.semas.or.kr) 온라인 접수입니다.</li>
             <li>· 기존 대출을 먼저 갚아야 하므로, 중도상환수수료와 대환 가능 여부를 은행에 먼저 확인하세요.</li>
           </ul>

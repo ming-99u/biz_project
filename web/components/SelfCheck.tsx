@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { BUSINESS_TYPES, EMPTY_PROFILE, Profile, runSelfCheck, FundJudgement, preferenceSum } from "@/lib/self-check";
 import { digits, withCommas, num } from "@/lib/format";
-import { rateText } from "@/lib/funds";
+import { rateText, type FundProduct } from "@/lib/funds";
+import type { SelfCheckRules } from "@/lib/calc-rules";
 
 const FLAGS: { key: keyof Profile["flags"]; label: string; help?: string }[] = [
   { key: "isWoman", label: "여성기업", help: "우대 0.1%p" },
@@ -26,13 +27,13 @@ function VerdictBadge({ verdict }: { verdict: FundJudgement["verdict"] }) {
   return <span className="badge badge-muted">제외</span>;
 }
 
-export default function SelfCheck() {
+export default function SelfCheck({ rules, products }: { rules: SelfCheckRules; products: FundProduct[] }) {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
   const [revenue, setRevenue] = useState("80000000");
   const [showExcluded, setShowExcluded] = useState(false);
 
   const current: Profile = useMemo(() => ({ ...profile, annualRevenue: Number(digits(revenue) || 0) }), [profile, revenue]);
-  const result = useMemo(() => runSelfCheck(current), [current]);
+  const result = useMemo(() => runSelfCheck(current, rules, products), [current, rules, products]);
   const prefer = preferenceSum(current);
 
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setProfile((prev) => ({ ...prev, [key]: value }));

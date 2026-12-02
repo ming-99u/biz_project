@@ -3,25 +3,41 @@
 import { useMemo, useState } from "react";
 import { num, withCommas, digits } from "@/lib/format";
 import { simulateRepayment, RepayMethod } from "@/lib/loan";
+import type { RepayRules } from "@/lib/calc-rules";
 
-const METHODS: { id: RepayMethod; label: string; help: string }[] = [
-  { id: "split70", label: "70% 분할 + 30% 만기 (소진공 표준)", help: "거치 뒤 원금의 70%를 3개월마다 나눠 갚고, 30%는 마지막에 한 번에 갚습니다." },
-  { id: "equal-payment", label: "원리금균등", help: "매달 같은 금액을 갚습니다(원금+이자 합계 일정)." },
-  { id: "equal-principal", label: "원금균등", help: "매달 같은 원금을 갚고 이자는 줄어듭니다. 첫 달이 가장 많습니다." },
-];
+/** 금리 프리셋 — 어느 상품을 보여 줄지는 payloade(repay.ratePresetFundIds)가 정한다 */
+export interface RatePreset {
+  rate: number;
+  label: string;
+}
 
-const RATE_PRESETS = [
-  { rate: 4.12, label: "청년고용연계 4.12%" },
-  { rate: 4.52, label: "혁신성장 4.52%" },
-  { rate: 4.72, label: "일반경영안정 4.72%" },
-  { rate: 5.72, label: "신용취약 5.72%" },
-];
-
-export default function RepayCalculator() {
+/**
+ * 상환 계산기 — 상환구조·금리 프리셋·일반경영안정자금 한도는 서버가 DB(biz_calc_rules)에서 읽어 넘긴다.
+ * 넘기지 않으면 lib/calc-rules.ts 기본값(2026년 4분기)을 쓴다.
+ */
+export default function RepayCalculator({
+  rules,
+  presets,
+}: {
+  rules: RepayRules;
+  presets: RatePreset[];
+}) {
+  const splitPercent = Math.round(rules.standard.splitRatio * 100);
+  const remainPercent = 100 - splitPercent;
+  const METHODS: { id: RepayMethod; label: string; help: string }[] = [
+    {
+      id: "split70",
+      label: `${splitPercent}% 분할 + ${remainPercent}% 만기 (소진공 표준)`,
+      help: `거치 뒤 원금의 ${splitPercent}%를 ${rules.standard.splitIntervalMonths}개월마다 나눠 갚고, ${remainPercent}%는 마지막에 한 번에 갚습니다.`,
+    },
+    { id: "equal-payment", label: "원리금균등", help: "매달 같은 금액을 갚습니다(원금+이자 합계 일정)." },
+    { id: "equal-principal", label: "원금균등", help: "매달 같은 원금을 갚고 이자는 줄어듭니다. 첫 달이 가장 많습니다." },
+  ];
+  const defaultRate = presets.find((p) => p.label.includes("일반경영안정"))?.rate ?? presets[0]?.rate ?? 4.72;
   const [principal, setPrincipal] = useState("50000000");
-  const [rate, setRate] = useState("4.72");
-  const [grace, setGrace] = useState("2");
-  const [term, setTerm] = useState("3");
+  const [rate, setRate] = useState(String(defaultRate));
+  const [grace, setGrace] = useState(String(rules.standard.graceYears));
+  const [term, setTerm] = useState(String(rules.standard.termYears - rules.standard.graceYears));
   const [method, setMethod] = useState<RepayMethod>("split70");
   const [fee, setFee] = useState("0");
 
@@ -72,7 +88,7 @@ export default function RepayCalculator() {
               />
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-[var(--text-subtle)]">원</span>
             </div>
-            <p id="principal-help" className="hint">일반경영안정자금은 연 7,000만원까지입니다.</p>
+            <p id="principal-help" className="hint">일반경영안정자금은 연 {rules.generalLimitManwon.toLocaleString("ko-KR")}만원까지입니다.</p>
           </label>
 
           <label className="field">
@@ -87,7 +103,7 @@ export default function RepayCalculator() {
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[13px] text-[var(--text-subtle)]">%</span>
             </div>
             <div className="mt-1 flex flex-wrap gap-1.5">
-              {RATE_PRESETS.map((preset) => (
+              {presets.map((preset) => (
                 <button
                   key={preset.rate}
                   type="button"
@@ -117,7 +133,7 @@ export default function RepayCalculator() {
               </div>
             </label>
           </div>
-          <p className="hint -mt-2">소진공 기본은 &lsquo;5년 이내(거치 2년 포함)&rsquo;이라 거치 2년 + 상환 3년입니다.</p>
+          <p className="hint -mt-2">소진공 기본은 &lsquo;{rules.standard.termYears}년 이내(거치 {rules.standard.graceYears}년 포함)&rsquo;이라 거치 {rules.standard.graceYears}년 + 상환 {rules.standard.termYears - rules.standard.graceYears}년입니다.</p>
 
           <label className="field">
             <span>상환 방식</span>

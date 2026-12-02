@@ -14,6 +14,11 @@
   python -m biz_data expire                                     # 마감일 지난 공고를 status=closed 로 내림
   python -m biz_data expire --today 2026-12-02 --dry-run         # 몇 건 내릴지 미리보기
 
+  계산기·금리표 기준값(기준금리·상품별 금리·상환구조·소상공인 기준 → biz_calc_rules):
+  python -m biz_data rules --dry-run            # 무엇이 들어갈지만 본다
+  python -m biz_data rules                      # DB 에 반영(멱등) — SUPABASE 키 필요
+  python -m biz_data rules --merge --slug funds # DB 에 있는 값 위에 바뀐 칸만
+
   스냅샷에 바로 해설까지 넣기(웹이 읽는 파일):
   python -m biz_data refine --in ../web/data/programs.json --out ../web/data/programs.json --flat
 
@@ -34,7 +39,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import attachments, enrich, pipeline, quality, refine, reviews
+from . import attachments, calc_rules, enrich, pipeline, quality, refine, reviews
 from .sources import adapter
 from .supabase import Supabase, SupabaseError
 
@@ -255,6 +260,14 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
         )
     if counts.get("posts_skipped"):
         print(f"  후기 게시판 적재를 건너뛴 글 {counts['posts_skipped']}건 — {reviews.MIGRATION_HINT}")
+    if not args.dry_run and not args.no_rules:
+        # 계산기·금리표 기준값도 함께 맞춘다 — 웹은 이 표를 읽으므로, 파일(web/data/calc-rules.json)만 고쳐도
+        # 다음 수집에서 DB 에 들어가 배포 없이 화면에 반영된다. 표가 없으면(004 전) 그 줄만 건너뛴다.
+        try:
+            synced = calc_rules.sync_rules(db, calc_rules.load_rules())
+            print(f"  계산기 기준값 {len(synced)}건 반영(biz_calc_rules) — {', '.join(item['slug'] for item in synced)}")
+        except (calc_rules.CalcRulesError, SupabaseError) as error:
+            print(f"  계산기 기준값은 건너뜀 — {error}", file=sys.stderr)
     return 0 if counts["errors"] == 0 else 1
 
 
@@ -319,6 +332,35 @@ def cmd_review_patch(args: argparse.Namespace) -> int:
             print(f"  ! {program_id} — {error}", file=sys.stderr)
     print(f"후기 문장 교체 {ok}건 처리 · {changed_total}개 문장 {'미리보기' if args.dry_run else '적용'} · 실패 {failed}")
     return 0 if failed == 0 else 1
+
+
+def cmd_rules(args: argparse.Namespace) -> int:
+    try:
+        rules = calc_rules.load_rules(args.input)
+    except calc_rules.CalcRulesError as error:
+        print(f"기준값 오류: {error}", file=sys.stderr)
+        return 2
+    if args.slug:
+        if args.slug not in rules:
+            print(f"'{args.slug}' 규칙이 없습니다 — {', '.join(rules)}", file=sys.stderr)
+            return 2
+        rules = {args.slug: rules[args.slug]}
+    db = None if args.dry_run else Supabase.from_env()
+    if db is None and not args.dry_run:
+        print("SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY 가 없습니다 — --dry-run 으로 확인만 하세요", file=sys.stderr)
+        return 2
+    try:
+        done = calc_rules.sync_rules(db, rules, merge=args.merge, dry_run=args.dry_run)
+    except SupabaseError as error:
+        print(f"기준값 반영 실패: {error}", file=sys.stderr)
+        print("  biz_calc_rules 표가 없다면 pipeline/sql/004_biz_calc_rules.sql 을 먼저 실행하세요", file=sys.stderr)
+        return 1
+    mode = "드라이런" if args.dry_run else "반영"
+    for entry in done:
+        merged = " (기존 값에 합침)" if entry["merged"] else ""
+        print(f"  · {entry['slug']} — {entry['year']}년 · 칸 {len(entry['keys'])}개{merged}")
+    print(f"{mode} — 규칙 {len(done)}건 {'확인' if args.dry_run else '저장(biz_calc_rules)'}")
+    return 0
 
 
 def cmd_merge_refined(args: argparse.Namespace) -> int:
@@ -419,6 +461,7 @@ def main(argv: list[str] | None = None) -> int:
     apply_cmd = sub.add_parser("apply-refined", help="가공 결과를 Supabase 에 반영")
     apply_cmd.add_argument("--in", dest="input", required=True)
     apply_cmd.add_argument("--dry-run", action="store_true", help="전송하지 않고 payload 만 확인")
+    apply_cmd.add_argument("--no-rules", action="store_true", help="계산기 기준값(biz_calc_rules) 반영을 건너뛴다")
     apply_cmd.add_argument(
         "--max-new",
         type=int,
@@ -431,6 +474,13 @@ def main(argv: list[str] | None = None) -> int:
     expire_cmd.add_argument("--today", default=None, help="이 날짜(KST, YYYY-MM-DD)로 판단 — 기본은 오늘")
     expire_cmd.add_argument("--dry-run", action="store_true", help="내리지 않고 몇 건인지만 본다")
     expire_cmd.set_defaults(func=cmd_expire)
+
+    rules_cmd = sub.add_parser("rules", help="계산기·금리표 기준값(web/data/calc-rules.json)을 biz_calc_rules 에 반영")
+    rules_cmd.add_argument("--in", dest="input", default=None, help="기준값 JSON (기본 web/data/calc-rules.json)")
+    rules_cmd.add_argument("--slug", default=None, help="한 규칙만 (funds · repay · refinance · self-check)")
+    rules_cmd.add_argument("--merge", action="store_true", help="DB 에 있는 값 위에 칸 단위로 덮어쓴다")
+    rules_cmd.add_argument("--dry-run", action="store_true", help="DB 에 쓰지 않고 무엇이 들어갈지만 본다")
+    rules_cmd.set_defaults(func=cmd_rules)
 
     merge_cmd = sub.add_parser("merge-refined", help="가공 결과를 스냅샷(programs.json)에 합친다")
     merge_cmd.add_argument("--snapshot", required=True)
