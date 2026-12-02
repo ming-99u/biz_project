@@ -74,6 +74,8 @@ jobs:
           PYTHONPATH: src
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # IndexNow 로 알릴 사이트 주소 — 값이 없으면 전송만 건너뛴다(반영은 그대로)
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://biz.mmooaa.com' }}
         run: |
           set -euo pipefail
           python -m biz_data apply-refined --in refined.json
