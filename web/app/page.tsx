@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { FUNDS, BASE_RATE, rateText, fundsByRate, MAX_PREFERENTIAL_RATE } from "@/lib/funds";
-import { FUNDS_CHECKED, SITE_NAME } from "@/lib/site";
+import { fundsWithRules, rateText, fundsByRate } from "@/lib/funds";
+import { SITE_NAME } from "@/lib/site";
+import { loadCalcRules } from "@/lib/calc-config";
 import { getPrograms, statusOf, daysLeft, STATUS_LABEL, periodText } from "@/lib/programs";
 import AdGate from "@/components/AdGate";
 
@@ -40,8 +41,14 @@ const TOOLS = [
   },
 ];
 
+// 금리표 숫자는 Supabase biz_calc_rules 에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
+export const revalidate = 300;
+
 export default async function HomePage() {
-  const programs = await getPrograms();
+  const [programs, calcRules] = await Promise.all([getPrograms(), loadCalcRules()]);
+  const FUNDS = fundsWithRules(calcRules.funds);
+  const BASE_RATE = calcRules.funds.baseRate;
+  const FUNDS_CHECKED = calcRules.funds.checkedAt;
   const open = programs.filter((p) => statusOf(p) !== "closed").slice(0, 5);
   const cheapest = fundsByRate(FUNDS).slice(0, 5);
   const soon = programs.filter((p) => statusOf(p) === "soon").length;
@@ -50,7 +57,7 @@ export default async function HomePage() {
     <div className="shell py-10 md:py-14">
       {/* 히어로 */}
       <section className="max-w-3xl">
-        <p className="eyebrow">2026년 4분기 기준금리 {BASE_RATE}% · 확인 {FUNDS_CHECKED}</p>
+        <p className="eyebrow">{calcRules.funds.quarterLabel} 기준금리 {BASE_RATE}% · 확인 {FUNDS_CHECKED}</p>
         <h1 className="mt-3 text-[clamp(1.9rem,4.2vw,2.6rem)] font-extrabold leading-[1.24] tracking-[-0.045em]">
           정책자금, <span className="text-[var(--accent)]">빌리기 전에 계산</span>하세요
         </h1>
@@ -68,9 +75,9 @@ export default async function HomePage() {
       <section aria-label="핵심 숫자" className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           { label: "비교하는 상품", value: `${FUNDS.length}개`, note: "직접 10 · 대리 8" },
-          { label: "분기 기준금리", value: rateText(BASE_RATE), note: "2026.10.06 적용" },
-          { label: "최대 우대금리", value: `${MAX_PREFERENTIAL_RATE}%p`, note: "고정금리 상품 제외" },
-          { label: "대환대출 금리", value: "4.5%", note: "고정금리" },
+          { label: "분기 기준금리", value: rateText(BASE_RATE), note: `${calcRules.funds.effectiveFrom} 적용` },
+          { label: "최대 우대금리", value: `${calcRules.funds.maxPreferentialRate}%p`, note: "고정금리 상품 제외" },
+          { label: "대환대출 금리", value: rateText(calcRules.refinance.rate), note: "고정금리" },
         ].map((item) => (
           <div key={item.label} className="stat-card">
             <span className="text-[12px] font-bold text-[var(--text-subtle)]">{item.label}</span>

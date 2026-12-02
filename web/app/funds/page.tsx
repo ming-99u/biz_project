@@ -2,16 +2,11 @@ import type { Metadata } from "next";
 import AdGate from "@/components/AdGate";
 import Link from "next/link";
 import FundExplorer from "@/components/FundExplorer";
-import {
-  BASE_RATE,
-  COMPANY_LIMIT,
-  FUNDS,
-  FUNDS_QUARTER_LABEL,
-  MAX_PREFERENTIAL_RATE,
-  PREFERENTIALS,
-  rateText,
-} from "@/lib/funds";
-import { FUNDS_CHECKED, FUNDS_EFFECTIVE_FROM, FUNDS_SOURCE } from "@/lib/site";
+import { fundsWithRules, rateText } from "@/lib/funds";
+import { loadCalcRules } from "@/lib/calc-config";
+
+// 금리표·기준금리·우대금리는 Supabase biz_calc_rules 에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "정책자금 금리 비교 — 18개 상품 한 표",
@@ -20,30 +15,38 @@ export const metadata: Metadata = {
   alternates: { canonical: "/funds" },
 };
 
-const FAQ = [
-  {
-    q: "기준금리와 적용금리는 무엇이 다른가요?",
-    a: `기준금리는 모든 상품에 공통으로 붙는 값으로 2026년 4분기에는 연 ${BASE_RATE}%입니다. 여기에 자금별 가산금리를 더한 값이 실제 적용금리입니다. 예를 들어 일반경영안정자금은 ${BASE_RATE}% + 0.6%p = 4.72%입니다.`,
-  },
-  {
-    q: "우대금리는 얼마까지 받을 수 있나요?",
-    a: `다섯 유형을 모두 받아도 합계 ${MAX_PREFERENTIAL_RATE}%p를 넘지 않습니다. 성실상환 0.3%p, 비수도권 0.2%p, 나머지 세 유형이 각 0.1%p입니다. 고정금리 상품에는 적용되지 않습니다.`,
-  },
-  {
-    q: "표의 금리로 바로 대출받을 수 있나요?",
-    a: "아닙니다. 금리표는 상품의 기준일 뿐이고, 실제 금리와 한도·가능 여부는 소진공 심사(직접대출)나 보증기관·은행 심사(대리대출)에서 정해집니다. 분기마다 접수하고 예산이 소진되면 마감됩니다.",
-  },
-];
+export default async function FundsPage() {
+  const rules = await loadCalcRules();
+  const funds = rules.funds;
+  const products = fundsWithRules(funds);
+  const general = products.find((f) => f.id === rules.repay.defaultFundId);
+  const minRate = Math.min(...products.map((f) => f.rate));
+  const maxRate = Math.max(...products.map((f) => f.rate));
 
-export default function FundsPage() {
-  const minRate = Math.min(...FUNDS.map((f) => f.rate));
-  const maxRate = Math.max(...FUNDS.map((f) => f.rate));
+  const FAQ = [
+    {
+      q: "기준금리와 적용금리는 무엇이 다른가요?",
+      a: `기준금리는 모든 상품에 공통으로 붙는 값으로 ${funds.quarterLabel}에는 연 ${funds.baseRate}%입니다. 여기에 자금별 가산금리를 더한 값이 실제 적용금리입니다${
+        general ? ` (예: ${general.name} ${funds.baseRate}% + ${general.spread}%p = ${general.rate}%)` : ""
+      }.`,
+    },
+    {
+      q: "우대금리는 얼마까지 받을 수 있나요?",
+      a: `다섯 유형을 모두 받아도 합계 ${funds.maxPreferentialRate}%p를 넘지 않습니다. ${funds.preferentials
+        .map((item) => `${item.label} ${item.rate}%p`)
+        .join(", ")}입니다. 고정금리 상품에는 적용되지 않습니다.`,
+    },
+    {
+      q: "표의 금리로 바로 대출받을 수 있나요?",
+      a: "아닙니다. 금리표는 상품의 기준일 뿐이고, 실제 금리와 한도·가능 여부는 소진공 심사(직접대출)나 보증기관·은행 심사(대리대출)에서 정해집니다. 분기마다 접수하고 예산이 소진되면 마감됩니다.",
+    },
+  ];
 
   return (
     <div className="shell py-10">
-      <p className="eyebrow">{FUNDS_QUARTER_LABEL}</p>
+      <p className="eyebrow">{funds.quarterLabel} 기준금리 {funds.baseRate}%</p>
       <h1 className="mt-2 text-[clamp(1.6rem,3.4vw,2.1rem)] font-extrabold tracking-[-0.04em]">
-        정책자금 {FUNDS.length}개 상품 금리 비교
+        정책자금 {products.length}개 상품 금리 비교
       </h1>
       <p className="lead mt-3">
         같은 &lsquo;정책자금&rsquo;이라도 상품에 따라 {rateText(minRate)}부터 {rateText(maxRate)}까지 차이가 납니다.
@@ -51,15 +54,15 @@ export default function FundsPage() {
       </p>
 
       <section className="mt-7">
-        <FundExplorer />
+        <FundExplorer products={products} maxPreferentialRate={funds.maxPreferentialRate} />
       </section>
 
       <section className="mt-10 grid gap-4 md:grid-cols-2">
         <div className="card border border-[var(--border)] p-5">
-          <h2 className="text-[16px] font-extrabold">우대금리 5유형</h2>
-          <p className="mt-1 text-[13px] text-[var(--text-muted)]">합계 최대 {MAX_PREFERENTIAL_RATE}%p, 같은 유형은 한 번만 적용됩니다.</p>
+          <h2 className="text-[16px] font-extrabold">우대금리 {funds.preferentials.length}유형</h2>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)]">합계 최대 {funds.maxPreferentialRate}%p, 같은 유형은 한 번만 적용됩니다.</p>
           <ul className="mt-3 space-y-2">
-            {PREFERENTIALS.map((item) => (
+            {funds.preferentials.map((item) => (
               <li key={item.id} className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-2 last:border-0 last:pb-0">
                 <div>
                   <p className="text-[13.5px] font-bold">{item.label}</p>
@@ -74,10 +77,10 @@ export default function FundsPage() {
         <div className="card border border-[var(--border)] p-5">
           <h2 className="text-[16px] font-extrabold">한도와 기간</h2>
           <ul className="mt-3 space-y-2 text-[13.5px] leading-relaxed text-[var(--text-muted)]">
-            <li>· 기업당 한도: <strong className="text-[var(--text)]">{COMPANY_LIMIT.working}</strong> 이내({COMPANY_LIMIT.withFacility} 이내)</li>
-            <li>· 일반경영안정자금: 연 7,000만원, 5년 이내(거치 2년 포함)</li>
-            <li>· 상환: 거치기간 뒤 원금 70%는 3개월마다 분할, 30%는 만기 일시상환</li>
-            <li>· {COMPANY_LIMIT.note}</li>
+            <li>· 기업당 한도: <strong className="text-[var(--text)]">{funds.companyLimit.working}</strong> 이내({funds.companyLimit.withFacility} 이내)</li>
+            <li>· 일반경영안정자금: 연 {rules.repay.generalLimitManwon.toLocaleString("ko-KR")}만원, {rules.repay.standard.termYears}년 이내(거치 {rules.repay.standard.graceYears}년 포함)</li>
+            <li>· 상환: 거치기간 뒤 원금 {Math.round(rules.repay.standard.splitRatio * 100)}%는 {rules.repay.standard.splitIntervalMonths}개월마다 분할, {100 - Math.round(rules.repay.standard.splitRatio * 100)}%는 만기 일시상환</li>
+            <li>· {funds.companyLimit.note}</li>
           </ul>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href="/calculator/repay" className="btn btn-primary h-9 text-[13.5px]">상환액 계산하기</Link>
@@ -104,14 +107,14 @@ export default function FundsPage() {
       <section className="mt-10 rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--surface-subtle)] p-5 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
         <p className="font-bold text-[var(--text)]">자료 기준</p>
         <p className="mt-1">
-          {FUNDS_QUARTER_LABEL} · 적용 시작 {FUNDS_EFFECTIVE_FROM} · 확인 {FUNDS_CHECKED}
+          {funds.quarterLabel} 기준금리 {funds.baseRate}% · 적용 시작 {funds.effectiveFrom} · 확인 {funds.checkedAt}
         </p>
         <p className="mt-1">
           출처: 소상공인시장진흥공단 소상공인정책자금 금리안내(
-          <a href={FUNDS_SOURCE} target="_blank" rel="noopener noreferrer nofollow" className="underline">
+          <a href={funds.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline">
             semas.or.kr
           </a>
-          ), 중소벤처기업부 「2026년 소상공인 정책자금 융자사업」 공고
+          ), 중소벤처기업부 「{funds.year}년 소상공인 정책자금 융자사업」 공고
         </p>
         <p className="mt-1">금리는 분기마다 바뀌므로 신청 전에 공단 공지를 다시 확인하세요.</p>
       </section>

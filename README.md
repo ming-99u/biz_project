@@ -60,6 +60,7 @@ biz_project/
 │   ├── sql/001_biz_schema.sql            공고·상품 스키마 — 전부 `biz_` 접두사(멱등)
 │   ├── sql/002_biz_community.sql         회원·게시판 스키마(멱등 · RLS · 댓글 수 트리거)
 │   ├── sql/003_biz_community_web_reviews.sql  웹 후기 글(source_type·source_key·'웹 후기' 라벨)
+│   ├── sql/004_biz_calc_rules.sql        계산기·금리표 기준값 표(biz_calc_rules — 분기 금리·소상공인 기준)
 │   └── tests/                            unittest 100여 개(네트워크·키 없이 돈다)
 └── docs/workflows/            ci · collect · apply-refined · cloudflare-deploy (웹에서 옮겨 올 파일)
 ```
@@ -166,7 +167,7 @@ PYTHONPATH=src python tools/verify_attachments.py --bizinfo PBLN_000000000128155
   `biz_refine_rules`, `biz_upsert_program()`, `biz_apply_refined()`, `biz_refine_queue`
 - `gov_project` 의 기존 테이블(`programs` 등)을 만들거나 고치거나 지우는 SQL 은 **없습니다**
 - 공고·상품은 공개 읽기(RLS `select`), 쓰기는 service_role 만. 실행 기록·가공 규칙·대기열은 공개 정책을 만들지 않습니다(fail-closed)
-- 마이그레이션: `pipeline/sql/001_biz_schema.sql`(공고·상품) · `002_biz_community.sql`(회원·게시판) · `003_biz_community_web_reviews.sql`(웹 후기 글) — 모두 멱등
+- 마이그레이션: `pipeline/sql/001_biz_schema.sql`(공고·상품) · `002_biz_community.sql`(회원·게시판) · `003_biz_community_web_reviews.sql`(웹 후기 글) · `004_biz_calc_rules.sql`(계산기 기준값) — 모두 멱등
 - 회원·게시판 테이블: `biz_members`, `biz_community_posts`, `biz_community_comments` — RLS 켜고 공개 정책 없음(service_role 만 접근)
 - 웹 후기 글은 같은 `biz_community_posts` 에 `source_type='web_summary'`·`author_label='웹 후기'` 로 들어가고, `source_key`(원문 주소 지문)로 후기 1건 = 글 1건을 맞춥니다. 회원 글(`source_type='member'`)과 화면에서 구분됩니다.
 - 운영자는 SQL 한 줄로 켭니다: `update public.biz_members set is_admin = true where lower(email) = '본인주소';`

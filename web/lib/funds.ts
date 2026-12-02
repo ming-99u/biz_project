@@ -17,6 +17,7 @@
  * 금리는 분기마다 바뀐다. 새 분기 금리표가 나오면 이 파일만 고치고 FUNDS_EFFECTIVE_FROM 을 함께 바꾼다.
  */
 import { FUNDS_EFFECTIVE_FROM, FUNDS_QUARTER, FUNDS_SOURCE_URL } from "./site";
+import { DEFAULT_CALC_RULES, type FundsRules } from "./calc-rules";
 
 export type FundChannel = "직접대출" | "대리대출";
 export type FundGroup = "성장기반자금" | "일반경영안정자금" | "특별경영안정자금";
@@ -50,31 +51,21 @@ export interface FundProduct {
   note?: string;
 }
 
-export const FUNDS_QUARTER_LABEL = `${FUNDS_QUARTER} 기준금리 4.12%`;
-export const FUNDS_CHECKED = "2026-11-27";
+export const FUNDS_QUARTER_LABEL = `${FUNDS_QUARTER} 기준금리 ${DEFAULT_CALC_RULES.funds.baseRate}%`;
+export const FUNDS_CHECKED = DEFAULT_CALC_RULES.funds.checkedAt;
 export const FUNDS_SOURCE = FUNDS_SOURCE_URL;
 export { FUNDS_EFFECTIVE_FROM };
 
-/** 기준금리 — 2026년 4분기 */
-export const BASE_RATE = 4.12;
+/** 기준금리 — 기본값은 web/data/calc-rules.json, 화면은 DB 규칙(fundsWithRules)을 쓴다 */
+export const BASE_RATE = DEFAULT_CALC_RULES.funds.baseRate;
 
 /** 기업당 한도 (공고 공통사항) */
-export const COMPANY_LIMIT = {
-  working: "운전자금 5억원",
-  withFacility: "시설자금 포함 10억원",
-  note: "소진공 정책자금 대출잔액과 신규 대출예정액을 합산한 기업당 한도입니다. 긴급경영안정자금은 이 한도와 별도로 운용됩니다.",
-};
+export const COMPANY_LIMIT = DEFAULT_CALC_RULES.funds.companyLimit;
 
 /** 우대금리 5유형 — 합계 최대 0.8%p, 같은 유형은 한 번만, 고정금리 상품에는 적용되지 않는다 */
-export const PREFERENTIALS = [
-  { id: "policy", label: "정책 우대", detail: "소진공·은행권 컨설팅 수료, 제로페이·디지털 온누리상품권 가맹점", rate: 0.1 },
-  { id: "care", label: "정책 배려", detail: "여성기업, 장애인기업, 일회용품 사용규제 적응 우수기업", rate: 0.1 },
-  { id: "safety", label: "사회안전망", detail: "자영업자 고용보험, 전통시장 화재공제, 풍수해보험, 노란우산공제", rate: 0.1 },
-  { id: "faithful", label: "성실상환", detail: "소진공 직접대출을 최근 3년 이내 연속 10일 이상 연체 없이 상환 중이거나 완제", rate: 0.3 },
-  { id: "region", label: "지역 격차해소", detail: "비수도권 소재(수도권 내 인구감소지역 포함)", rate: 0.2 },
-] as const;
+export const PREFERENTIALS = DEFAULT_CALC_RULES.funds.preferentials;
 
-export const MAX_PREFERENTIAL_RATE = 0.8;
+export const MAX_PREFERENTIAL_RATE = DEFAULT_CALC_RULES.funds.maxPreferentialRate;
 
 export const FUNDS: FundProduct[] = [
   // ── 직접대출 ──────────────────────────────────────────────
@@ -379,6 +370,29 @@ export const FUND_GROUPS: FundGroup[] = ["성장기반자금", "일반경영안�
 
 export function fundById(id: string): FundProduct | undefined {
   return FUNDS.find((f) => f.id === id);
+}
+
+/**
+ * DB 규칙(FundsRules)을 상품표에 반영한다 — 금리·가산금리·한도·기간·상환방식만 id 로 갈아 끼운다.
+ * 이름·대상·주의 문구는 그대로 둔다(분기마다 바뀌지 않는다). 표에 없는 id 는 기본값을 쓴다.
+ */
+export function fundsWithRules(rules: FundsRules = DEFAULT_CALC_RULES.funds): FundProduct[] {
+  const byId = new Map(rules.products.map((item) => [item.id, item]));
+  return FUNDS.map((fund) => {
+    const override = byId.get(fund.id);
+    if (!override) return fund;
+    return {
+      ...fund,
+      rate: override.rate,
+      baseRate: override.baseRate,
+      spread: override.spread,
+      rateType: override.rateType,
+      limitAnnualManwon: override.limitAnnualManwon,
+      limitText: override.limitText,
+      termText: override.termText,
+      repayText: override.repayText,
+    };
+  });
 }
 
 /** 우대금리를 모두 받았을 때의 금리(%) — 고정금리 상품은 그대로 */

@@ -3,6 +3,10 @@ import AdGate from "@/components/AdGate";
 import Link from "next/link";
 import RefinanceCalculator from "@/components/RefinanceCalculator";
 import { SITE_URL } from "@/lib/site";
+import { loadCalcRule } from "@/lib/calc-config";
+
+// 대환대출 금리는 Supabase biz_calc_rules(slug='refinance')에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "대환대출 절감 계산기 — 4.50%로 갈아타면 얼마 아끼나",
@@ -11,7 +15,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/calculator/refinance" },
 };
 
-export default function RefinancePage() {
+export default async function RefinancePage() {
+  const rules = await loadCalcRule("refinance");
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
@@ -29,12 +35,12 @@ export default function RefinancePage() {
       <p className="eyebrow">계산기</p>
       <h1 className="mt-2 text-[clamp(1.6rem,3.4vw,2.1rem)] font-extrabold tracking-[-0.04em]">대환대출 절감 계산기</h1>
       <p className="lead mt-3">
-        지금 갚고 있는 고금리 대출과 4.50% 정책 대환대출을 같은 기간으로 비교합니다. 월 납부액과 총 이자가 얼마나 줄어드는지,
+        지금 갚고 있는 고금리 대출과 {rules.rate}% 정책 대환대출을 같은 기간으로 비교합니다. 월 납부액과 총 이자가 얼마나 줄어드는지,
         중도상환수수료까지 넣어 순이익을 계산하세요.
       </p>
 
       <section className="mt-7">
-        <RefinanceCalculator />
+        <RefinanceCalculator rules={rules} />
       </section>
 
       {/* 결과를 본 뒤 — 해설로 넘어가는 자리 */}
