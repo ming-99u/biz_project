@@ -144,7 +144,6 @@ export default async function AdminHome() {
               label="해설 반영"
               value={fmt(o.programs.withGuide)}
               sub={`한도 문구 ${fmt(o.programs.withLimit)}건`}
-              href="/admin/analytics"
             />
           </div>
 
