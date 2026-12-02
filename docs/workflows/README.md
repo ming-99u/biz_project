@@ -24,6 +24,8 @@
 | `BIZINFO_API_KEY` | 기업마당 키(6자리) | 수집을 건너뜀 |
 | `GOV_API_KEY` (선택) | K-Startup 까지 받을 때 | — |
 | `AUTH_SECRET` (선택) | 긴 임의 문자열 | 첫 배포 때 한 번 만들어 Worker 에만 넣음 |
+| `GA_PROPERTY_ID` (선택) | GA4 속성 ID(숫자) — 운영자 방문 통계 | `/admin/analytics` 에 숫자가 안 나옴 |
+| `GA_SERVICE_ACCOUNT_JSON` (선택) | GA4 서비스 계정 키 JSON 통째로(또는 base64) | 같은 칸이 '연결 전' 안내만 보여 줌 |
 
 값이 없는 단계는 **건너뜁니다**(빨간 X 가 아니라 안내만 남습니다). 넣은 뒤 Actions → Run workflow.
 Supabase 주소는 gov_project 프로젝트 주소가 기본값이라 따로 넣지 않아도 됩니다
@@ -34,6 +36,7 @@ Supabase 주소는 gov_project 프로젝트 주소가 기본값이라 따로 넣
 - `NEXT_PUBLIC_SITE_URL` — 기본값은 실제로 열리는 `https://biz-project.bokji-alimi.workers.dev`. 도메인을 붙이면 그 주소로 바꿉니다.
 - `NEXT_PUBLIC_OPERATOR_NAME`(기본 `비즈모아`), `NEXT_PUBLIC_CONTACT_EMAIL`
 - `NEXT_PUBLIC_ADSENSE_CLIENT`, `NEXT_PUBLIC_ADSENSE_PUB_ID` (애드센스 승인 뒤)
+- `NEXT_PUBLIC_GA_ID` — GA4 측정 ID(`G-…`). **운영(main) 빌드에만** 넣어 미리보기 방문이 통계에 섞이지 않게 한다
 - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, `NEXT_PUBLIC_NAVER_SITE_VERIFICATION` (서치콘솔, 선택)
 
 ## Cloudflare 화면에서 따로 할 일이 없습니다

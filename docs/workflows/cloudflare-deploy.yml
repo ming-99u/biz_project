@@ -86,6 +86,8 @@ jobs:
           NEXT_PUBLIC_CONTACT_EMAIL: ${{ vars.NEXT_PUBLIC_CONTACT_EMAIL }}
           NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ${{ vars.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }}
           NEXT_PUBLIC_NAVER_SITE_VERIFICATION: ${{ vars.NEXT_PUBLIC_NAVER_SITE_VERIFICATION }}
+          # GA4 태그(NEXT_PUBLIC_GA_ID)는 운영(main) 빌드에만 — 미리보기 방문이 통계에 섞이지 않게 비운다
+          NEXT_PUBLIC_GA_ID: ${{ github.ref == 'refs/heads/main' && vars.NEXT_PUBLIC_GA_ID || '' }}
 
       - name: 배포
         if: steps.check.outputs.ready == 'true'
@@ -99,6 +101,9 @@ jobs:
         env:
           SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           AUTH_SECRET_VALUE: ${{ secrets.AUTH_SECRET }}
+          # GA4 조회 값(선택) — 운영자 방문 통계(/admin/analytics). 없으면 그 칸만 '연결 전' 안내
+          GA_PROPERTY_ID: ${{ secrets.GA_PROPERTY_ID }}
+          GA_SERVICE_ACCOUNT_JSON: ${{ secrets.GA_SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
           umask 077
@@ -119,6 +124,12 @@ jobs:
           elif os.environ.get("HAS_AUTH") != "yes":
               out["AUTH_SECRET"] = secrets.token_urlsafe(48)
               print("AUTH_SECRET 이 없어 새로 만들어 Worker 에 넣습니다(값은 출력하지 않습니다).")
+          if os.environ.get("GA_PROPERTY_ID"):
+              out["GA_PROPERTY_ID"] = os.environ["GA_PROPERTY_ID"].strip()
+          if os.environ.get("GA_SERVICE_ACCOUNT_JSON"):
+              out["GA_SERVICE_ACCOUNT_JSON"] = os.environ["GA_SERVICE_ACCOUNT_JSON"]
+          else:
+              print("::notice::GA_SERVICE_ACCOUNT_JSON 이 없어 방문 통계(/admin/analytics)는 '연결 전' 안내만 보입니다.")
           json.dump(out, open(sys.argv[1], "w"))
           print("넣을 비밀값:", ", ".join(sorted(out)))
           PY
