@@ -57,6 +57,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._handle("GET")
 
+    def do_PATCH(self):
+        self._handle("PATCH")
+
 
 class SupabaseTest(unittest.TestCase):
     @classmethod
@@ -106,6 +109,36 @@ class SupabaseTest(unittest.TestCase):
         Handler.reply["biz_collect_runs"] = (500, {"message": "boom"})
         self.db.log_run({"source": "bizinfo", "ok": True})  # 예외 없이 끝나야 한다
         self.assertEqual(Handler.calls[0]["method"], "POST")
+
+    def test_existing_ids_reads_only_asked_ids(self):
+        Handler.reply["biz_programs"] = (200, [{"id": "bizinfo:A"}])
+        found = self.db.existing_ids(["bizinfo:A", "bizinfo:B"])
+        self.assertEqual(found, {"bizinfo:A"})
+        self.assertIn("id=in.", Handler.calls[0]["path"])
+        self.assertIn("bizinfo%3AA", Handler.calls[0]["path"])
+        self.assertIn("bizinfo%3AB", Handler.calls[0]["path"])
+
+    def test_count_created_since_reads_created_at(self):
+        Handler.reply["biz_programs"] = (200, [{"id": "bizinfo:A"}, {"id": "bizinfo:B"}])
+        self.assertEqual(self.db.count_created_since("2026-12-01T15:00:00+00:00"), 2)
+        self.assertIn("created_at=gte.", Handler.calls[0]["path"])
+
+    def test_expire_programs_patches_past_end_only(self):
+        Handler.reply["biz_programs"] = (200, [{"id": "bizinfo:A"}, {"id": "bizinfo:B"}])
+        count = self.db.expire_programs("2026-12-02")
+        self.assertEqual(count, 2)
+        get_call, patch_call = Handler.calls[0], Handler.calls[1]
+        self.assertEqual(get_call["method"], "GET")
+        self.assertIn("apply_end=lt.2026-12-02", get_call["path"])
+        self.assertIn("status=neq.closed", get_call["path"])
+        self.assertEqual(patch_call["method"], "PATCH")
+        self.assertIn("apply_end=lt.2026-12-02", patch_call["path"])
+        self.assertEqual(patch_call["body"], {"status": "closed"})
+
+    def test_expire_programs_dry_run_does_not_patch(self):
+        Handler.reply["biz_programs"] = (200, [{"id": "bizinfo:A"}])
+        self.assertEqual(self.db.expire_programs("2026-12-02", dry_run=True), 1)
+        self.assertEqual([call["method"] for call in Handler.calls], ["GET"])
 
     def test_from_env_requires_both(self):
         with unittest.mock.patch.dict(

@@ -47,7 +47,9 @@ export default async function ProgramsPage({ searchParams }: PageProps) {
   return (
     <div className="shell py-10">
       <p className="eyebrow">지원사업 공고</p>
-      <h1 className="mt-2 text-[clamp(1.6rem,3.4vw,2.1rem)] font-extrabold tracking-[-0.04em]">지금 접수 중인 공고</h1>
+      <h1 className="mt-2 text-[clamp(1.6rem,3.4vw,2.1rem)] font-extrabold tracking-[-0.04em]">
+        {params.status === "closed" ? "마감된 공고" : "지금 접수 중인 공고"}
+      </h1>
       <p className="lead mt-3">
         기업마당 공개 API 에서 받은 공고 {all.length}건입니다. 지원사업 목록은 다른 곳에도 많으니, 조건이 맞는지와 얼마를 빌릴 수 있는지는{" "}
         <Link href="/me" className="font-bold text-[var(--accent-dark)] underline">자가진단</Link>으로 확인하세요.
@@ -101,6 +103,7 @@ export default async function ProgramsPage({ searchParams }: PageProps) {
             { value: undefined, label: "전체" },
             { value: "open", label: "접수중" },
             { value: "soon", label: "마감임박" },
+            { value: "closed", label: "마감" },
           ].map((item) => (
             <Link
               key={item.label}

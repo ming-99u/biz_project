@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
@@ -102,6 +104,127 @@ class RefineRowTest(unittest.TestCase):
         counts = pipeline.apply_refined(rows, None, dry_run=True)
         self.assertEqual(counts["uploaded"], 2)
         self.assertEqual(counts["errors"], 0)
+
+
+class ExpiryTest(unittest.TestCase):
+    """마감일이 지난 공고는 다시 공개하지 않고, 대기열에서도 뺐다."""
+
+    def test_apply_end_is_expired_only_after_the_day(self):
+        self.assertFalse(pipeline.is_expired(row("A", apply_end="2026-12-02"), dt.date(2026, 12, 2)), "마감일 당일은 접수 중")
+        self.assertTrue(pipeline.is_expired(row("A", apply_end="2026-12-01"), dt.date(2026, 12, 2)))
+        self.assertFalse(pipeline.is_expired(row("A", apply_end=None), dt.date(2026, 12, 2)), "기간 없는 공고는 그냥 둔다")
+
+    def test_expired_row_not_published_even_if_public_yesterday(self):
+        rows = pipeline.refine_items([row("A", apply_end="2026-12-01")])
+        public, pending = pipeline.split_for_publish(
+            rows, previously_public=["bizinfo:A"], today=dt.date(2026, 12, 2)
+        )
+        self.assertEqual(public, [])
+        self.assertEqual(len(pending), 1)
+
+    def test_live_row_still_published(self):
+        rows = pipeline.refine_items([row("A", apply_end="2026-12-20")])
+        public, pending = pipeline.split_for_publish(rows, previously_public=["bizinfo:A"], today=dt.date(2026, 12, 2))
+        self.assertEqual([item["source_id"] for item in public], ["A"])
+        self.assertEqual(pending, [])
+
+    def test_export_pending_skips_expired_even_if_status_open(self):
+        rows = [row("A", apply_end="2026-12-01", status="open"), row("B", apply_end="2026-12-20")]
+        picked = pipeline.export_pending(rows, limit=10, today=dt.date(2026, 12, 2))
+        self.assertEqual([item["source_id"] for item in picked], ["B"])
+
+    def test_expire_programs_uses_kst_today(self):
+        class FakeDb:
+            def __init__(self):
+                self.today = None
+
+            def expire_programs(self, today, *, dry_run=False):
+                self.today = today
+                return 3
+
+        db = FakeDb()
+        count = pipeline.expire_programs(db, now=dt.datetime(2026, 12, 2, 15, 30, tzinfo=dt.timezone.utc))
+        self.assertEqual(count, 3)
+        self.assertEqual(db.today, "2026-12-03", "UTC 15:30 은 KST 다음 날 00:30")
+
+
+class FakeDb:
+    """하루 신규 상한을 세는 데 필요한 만큼만 흔내 낸 Supabase."""
+
+    def __init__(self, existing: tuple[str, ...] = (), created_today: int = 0):
+        self.existing = set(existing)
+        self.created_today = created_today
+        self.upserts: list[str] = []
+        self.since: str | None = None
+
+    def existing_ids(self, ids):
+        return {item for item in ids if item in self.existing}
+
+    def count_created_since(self, since):
+        self.since = since
+        return self.created_today
+
+    def upsert_program(self, payload):
+        self.upserts.append(payload["id"])
+        if payload["id"] in self.existing:
+            return "updated"
+        self.existing.add(payload["id"])
+        self.created_today += 1
+        return "inserted"
+
+    def apply_refined(self, payload):
+        return "applied"
+
+
+class DailyCapTest(unittest.TestCase):
+    """하루 새로 공개하는 공고 수 상한(기본 30) — 기존 글 갱신은 상한과 무관하다."""
+
+    def setUp(self):
+        patcher = mock.patch("biz_data.pipeline.reviews.sync_community_summary", return_value={})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def rows(self, count: int):
+        return pipeline.refine_items([row(f"P{i}") for i in range(count)])
+
+    def test_inserts_only_up_to_limit(self):
+        db = FakeDb()
+        counts = pipeline.apply_refined(self.rows(5), db, max_new=2)
+        self.assertEqual(counts["inserted"], 2)
+        self.assertEqual(counts["deferred"], 3)
+        self.assertEqual(counts["uploaded"], 2)
+        self.assertEqual(len(db.upserts), 2)
+
+    def test_counts_what_was_already_published_today(self):
+        db = FakeDb(created_today=29)
+        counts = pipeline.apply_refined(self.rows(5), db, max_new=30)
+        self.assertEqual(counts["inserted"], 1)
+        self.assertEqual(counts["deferred"], 4)
+        self.assertTrue(str(db.since).endswith("T15:00:00+00:00"), "KST 자정은 UTC 15:00")
+
+    def test_existing_rows_still_updated_when_cap_is_spent(self):
+        rows = pipeline.refine_items([row("OLD1"), row("OLD2"), row("NEW")])
+        db = FakeDb(existing=("bizinfo:OLD1", "bizinfo:OLD2"), created_today=30)
+        counts = pipeline.apply_refined(rows, db, max_new=30)
+        self.assertEqual(counts["inserted"], 0)
+        self.assertEqual(counts["deferred"], 1)
+        self.assertEqual(counts["uploaded"], 2)
+        self.assertEqual(db.upserts, ["bizinfo:OLD1", "bizinfo:OLD2"])
+
+    def test_zero_disables_cap(self):
+        db = FakeDb()
+        counts = pipeline.apply_refined(self.rows(4), db, max_new=0)
+        self.assertEqual(counts["inserted"], 4)
+        self.assertEqual(counts["deferred"], 0)
+
+    def test_dry_run_without_db_previews_cap(self):
+        counts = pipeline.apply_refined(self.rows(5), None, dry_run=True, max_new=3)
+        self.assertEqual(counts["inserted"], 3)
+        self.assertEqual(counts["deferred"], 2)
+
+    def test_day_start_is_kst_midnight_in_utc(self):
+        start = pipeline.kst_day_start_utc(dt.datetime(2026, 12, 2, 1, 0, tzinfo=dt.timezone.utc))
+        self.assertEqual(start, "2026-12-01T15:00:00+00:00")
 
 
 class MergeTest(unittest.TestCase):

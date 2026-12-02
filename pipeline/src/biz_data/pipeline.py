@@ -15,12 +15,19 @@ import datetime as dt
 import json
 from pathlib import Path
 from typing import Any, Iterable
+from zoneinfo import ZoneInfo
 
 from . import quality, refine, reviews
 from .models import NormalizedProgram
 from .supabase import Supabase
 
 QUEUE_VERSION = 1
+
+# 날짜 계산은 한국 시간 기준 — 사이트·사용자가 보는 날짜와 맞춘다
+KST = ZoneInfo("Asia/Seoul")
+
+# 하루에 새로 공개(DB 에 insert)하는 공고 수 상한 — 대량 발행 대신 매일 조금씩 쌓는다(2026-12-02)
+DAILY_NEW_LIMIT = 30
 
 QUEUE_FIELDS = (
     "id",
@@ -79,6 +86,36 @@ def write_rows(path: str | Path, rows: list[dict[str, Any]], *, queue: bool = Fa
     target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def now_kst(now: dt.datetime | None = None) -> dt.datetime:
+    """지금(한국 시간). 테스트에서 시각을 고정하려고 인자를 받는다."""
+    moment = now or dt.datetime.now(dt.timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=dt.timezone.utc)
+    return moment.astimezone(KST)
+
+
+def today_kst(now: dt.datetime | None = None) -> dt.date:
+    return now_kst(now).date()
+
+
+def kst_day_start_utc(now: dt.datetime | None = None) -> str:
+    """오늘(KST) 0시를 UTC ISO 로 — DB created_at 비교용."""
+    start = now_kst(now).replace(hour=0, minute=0, second=0, microsecond=0)
+    return start.astimezone(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def is_expired(row: dict[str, Any], today: dt.date | None = None) -> bool:
+    """마감일(apply_end)이 오늘(KST)보다 앞섰나 — 마감일 당일은 아직 접수 중으로 본다."""
+    end = str(row.get("apply_end") or "").strip()
+    if not end:
+        return False
+    try:
+        end_date = dt.date.fromisoformat(end)
+    except ValueError:
+        return False
+    return end_date < (today or today_kst())
+
+
 def row_to_program(row: dict[str, Any]) -> NormalizedProgram:
     """스냅샷·DB 행 → NormalizedProgram (첨부 내려받기·해시 계산을 다시 쓰기 위해)."""
     return NormalizedProgram(
@@ -131,12 +168,14 @@ def export_pending(
     limit: int = 30,
     skip_closed: bool = True,
     only_missing: bool = True,
+    today: dt.date | None = None,
 ) -> list[dict[str, Any]]:
     picked: list[dict[str, Any]] = []
     for row in rows:
         if not row.get("id"):
             continue
-        if skip_closed and str(row.get("status")) == "closed":
+        # DB 의 status 는 수집 때만 갱신되므로, 마감일로도 한 번 더 거른다
+        if skip_closed and (str(row.get("status")) == "closed" or is_expired(row, today)):
             continue
         if only_missing and not needs_refine(row):
             continue
@@ -189,6 +228,7 @@ def split_for_publish(
     rows: Iterable[dict[str, Any]],
     *,
     previously_public: Iterable[str] = (),
+    today: dt.date | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """행을 '지금 공개할 것'과 '가공이 더 필요한 것'으로 나눈다.
 
@@ -203,7 +243,10 @@ def split_for_publish(
     public: list[dict[str, Any]] = []
     pending: list[dict[str, Any]] = []
     for row in rows:
-        if quality.publishable(row.get("guide")) or str(row.get("id") or "") in keep:
+        # 마감일이 지난 공고는 어제 공개됐더라도 다시 공개하지 않는다(2026-12-02)
+        if is_expired(row, today):
+            pending.append(row)
+        elif quality.publishable(row.get("guide")) or str(row.get("id") or "") in keep:
             public.append(row)
         else:
             pending.append(row)
@@ -290,9 +333,38 @@ def refined_payload(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def apply_refined(rows: Iterable[dict[str, Any]], db: Supabase | None, *, dry_run: bool = False) -> dict[str, int]:
+def expire_programs(
+    db: Supabase,
+    *,
+    today: dt.date | None = None,
+    dry_run: bool = False,
+    now: dt.datetime | None = None,
+) -> int:
+    """마감일이 지난 공고를 내린다(status='closed') — 지우지 않으므로 모집 중인 공고는 그대로 쌓인다.
+
+    돌려주는 값: 내린(드라이런이면 내릴) 공고 수.
+    """
+    return db.expire_programs(str(today or today_kst(now)), dry_run=dry_run)
+
+
+def apply_refined(
+    rows: Iterable[dict[str, Any]],
+    db: Supabase | None,
+    *,
+    dry_run: bool = False,
+    max_new: int = DAILY_NEW_LIMIT,
+    now: dt.datetime | None = None,
+) -> dict[str, int]:
+    """가공 결과를 DB 에 반영한다.
+
+    max_new: 하루(KST) 새로 넣는 공고 수 상한. 이미 공개된 글의 갱신은 상한과 무관하게 반영하고,
+    상한을 넘은 새 공고는 다음 날로 미룬다(deferred) — 대량 발행 대신 매일 꾸준히 올린다.
+    0 이나 음수면 상한 없음.
+    """
     counts = {
         "uploaded": 0,
+        "inserted": 0,
+        "deferred": 0,
         "refined": 0,
         "stale": 0,
         "missing": 0,
@@ -303,23 +375,47 @@ def apply_refined(rows: Iterable[dict[str, Any]], db: Supabase | None, *, dry_ru
         "posts_hidden": 0,
         "posts_skipped": 0,
     }
+    rows = [row for row in rows if row.get("id")]
+
+    # 오늘 이미 넣은 공고 수를 빼서 남은 몫을 구한다(하루에 여러 번 돌아도 상한을 넘지 않게)
+    existing: set[str] = set()
+    remaining: int | None = None
+    if max_new > 0:
+        if db is not None and not dry_run:
+            existing = db.existing_ids([str(row.get("id")) for row in rows])
+            remaining = max(0, max_new - db.count_created_since(kst_day_start_utc(now)))
+        else:
+            remaining = max_new
+
     for row in rows:
         # 검증을 통과하지 못한 해설은 DB 에 쓰지 않는다 — DB 가 공개 원본이므로 여기서 막으면 공개도 막힌다
         if not quality.publishable(row.get("guide")):
             counts["rejected"] += 1
             continue
+        is_new = str(row.get("id")) not in existing
+        if is_new and remaining is not None and remaining <= 0:
+            counts["deferred"] += 1
+            continue
         if dry_run or db is None:
             counts["uploaded"] += 1
             counts["refined"] += 1
+            if is_new:
+                counts["inserted"] += 1
+                if remaining is not None:
+                    remaining -= 1
             continue
         try:
-            db.upsert_program(upsert_payload(row))
-            result = db.apply_refined(refined_payload(row))
+            result = db.upsert_program(upsert_payload(row))
+            applied = db.apply_refined(refined_payload(row))
         except Exception:  # noqa: BLE001 - 호출부에서 요약해 보고한다
             counts["errors"] += 1
             continue
         counts["uploaded"] += 1
-        if result == "applied":
+        if result == "inserted":
+            counts["inserted"] += 1
+            if remaining is not None:
+                remaining = max(0, remaining - 1)
+        if applied == "applied":
             counts["refined"] += 1
             # 해설의 웹 후기를 후기 게시판에도 후기별로 올린다(003 전 DB 면 건너뜀) — 해설 저장은 이미 끝났다
             synced = reviews.sync_community_summary(
@@ -334,7 +430,7 @@ def apply_refined(rows: Iterable[dict[str, Any]], db: Supabase | None, *, dry_ru
             counts["posts_hidden"] += int(synced.get("hidden") or 0)
             if synced.get("skipped"):
                 counts["posts_skipped"] += 1
-        elif result == "stale":
+        elif applied == "stale":
             counts["stale"] += 1
         else:
             counts["missing"] += 1
