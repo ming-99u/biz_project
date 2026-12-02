@@ -6,6 +6,7 @@ import AstryxProviders from "@/components/AstryxProviders";
 import NavBar from "@/components/NavBar";
 import FloatingNav from "@/components/FloatingNav";
 import AdSenseScript from "@/components/AdSenseScript";
+import Analytics from "@/components/Analytics";
 import { SITE_DESCRIPTION, SITE_MARK, SITE_NAME, SITE_TAGLINE, SITE_URL, TRUST_PAGES, ADSENSE_CLIENT, FUNDS_CHECKED } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -73,12 +74,21 @@ const SITE_JSON_LD = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // GA4 는 운영 배포에서만 — 미리보기·로컬 방문이 통계에 섞이지 않게 (로컬 확인: web/.env.local 에 GA_DEBUG=1)
+  // Cloudflare: VERCEL_ENV 가 없으므로 NODE_ENV 로 판단하고, GA ID 는 운영(main) 빌드에만 넣는다
+  // (cloudflare-deploy.yml — main 이 아닌 브랜치는 NEXT_PUBLIC_GA_ID 를 비운다). next dev 는 끔
+  const vercelEnv = process.env.VERCEL_ENV;
+  const gaOn = vercelEnv ? vercelEnv === "production" : process.env.NODE_ENV === "production";
+  const gaId = gaOn || process.env.GA_DEBUG === "1" ? process.env.NEXT_PUBLIC_GA_ID : undefined;
+
   return (
     <html lang="ko">
       <head>
         <meta name="google-adsense-account" content={ADSENSE_CLIENT || undefined} />
         {/* 애드센스 스크립트는 광고 지면이 있는 경로에서만 — 로그인·진단·약관 화면에는 싣지 않는다 */}
         <AdSenseScript clientId={ADSENSE_CLIENT} />
+        {/* GA4 — 측정 ID 가 있을 때만. 화면 이동마다 page_type(lib/page-type.ts)을 붙여 보낸다 */}
+        {gaId && <Analytics gaId={gaId} />}
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
