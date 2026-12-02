@@ -1,0 +1,77 @@
+/**
+ * 운영자 화면 숫자 — 공고 목록을 세는 순수 함수.
+ *
+ * lib/admin-overview.ts 가 DB(`biz_*`)에서 읽은 줄을 여기로 넘겨 숫자로 만든다.
+ * 이 파일은 DB·Next 없이 돌아간다 — tests/admin-overview.test.cjs 가 그대로 불러 검사한다.
+ *
+ * 상태(접수중·마감)는 DB `status` 칸이 아니라 **날짜로 다시 계산**한다. 파이프라인이 마감 공고를
+ * 내려도 status 칸이 늦게 따라오기 때문에 화면과 같은 규칙(lib/programs.ts statusOf)을 쓴다.
+ */
+import { statusOf, todayKst, type Program } from "./programs";
+
+/** 공고 한 줄 — 무거운 칸(attachment_text·guide·extra)은 빼고 운영자 화면에 필요한 것만 */
+export interface AdminProgramRow {
+  id: string;
+  name: string | null;
+  category: string | null;
+  apply_start: string | null;
+  apply_end: string | null;
+  views: number | null;
+  attachments: { name?: string; url?: string }[] | null;
+  attachment_summary: string | null;
+  limit_text: string | null;
+  refined_at: string | null;
+  updated_at: string | null;
+}
+
+export interface ProgramStats {
+  total: number;
+  open: number;
+  soon: number;
+  closed: number;
+  unknown: number;
+  /** 첨부 파일이 1개 이상 달린 공고 */
+  withAttachment: number;
+  /** 해설(2차 가공)이 반영된 공고 — refined_at 또는 attachment_summary 가 있는 것 */
+  withGuide: number;
+  /** 지원 한도 문구(limit_text)가 있는 공고 */
+  withLimit: number;
+  /** 분야별 공고 수 — 빈 분야는 "(미분류)". 많은 분야부터 */
+  byCategory: Record<string, number>;
+}
+
+export const UNCATEGORIZED = "(미분류)";
+
+/** 오늘 날짜(한국) — 테스트가 날짜를 고정할 수 있게 인자로 받는다 */
+export function summarizePrograms(rows: AdminProgramRow[], today = todayKst()): ProgramStats {
+  const stats: ProgramStats = {
+    total: 0,
+    open: 0,
+    soon: 0,
+    closed: 0,
+    unknown: 0,
+    withAttachment: 0,
+    withGuide: 0,
+    withLimit: 0,
+    byCategory: {},
+  };
+  for (const row of rows) {
+    stats.total += 1;
+    const state = statusOf({ apply_start: row.apply_start, apply_end: row.apply_end } as unknown as Program, today);
+    stats[state] += 1;
+    if (Array.isArray(row.attachments) && row.attachments.length > 0) stats.withAttachment += 1;
+    if (row.refined_at || row.attachment_summary) stats.withGuide += 1;
+    if (row.limit_text) stats.withLimit += 1;
+    const category = (row.category || "").trim() || UNCATEGORIZED;
+    stats.byCategory[category] = (stats.byCategory[category] ?? 0) + 1;
+  }
+  stats.byCategory = Object.fromEntries(
+    Object.entries(stats.byCategory).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko")),
+  );
+  return stats;
+}
+
+/** 분야별 목록에서 "(미분류)" 는 목록 링크를 만들 수 없다 — 화면이 그 판단에 쓴다 */
+export function categoryHref(category: string): string {
+  return category === UNCATEGORIZED ? "/programs" : `/programs?category=${encodeURIComponent(category)}`;
+}
