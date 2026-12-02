@@ -41,9 +41,8 @@ export const metadata: Metadata = {
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }], shortcut: "/icon.svg" },
   verification: {
     ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION && { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }),
-    ...(process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION && {
-      other: { "naver-site-verification": process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION },
-    }),
+    // 네이버 소유확인 토큰은 공개돼도 무해하다 — 기본값을 이 사이트 것으로 박아 두고, 배포 환경변수가 있으면 그 값이 우선
+    other: { "naver-site-verification": process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION || "3453958cfaeec3deaec10c77bd6db2d81a2ece69" },
   },
 };
 
