@@ -31,15 +31,43 @@ export default async function RefinancePage({ searchParams }: { searchParams: Pr
     limit: 4,
   });
 
+  // 자주 묻는 질문 — 상환 계산기와 같이 화면과 FAQPage 구조화 데이터가 같은 배열을 쓴다 (2026-12-02 추가: 이 계산기만 FAQ 가 없었다)
+  const FAQ = [
+    {
+      q: "어떤 대출을 대환할 수 있나요?",
+      a: `은행·저축은행·카드사 등에서 받은 고금리 사업자 대출을 정책 대환대출(연 ${rules.rate}% 고정)로 바꾸는 상품입니다. 실제 대상·한도·접수 기간은 소상공인시장진흥공단의 분기별 대환대출 공고에서 정해지므로, 신청 전에 공고의 자격 요건을 확인하세요.`,
+    },
+    {
+      q: "중도상환수수료는 어떻게 계산하나요?",
+      a: "이 계산기는 대출 잔액에 수수료율을 곱한 값을 넣습니다(수수료 = 잔액 × 수수료율). 실제 중도상환수수료는 남은 기간에 비례해 깎이는 경우가 많아, 여기 나온 금액은 낼 수 있는 최대치로 보세요. 정확한 금액은 기존 대출을 받은 금융기관에 문의해야 합니다.",
+    },
+    {
+      q: "수수료 회수 개월은 무슨 뜻인가요?",
+      a: "대환으로 매달 아끼는 금액이 중도상환수수료를 메우는 데 걸리는 기간입니다. 수수료가 0원이면 바로 이득이고, 남은 만기가 회수 개월보다 짧으면 수수료를 다 회수하기 전에 대출이 끝납니다.",
+    },
+  ];
+
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: "대환대출 절감 계산기",
-    applicationCategory: "FinanceApplication",
-    operatingSystem: "Web",
-    url: `${SITE_URL}/calculator/refinance`,
-    description: "고금리 대출을 정책 대환대출로 바꿨을 때의 이자 절감액을 계산합니다.",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "KRW" },
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        name: "대환대출 절감 계산기",
+        applicationCategory: "FinanceApplication",
+        operatingSystem: "Web",
+        url: `${SITE_URL}/calculator/refinance`,
+        description: "고금리 대출을 정책 대환대출로 바꿨을 때의 이자 절감액을 계산합니다.",
+        offers: { "@type": "Offer", price: "0", priceCurrency: "KRW" },
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: FAQ.map((item) => ({
+          "@type": "Question",
+          name: item.q,
+          acceptedAnswer: { "@type": "Answer", text: item.a },
+        })),
+      },
+    ],
   };
 
   return (
@@ -85,6 +113,18 @@ export default async function RefinancePage({ searchParams }: { searchParams: Pr
         <p className="mt-2 text-[12.5px] text-[var(--text-subtle)]">
           대환은 새 대출로 기존 대출을 먼저 갚는 구조라, 기존 대출의 중도상환수수료와 대환 가능 여부를 은행에 먼저 확인해야 합니다.
         </p>
+      </section>
+
+      <section className="mt-12">
+        <h2 className="text-[18px] font-extrabold">자주 묻는 질문</h2>
+        <dl className="mt-3 space-y-3">
+          {FAQ.map((item) => (
+            <div key={item.q} className="card border border-[var(--border)] p-4">
+              <dt className="text-[14px] font-bold">{item.q}</dt>
+              <dd className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--text-muted)]">{item.a}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <div className="mt-8 flex flex-wrap gap-2">
