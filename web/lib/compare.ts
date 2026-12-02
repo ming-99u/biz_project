@@ -131,7 +131,7 @@ function refinanceGuide(ctx: CompareContext): CompareGuide {
       { label: "금리", left: `연 ${ctx.refinanceRate}% 고정(${ctx.refinanceYear}년 기준)`, right: "신용도·은행별로 다름(대체로 연 6~12% 변동)" },
       { label: "대상", left: "중·저신용 소상공인의 은행권·비은행권 고금리 대출, 만기연장이 어려운 대출", right: "은행 자체 신용평가 통과 필요(연체·한도 영향)" },
       { label: "한도", left: "공고에서 확인(분기별 접수)", right: "기존 대출 잔액·신용도에 따라" },
-      { label: "중도상환수수료", left: "없는 것으로 안내(0으로 입력)", right: "상품별 0.5~1.5% 안팎" },
+      { label: "중도상환수수료", left: "없는 것으로 안내(0으로 입력)", right: "은행·상품마다 다름(남은 기간에 따라 줄어듦)" },
       { label: "신청 창구", left: "소상공인정책자금 온라인 접수(ols.semas.or.kr)", right: "거래 은행 창구·앱" },
       { label: "주의", left: "승인 전에 기존 대출을 먼저 갚으면 안 됩니다", right: "기존 대출 상환 후 새 대출 실행 순서" },
     ],

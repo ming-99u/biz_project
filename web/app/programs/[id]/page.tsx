@@ -122,7 +122,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <dl className="mt-2 grid gap-2 sm:grid-cols-3">
               <div className="stat-card">
                 <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 대상</dt>
-                <dd className="text-[14px] font-extrabold leading-snug">
+                <dd className="line-clamp-3 text-[14px] font-extrabold leading-snug">
                   {guide?.targets?.[0] || program.target || "공고문 확인"}
                 </dd>
               </div>
