@@ -1,0 +1,46 @@
+# 임시 워크플로 — 이미 DB(biz_programs)에 있는 공고의 요약·지원대상·신청방법에서
+# 원문 기호(☞·※·ㅇ)와 상투 문구를 걷어 낸다(PR #9 의 tidy-notices --push).
+# 실행이 끝나면 이 파일은 지운다.
+name: tmp-tidy-notices
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 시크릿 확인
+        id: check
+        env:
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::SUPABASE_SERVICE_ROLE_KEY 가 없습니다."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: tidy-notices --push
+        if: steps.check.outputs.ready == 'true'
+        env:
+          PYTHONPATH: src
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          python -m biz_data tidy-notices --push --show 5
