@@ -4,6 +4,7 @@ import Link from "next/link";
 import FundExplorer from "@/components/FundExplorer";
 import { fundsWithRules, rateText } from "@/lib/funds";
 import { loadCalcRules } from "@/lib/calc-config";
+import { fundFilterPrefill, type SearchParamsLike } from "@/lib/prefill";
 
 // 금리표·기준금리·우대금리는 Supabase biz_calc_rules 에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
 export const revalidate = 300;
@@ -15,8 +16,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/funds" },
 };
 
-export default async function FundsPage() {
+export default async function FundsPage({ searchParams }: { searchParams: Promise<SearchParamsLike> }) {
   const rules = await loadCalcRules();
+  const initial = fundFilterPrefill(await searchParams);
   const funds = rules.funds;
   const products = fundsWithRules(funds);
   const general = products.find((f) => f.id === rules.repay.defaultFundId);
@@ -54,7 +56,7 @@ export default async function FundsPage() {
       </p>
 
       <section className="mt-7">
-        <FundExplorer products={products} maxPreferentialRate={funds.maxPreferentialRate} />
+        <FundExplorer products={products} maxPreferentialRate={funds.maxPreferentialRate} initial={initial} />
       </section>
 
       <section className="mt-10 grid gap-4 md:grid-cols-2">

@@ -1,10 +1,15 @@
 import { getPrograms, statusOf, periodText, todayKst } from "@/lib/programs";
 import { FUNDS } from "@/lib/funds";
+import { COMPARE_SLUGS } from "@/lib/compare";
+import { INDEXNOW_KEY } from "@/lib/indexnow";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, plainTextForLlms } from "@/lib/site";
 
 /**
  * /llms.txt — AI 검색(ChatGPT·Claude·Perplexity 등)이 사이트 구조를 빠르게 파악하도록 하는 안내문.
  * llmstxt.org 형식. 공고 목록은 저장소 스냅샷(또는 DB)에서 읽는다.
+ *
+ * 2026-12-02 보강: 계산기 URL 파라미터 예시(에이전트가 조건을 담은 링크를 만들 수 있게),
+ * 정적 조견표가 있는 페이지 명시, 비교 가이드 3편, 서식 다운로드 규칙.
  */
 export const revalidate = 3600;
 
@@ -24,12 +29,39 @@ export async function GET() {
     "## 주요 페이지",
     "",
     `- [홈](${SITE_URL}/): 정책자금 금리 비교·상환 계산·지원사업 공고 입구`,
-    `- [자금 금리 비교](${SITE_URL}/funds): 소상공인 정책자금 ${FUNDS.length}개 상품의 기준금리·가산금리·한도·상환방식`,
+    `- [자금 금리 비교](${SITE_URL}/funds): 소상공인 정책자금 ${FUNDS.length}개 상품의 기준금리·가산금리·한도·상환방식 (표가 HTML 로 렌더링됨)`,
     `- [상환 계산기](${SITE_URL}/calculator/repay): 5년·거치 2년·원금 70% 3개월 분할·30% 만기 구조로 월 납부액·총 이자 계산`,
     `- [대환 절감 계산기](${SITE_URL}/calculator/refinance): 고금리 대출을 정책 대환으로 바꿀 때의 이자 절감·손익분기`,
     `- [3분 자가진단](${SITE_URL}/me): 업종·업력·매출·근로자·신용점수로 상품별 조건 충족·확인 필요·제외 사유`,
     `- [지원사업 공고](${SITE_URL}/programs): 분야·지역·마감일로 찾는 소상공인 지원사업`,
+    `- [비교 가이드](${SITE_URL}/compare): 상황별 비교 글 ${COMPARE_SLUGS.length}편 (아래 목록)`,
     `- [후기·건의 게시판](${SITE_URL}/community): 신청 경험·꿀팁과 잘못된 정보 제보`,
+    "",
+    "## 계산기 URL 파라미터 (조건을 담은 링크 만들기)",
+    "",
+    "계산기·자가진단은 URL 쿼리로 입력값을 미리 채울 수 있습니다. 사용자 조건을 알고 있다면 값을 담아 링크하세요.",
+    `- 상환 계산기: ${SITE_URL}/calculator/repay?principal=50000000&rate=4.72&grace=2&term=3&method=split70&fee=0.5`,
+    "  - principal 대출금(원, 100만~100억) · rate 연금리(%, 0~30) · grace 거치기간(년) · term 상환기간(년)",
+    "  - method: split70(소진공 표준) | equal-payment(원리금균등) | equal-principal(원금균등) · fee 보증료율(%)",
+    `- 대환 절감 계산기: ${SITE_URL}/calculator/refinance?balance=50000000&oldRate=9.5&years=5&newRate=4.5&fee=0`,
+    "  - balance 남은 잔액(원) · oldRate 기존 금리(%) · years 남은 기간(년) · newRate 대환 금리(%) · fee 중도상환수수료율(%)",
+    `- 3분 자가진단: ${SITE_URL}/me?type=retail&years=5&age=45&revenue=80000000&employees=2&credit=850&region=수도권&flags=woman`,
+    "  - type: manufacturing | construction | transport | mining | retail | food | service | beauty | realestate | finance | professional | leisure | other",
+    "  - region: 수도권 | 비수도권 · credit NCB 신용점수(1~1000)",
+    "  - flags(콤마): woman · disability · youthWorker · creditEducation · highRateLoan · rehab · growth · disaster · homeplus · geoje · taxDelinquency · closed",
+    `- 금리 비교표 필터: ${SITE_URL}/funds?channel=대리대출&group=일반경영안정자금&sort=rate&prefer=1&q=청년`,
+    "",
+    "## 계산기 페이지의 정적 표",
+    "",
+    "계산기 페이지의 초기 HTML 에는 대표 조건의 표가 그대로 들어 있어, 브라우저 없이도 숫자를 읽고 인용할 수 있습니다.",
+    "- /calculator/repay — 대출금(3천만·5천만·1억원) × 금리별 월 평균 납부액·총 이자",
+    "- /calculator/refinance — 잔액 × 기존 금리(7·9.5·12%)별 5년 총 이자 절감액",
+    "- /me — 정책자금 18개 상품의 적용금리·한도·기간 표",
+    "",
+    `## 비교 가이드`,
+    "",
+    "상황별 비교 글 — 표와 숫자가 HTML 로 렌더링되어 있습니다.",
+    ...COMPARE_SLUGS.map((slug) => `- [${SITE_URL}/compare/${slug}](${SITE_URL}/compare/${slug})`),
     "",
     "## 지원사업 공고",
     "",
@@ -41,9 +73,12 @@ export async function GET() {
     "",
     "## 서식 다운로드",
     "",
-    "공고 상세의 서식은 `/programs/{id}/download?i={번호}` 에서 파일 안내와 공식 원본 주소를 함께 제공합니다.",
+    "공고 상세의 서식은 `/programs/{id}/download?i={번호}` 에서 파일 정보·준비 서류·관련 공고와 함께 안내하고, 공식 원본 주소로 연결합니다.",
+    "파일을 복사해 두지 않으며, i 는 0~7 입니다.",
     "",
     `사이트맵: ${SITE_URL}/sitemap.xml`,
+    `IndexNow 키 파일: ${SITE_URL}/${INDEXNOW_KEY}.txt`,
+    "",
   ];
   return new Response(lines.join("\n"), {
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "s-maxage=3600, stale-while-revalidate=86400" },

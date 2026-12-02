@@ -53,6 +53,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const guide = guideOf(program);
   const reviews = reviewsOf(guide);
   const forms = formsOf(guide, program.attachments ?? []);
+  // 첨부 목록의 링크도 전용 다운로드 페이지를 거치게 한다 — 기업마당 파일 주소로 바로 내보내지 않는다(2026-12-02)
+  const formIndexOfUrl = new Map(forms.map((form, index) => [form.url, index]));
   const quotes = excerpt(program, 4);
   const related = (await getPrograms())
     .filter((item: Program) => item.id !== program.id && item.category === program.category)
@@ -110,9 +112,45 @@ export default async function ProgramDetailPage({ params }: PageProps) {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <div className="min-w-0">
+          {/*
+            핵심 3줄 — 대상·금액·마감을 광고·서식 버튼보다 먼저 둔다(2026-12-02).
+            외부 에이전트(ChatGPT·Claude)는 페이지 앞부분을 잘라 읽고 인용하므로, 첫 화면 맨 위에
+            숫자와 기간이 글로 있어야 "누가·얼마를·언제까지"가 그대로 전달된다.
+          */}
+          <section aria-labelledby="key-facts" className="rounded-[14px] border border-[var(--border)] p-3.5">
+            <h2 id="key-facts" className="text-[12px] font-bold text-[var(--text-subtle)]">핵심 요약</h2>
+            <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+              <div className="stat-card">
+                <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 대상</dt>
+                <dd className="text-[14px] font-extrabold leading-snug">
+                  {guide?.targets?.[0] || program.target || "공고문 확인"}
+                </dd>
+              </div>
+              <div className="stat-card">
+                <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 금액</dt>
+                <dd className="text-[14px] font-extrabold leading-snug">
+                  {guide?.limit_text || program.limit_text || "공고 확인"}
+                </dd>
+              </div>
+              <div className="stat-card">
+                <dt className="text-[12px] font-bold text-[var(--text-subtle)]">신청 마감</dt>
+                <dd className="text-[14px] font-extrabold leading-snug">
+                  {status === "closed"
+                    ? "마감"
+                    : status === "soon" && left !== null
+                      ? `${program.apply_end ?? "확인"} (D-${left})`
+                      : periodText(program)}
+                </dd>
+              </div>
+            </dl>
+            {guide?.rate_text ? (
+              <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">금리 {guide.rate_text}</p>
+            ) : null}
+          </section>
+
           {/* 서식·원문 — 이 공고로 실제로 해야 하는 일. 휴대폰 첫 화면 안에 들어오게 맨 위에 둔다 (2026-11-30) */}
           {forms.length > 0 ? (
-            <div className="mb-5 rounded-[14px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5">
+            <div className="mt-3 rounded-[14px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5">
               <p className="text-[13px] font-bold text-[var(--accent-dark)]">신청 서식 {forms.length}개</p>
               <p className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
                 서식을 먼저 받아 두면 신청할 때 빠릅니다. 파일마다 안내를 먼저 보여 드려요.
@@ -128,17 +166,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </div>
           ) : null}
 
-          {/* 핵심 정보 */}
-          <dl className="grid gap-2 sm:grid-cols-2">
-            <div className="stat-card">
-              <dt className="text-[12px] font-bold text-[var(--text-subtle)]">신청 기간</dt>
-              <dd className="text-[14px] font-extrabold">{periodText(program)}</dd>
-            </div>
-            <div className="stat-card">
-              <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 대상</dt>
-              <dd className="text-[14px] font-extrabold">{program.target || "공고문 확인"}</dd>
-            </div>
-          </dl>
+          {/* 핵심 정보 — 기간·대상은 위 핵심 요약에 이미 있다(중복 카드 제거, 2026-12-02) */}
 
           {/* 첫 광고 — 핵심 정보를 읽은 뒤. 서식 버튼과는 넉넉히 떨어져 있다 */}
           <AdGate surface="in-article" slot="post-top" />
@@ -273,21 +301,31 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <section className="mt-6">
               <h2 className="text-[16px] font-extrabold">공고문 첨부</h2>
               <ul className="mt-2 space-y-1.5">
-                {program.attachments.map((file) => (
-                  <li key={file.name}>
-                    <a
-                      href={file.url}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--accent-dark)] underline underline-offset-2"
-                    >
-                      {file.name}
-                      <span className="text-[11.5px] font-normal text-[var(--text-subtle)]">(기업마당 원문 파일)</span>
-                    </a>
-                  </li>
-                ))}
+                {program.attachments.map((file) => {
+                  const index = formIndexOfUrl.get(file.url);
+                  return (
+                    <li key={file.name}>
+                      {index !== undefined ? (
+                        <Link
+                          href={downloadPath(program.id, index)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--accent-dark)] underline underline-offset-2"
+                        >
+                          {file.name}
+                          <span className="text-[11.5px] font-normal text-[var(--text-subtle)]">(다운로드 안내)</span>
+                        </Link>
+                      ) : (
+                        <span className="text-[13.5px] leading-relaxed text-[var(--text-muted)]">{file.name}</span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
-              <p className="mt-1.5 text-[12px] text-[var(--text-subtle)]">세부 자격·서류는 첨부 공고문에 있습니다. 접수 전에 꼭 확인하세요.</p>
+              <p className="mt-1.5 text-[12px] text-[var(--text-subtle)]">
+                세부 자격·서류는 첨부 공고문에 있습니다. 링크를 누르면 파일 안내·준비 서류를 먼저 보여 드리고 공식 사이트로
+                연결합니다.
+              </p>
             </section>
           ) : null}
 

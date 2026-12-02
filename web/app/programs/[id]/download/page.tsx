@@ -17,8 +17,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import AdGate from "@/components/AdGate";
+import RelatedPrograms from "@/components/RelatedPrograms";
 import { downloadPath, formsOf, otherForms, parseFormIndex, pickForm } from "@/lib/forms";
-import { excerpt, getProgram, guideOf, periodText, Program, statusOf, STATUS_LABEL } from "@/lib/programs";
+import { excerpt, getProgram, getPrograms, guideOf, periodText, Program, statusOf, STATUS_LABEL } from "@/lib/programs";
+import { pickRelated } from "@/lib/related";
 import { FUNDS_CHECKED, metaDescription, SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const revalidate = 1800;
@@ -118,6 +120,13 @@ export default async function FormDownloadPage({
       return "공식 사이트";
     }
   })();
+
+  const related = pickRelated(await getPrograms().catch(() => []), {
+    category: program.category,
+    keywords: [program.subcategory, program.category, ...(program.hashtags ?? []).slice(0, 3)].filter(Boolean) as string[],
+    excludeId: program.id,
+    limit: 3,
+  });
 
   const facts: { label: string; value: string }[] = [
     { label: "지원사업", value: program.name },
@@ -321,6 +330,17 @@ export default async function FormDownloadPage({
               ))}
             </ul>
           </section>
+        ) : null}
+
+        {/* 관련 정책자금 공고 — 서식을 받은 김에 지금 접수 중인 다른 공고로 이어 준다 */}
+        {related.length > 0 ? (
+          <RelatedPrograms
+            programs={related}
+            title="이 서식과 함께 보면 좋은 공고"
+            note="같은 분야에서 지금 접수 중인 공고입니다. 마감이 지나면 내려가니 일정을 먼저 확인하세요."
+            moreHref={`/programs?category=${encodeURIComponent(program.category)}`}
+            moreLabel={`${program.category || "같은 분야"} 공고 전체 →`}
+          />
         ) : null}
 
         {/* 둘째 광고 — 본문 카드를 다 읽고 마무리로 넘어가는 자리 */}

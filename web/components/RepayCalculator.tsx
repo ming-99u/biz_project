@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { num, withCommas, digits } from "@/lib/format";
 import { simulateRepayment, RepayMethod } from "@/lib/loan";
 import type { RepayRules } from "@/lib/calc-rules";
+import type { RepayPrefill } from "@/lib/prefill";
 
 /** 금리 프리셋 — 어느 상품을 보여 줄지는 payloade(repay.ratePresetFundIds)가 정한다 */
 export interface RatePreset {
@@ -14,13 +15,17 @@ export interface RatePreset {
 /**
  * 상환 계산기 — 상환구조·금리 프리셋·일반경영안정자금 한도는 서버가 DB(biz_calc_rules)에서 읽어 넘긴다.
  * 넘기지 않으면 lib/calc-rules.ts 기본값(2026년 4분기)을 쓴다.
+ *
+ * initial: URL 파라미터(`?principal=…&rate=…`)로 미리 채운 값 — 에이전트가 링크에 조건을 담아 보낼 때 쓴다.
  */
 export default function RepayCalculator({
   rules,
   presets,
+  initial,
 }: {
   rules: RepayRules;
   presets: RatePreset[];
+  initial?: RepayPrefill;
 }) {
   const splitPercent = Math.round(rules.standard.splitRatio * 100);
   const remainPercent = 100 - splitPercent;
@@ -34,12 +39,12 @@ export default function RepayCalculator({
     { id: "equal-principal", label: "원금균등", help: "매달 같은 원금을 갚고 이자는 줄어듭니다. 첫 달이 가장 많습니다." },
   ];
   const defaultRate = presets.find((p) => p.label.includes("일반경영안정"))?.rate ?? presets[0]?.rate ?? 4.72;
-  const [principal, setPrincipal] = useState("50000000");
-  const [rate, setRate] = useState(String(defaultRate));
-  const [grace, setGrace] = useState(String(rules.standard.graceYears));
-  const [term, setTerm] = useState(String(rules.standard.termYears - rules.standard.graceYears));
-  const [method, setMethod] = useState<RepayMethod>("split70");
-  const [fee, setFee] = useState("0");
+  const [principal, setPrincipal] = useState(initial?.principal ?? "50000000");
+  const [rate, setRate] = useState(initial?.rate ?? String(defaultRate));
+  const [grace, setGrace] = useState(initial?.grace ?? String(rules.standard.graceYears));
+  const [term, setTerm] = useState(initial?.term ?? String(rules.standard.termYears - rules.standard.graceYears));
+  const [method, setMethod] = useState<RepayMethod>(initial?.method ?? "split70");
+  const [fee, setFee] = useState(initial?.fee ?? "0");
 
   const result = useMemo(
     () =>
