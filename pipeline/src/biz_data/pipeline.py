@@ -354,12 +354,15 @@ def apply_refined(
     dry_run: bool = False,
     max_new: int = DAILY_NEW_LIMIT,
     now: dt.datetime | None = None,
+    changed: list[str] | None = None,
 ) -> dict[str, int]:
     """가공 결과를 DB 에 반영한다.
 
     max_new: 하루(KST) 새로 넣는 공고 수 상한. 이미 공개된 글의 갱신은 상한과 무관하게 반영하고,
     상한을 넘은 새 공고는 다음 날로 미룬다(deferred) — 대량 발행 대신 매일 꾸준히 올린다.
     0 이나 음수면 상한 없음.
+
+    changed: 넘기면 새로 들어갔거나 해설이 실제로 바뀐 공고 id 를 담는다 — IndexNow 로 알릴 주소.
     """
     counts = {
         "uploaded": 0,
@@ -403,6 +406,8 @@ def apply_refined(
                 counts["inserted"] += 1
                 if remaining is not None:
                     remaining -= 1
+            if changed is not None:
+                changed.append(str(row.get("id")))
             continue
         try:
             result = db.upsert_program(upsert_payload(row))
@@ -434,4 +439,7 @@ def apply_refined(
             counts["stale"] += 1
         else:
             counts["missing"] += 1
+        # 새 글·해설이 실제로 바뀐 글만 검색엔진에 알린다(그대로인 글은 다시 보내지 않는다)
+        if changed is not None and (result == "inserted" or applied == "applied"):
+            changed.append(str(row.get("id")))
     return counts

@@ -11,8 +11,21 @@
                         └─ web/data/queue.json     ← 수집한 전부 (대기열, 공개 아님)
 08:10  apply-refined.yml 마감 지난 공고 내림(status=closed) → 대기열에서 해설을 만들고 biz_programs 에 반영
        (collect 가 끝나면 workflow_run 으로 이어서 돈다)     ← 새 공고는 하루 30건까지(넘치면 다음 날)
+       └─ 새·갱신 공고 URL 을 IndexNow(api.indexnow.org)로 전송 — Bing·ChatGPT Search 색인 촉진
 이어서  cloudflare-deploy.yml  web/** 이 바뀌면 배포
 ```
+
+## 새 공고는 IndexNow 로 바로 알린다 (2026-12-02)
+
+- `apply-refined` 가 DB 에 쓰면서 **새로 들어갔거나 해설이 실제로 바뀐 공고 id** 를 모은다(`changed`).
+- 명령 끝에서 `pipeline/src/biz_data/indexnow.py` 의 `submit()` 이 그 id 를 `{사이트}/programs/{id}` URL 로 바꿔
+  `https://api.indexnow.org/indexnow` 에 보낸다(POST, 최대 200건/회).
+- 사이트 주소는 환경변수 `NEXT_PUBLIC_SITE_URL`(워크플로 기본값 `https://biz.mmooaa.com`)에서만 읽는다. 값이 없으면
+  전송만 건너뛰고 반영은 그대로 끝난다 — **IndexNow 실패가 수집·공개를 막지 않는다**.
+- 키 확인 파일: `{사이트}/b4c9e5a17d3f2608b1c4e7a9d2f50618.txt` (웹 `app/<키>.txt/route.ts`).
+  키 값은 `web/lib/indexnow.ts` 와 `pipeline/.../indexnow.py` 두 곳에 있고, `tests/test_indexnow.py` 가 같은지 본다.
+- 끄려면 `apply-refined --no-indexnow`. 손으로 보낼 때는 `python -m biz_data apply-refined --in refined.json --dry-run`
+  으로 반영 대상을 먼저 확인한다(드라이런은 전송하지 않는다).
 
 ## 공개 조건 (`pipeline/src/biz_data/quality.py`)
 

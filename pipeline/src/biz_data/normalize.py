@@ -42,6 +42,75 @@ def html_to_text(value: object, *, limit: int | None = None) -> str:
     return out
 
 
+# ── 공고문 말투·특수기호 다듬기 ─────────────────────────────
+# 기업마당 사업개요(bsnsSumryCn)·신청방법(reqstMthPapersCn)은 공고문을 그대로 옮긴 글이라
+# `☞ 국내 중소ㆍ중견 기업`, `※ 사업별 지원대상 상이 공고문 참조`, `ㅇ 홈플러스 피해 …` 처럼
+# 원문 기호와 상투적인 공고 문구가 남는다. 화면·DB·llms.txt 에 그대로 나가면 사장님이 읽기 어렵고,
+# AI 검색이 인용할 첫 두 줄도 "누가·얼마를·언제까지"로 읽히지 않는다(2026-12-02).
+#
+# 규칙은 두 가지다.
+#   1. 줄머리 기호(☞ ※ ㅇ ○ □ ▶ -, ①, 1.)를 떼고 가운뎃점 표기(ㆍㆍ)를 `·` 로 맞춘다
+#   2. 정보가 없는 상투 문구("다음과 같이 공고합니다", "자세한 사항은 공고문 참조" …)만 지운다
+#      — 문장 자체를 요약하거나 새로 쓰지 않는다(원문에 없는 말을 만들지 않는다).
+_LEAD_MARK = re.compile(r"^(?:[☞※ㅇ○◦•∙·▶▷❏◇◆□■◈◎●★☆*\-–—]|[oO](?=\s)|\d{1,2}[.)](?=\s?)|[①-⑳]|[가-하][.)](?=\s))\s*")
+_DOT_VARIANTS = re.compile(r"[ㆍㆍ・‧∙]")
+_INLINE_NOTE = re.compile(r"\s*※\s*")
+# 줄 전체가 상투 문구뿐이면 지운다. 숫자·기간·대상이 들어간 줄은 남긴다.
+_BOILERPLATE_LINES = (
+    re.compile(r"^(?:다음과\s*같이|붙임과\s*같이|아래와\s*같이)\s*(?:.{0,12}\s*)?(?:공고|안내|모집|알림|통지)\s*(?:합니다|드립니다|하였습니다)\.?$"),
+    re.compile(r"^(?:자세한|세부|기타)\s*(?:사항|내용|지원대상|지원내용|지원기간|지원조건|신청방법|일정)\s*(?:은|는|이|가)?\s*.*(?:공고문|공고|안내문)\s*(?:참조|확인|참고).*$"),
+    re.compile(r"(?:사업별|세부사업별|개별사업별)\s*(?:지원대상|지원내용|내용)\s*(?:이|가)?\s*(?:상이|다름|다를\s*수\s*있음).*$"),
+    re.compile(r"^공고문\s*(?:참조|확인|참고)\.?$"),
+    re.compile(r"^(?:위|상기)\s*(?:와|과)\s*같[음다]\.?$"),
+    re.compile(r"^해당\s*(?:사항)?\s*없[음슴]\.?$"),
+    re.compile(r"^[-–—~·.…, ]*$"),
+)
+# 문장 끝의 '다음과 같이 …합니다' 는 남은 문장에 붙여 자연스럽게 줄인다(문장을 끊지 않는다).
+_BOILERPLATE_TAIL = re.compile(
+    r"\s*다음과\s*같이\s*(?:사전\s*)?(?:변경\s*)?(공고|안내|모집|알림|통지)\s*(?:합니다|드립니다|하였습니다)"
+)
+
+
+def tidy_notice(value: object) -> str:
+    """공고문 요약에서 원문 기호와 상투 문구를 걷어 낸다 — 줄바꿈은 그대로 둔다.
+
+    반환값이 빈 문자열이 되는 경우(전부 상투 문구)에는 기호만 뗀 원문을 돌려준다 —
+    요약 칸이 비어 화면에서 사라지는 것보다 낫다.
+    """
+    text = str(value or "")
+    if not text.strip():
+        return ""
+    text = _DOT_VARIANTS.sub("·", text.replace("\u00a0", " "))
+
+    cleaned: list[str] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        line = _LEAD_MARK.sub("", line)
+        line = _INLINE_NOTE.sub(" ", line)
+        line = re.sub(r"[ \t]{2,}", " ", line).strip()
+        line = _BOILERPLATE_TAIL.sub(lambda m: f" {m.group(1)}합니다", line).strip()
+        if not line or any(pattern.match(line) for pattern in _BOILERPLATE_LINES):
+            continue
+        if cleaned and cleaned[-1] == line:
+            continue
+        # 기호만 지우면 남는 '을/를' 조각("…을")은 버린다
+        if len(line) < 4 or re.fullmatch(r"[가-힣]{0,3}\s*(?:을|를|에|은|는|이|가)", line):
+            continue
+        cleaned.append(line)
+
+    if cleaned:
+        return "\n".join(cleaned)
+    # 전부 상투 문구였던 글 — 기호만 떼고 원문을 남긴다
+    fallback = [
+        _LEAD_MARK.sub("", _DOT_VARIANTS.sub("·", line).strip())
+        for line in text.splitlines()
+        if _LEAD_MARK.sub("", line).strip()
+    ]
+    return "\n".join(line for line in fallback if line).strip()
+
+
 def ymd(value: object) -> str | None:
     """'2026-11-25' / '2026.11.25' / '2026/11/25 10:00' → '2026-11-25'."""
     if not value:

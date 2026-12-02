@@ -132,5 +132,42 @@ class FormParsingTest(unittest.TestCase):
         self.assertEqual(n.parse_forms(None), [])
 
 
+class TidyNoticeTest(unittest.TestCase):
+    """공고문 요약의 원문 기호(☞ ※ ㅇ)·상투 문구 정리 — 2026-12-02."""
+
+    def test_strips_markers_and_keeps_facts(self):
+        raw = (
+            "2026년 스마트 제조혁신 지원사업을 다음과 같이 사전 안내합니다.\n"
+            "☞ 국내 중소ㆍ중견 기업\n"
+            "※ 사업별 지원대상 상이 공고문 참조\n"
+            "- 스마트공장 구축, 자동화 지원\n"
+        )
+        text = n.tidy_notice(raw)
+        self.assertNotIn("☞", text)
+        self.assertNotIn("※", text)
+        self.assertNotIn("다음과 같이", text)
+        self.assertNotIn("상이", text)
+        self.assertIn("국내 중소·중견 기업", text)
+        self.assertIn("스마트공장 구축", text)
+
+    def test_boilerplate_only_keeps_fallback_text(self):
+        raw = "다음과 같이 공고합니다.\n※ 자세한 사항은 공고문 참조"
+        text = n.tidy_notice(raw)
+        self.assertTrue(text)  # 비우지 않는다
+        self.assertNotIn("☞", text)
+
+    def test_keeps_numbers_and_periods(self):
+        raw = "ㅇ 이차보전 : 연 2.5%(2년 거치기간)\n□ 접수 : 2026-12-01 ~ 2026-12-20"
+        text = n.tidy_notice(raw)
+        self.assertIn("연 2.5%(2년 거치기간)", text)
+        self.assertIn("2026-12-01 ~ 2026-12-20", text)
+        self.assertNotIn("ㅇ", text)
+        self.assertNotIn("□", text)
+
+    def test_empty_input(self):
+        self.assertEqual(n.tidy_notice(""), "")
+        self.assertEqual(n.tidy_notice(None), "")
+
+
 if __name__ == "__main__":
     unittest.main()

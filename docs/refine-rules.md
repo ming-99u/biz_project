@@ -160,3 +160,34 @@
   다음 실행에서 순서대로 공개된다.
 - 로그: `반영 N건 — 적재 N(신규 N) …` 과 `하루 신규 상한(30건)을 넘어 다음 날로 미룬 N건` 이 찍힌다.
 
+## 10. 공고 요약문 정제 (원문 기호·상투 문구)
+
+기업마당 사업개요(`bsnsSumryCn`)·신청방법(`reqstMthPapersCn`)은 공고문을 그대로 옮긴 글이라
+`☞ 국내 중소ㆍ중견 기업`, `※ 사업별 지원대상 상이 공고문 참조`, `ㅇ 홈플러스 피해 …` 처럼 원문 기호와
+상투 문구가 남는다(2026-12-02). 화면·DB·`llms.txt` 에 그대로 나가면 첫 두 줄이 "누가·얼마를·언제까지"로
+읽히지 않아 사장님도, AI 검색도 쓸 수 없다.
+
+- 규칙은 `pipeline/src/biz_data/normalize.py` 의 `tidy_notice()` 하나다 — 수집(`sources/bizinfo.py`)이
+  `summary`·`target`·`apply_method` 에 적용한다.
+  - 줄머리 기호(`☞ ※ ㅇ ○ □ ▶ -`, `①`, `1.`)를 떼고 가운뎃점 표기를 `·` 로 맞춘다.
+  - 정보가 없는 줄만 지운다 — "다음과 같이 공고합니다", "자세한 사항은 공고문 참조", "사업별 지원대상 상이",
+    "위와 같음", "해당 없음". 숫자·기간·대상이 들어간 줄은 그대로 둔다.
+  - 문장을 요약하거나 새로 쓰지 않는다 — 원문에 없는 말을 만들지 않는다(5항 금융 정보 주의).
+  - 전부 상투 문구인 글은 비우지 않고 기호만 뗀 원문을 남긴다.
+- 이미 모인 글은 재정제한다: `python -m biz_data tidy-notices --dry-run` → `--in ../web/data/programs.json`
+  (파일 저장) → `--push` 면 `biz_programs.summary·target·apply_method` 까지 PATCH 한다.
+- 제목(`name`)은 건드리지 않는다 — 공고 이름 그대로가 카드 제목이다(1항). 해설(`guide`)도 건드리지 않는다(2차 가공 몫).
+
+## 11. 에이전트 유입 — llms.txt·비교 글·IndexNow (2026-12-02)
+
+- `robots.txt` 는 `GPTBot`·`OAI-SearchBot`·`ChatGPT-User`·`ClaudeBot`·`Claude-SearchBot`·`Claude-User`·
+  `PerplexityBot`·`Perplexity-User`·`Google-Extended`·`Applebot-Extended` 를 명시해 허용한다(`web/lib/seo.ts`).
+- `llms.txt` 에 계산기 URL 파라미터 예시(`?principal=…&rate=…`, `?type=…&flags=…`)와 계산기 페이지의
+  정적 조견표, 비교 글 3편을 적는다. 에이전트가 조건을 담은 링크를 만들어 보낼 수 있어야 한다.
+- 계산기 페이지(`/calculator/repay`, `/calculator/refinance`, `/me`)는 입력값을 **서버에서** 검증해 미리 채우고
+  (`web/lib/prefill.ts`), 대표 조건의 표를 초기 HTML 에 그린다 — 브라우저 없이 긁어도 숫자가 읽혀야 한다.
+- 계산기·자가진단·서식 다운로드 아래에는 **지금 접수 중인 공고 3~4건**(`web/lib/related.ts` `pickRelated`)을 붙인다.
+  마감·기간 미상 공고는 넣지 않는다 — "지금 신청 가능"이라고 말할 수 없는 공고를 그 자리에 두지 않는다.
+- 비교 글(`/compare`, `web/lib/compare.ts`)은 마감과 무관하게 남는 자산이다. 숫자를 글에 박지 않고
+  `biz_calc_rules` 에서 계산해 넣는다 — 금리표가 바뀌면 글 속 숫자도 바뀐다.
+- 새·갱신 공고 URL 은 `apply-refined` 끝에 IndexNow 로 보낸다(`docs/publish-flow.md`).
