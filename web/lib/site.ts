@@ -63,6 +63,7 @@ export const NAV_ITEMS = [
   { href: "/calculator/repay", label: "상환 계산", short: "상환", icon: "↺" },
   { href: "/calculator/refinance", label: "대환 절감", short: "대환", icon: "⇄" },
   { href: "/me", label: "3분 진단", short: "진단", icon: "✓" },
+  { href: "/open", label: "지금 신청", short: "신청", icon: "✓" },
   { href: "/programs", label: "지원사업", short: "공고", icon: "☰" },
   { href: "/community", label: "후기·건의", short: "후기", icon: "✎" },
 ] as const;

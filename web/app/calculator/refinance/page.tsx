@@ -26,7 +26,7 @@ export default async function RefinancePage() {
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: "금융",
     keywords: ["대환", "고금리", "만기연장", "이자", "정책자금"],
-    limit: 4,
+    limit: 3,
   });
 
   // 자주 묻는 질문 — 상환 계산기와 같이 화면과 FAQPage 구조화 데이터가 같은 배열을 쓴다 (2026-12-02 추가: 이 계산기만 FAQ 가 없었다)

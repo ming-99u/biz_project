@@ -7,6 +7,7 @@
  * 어느 쪽이든 화면이 받는 모양은 같다 — 파이프라인 models.NormalizedProgram.to_dict() 와 필드 이름을 맞춘다.
  */
 import seed from "@/data/programs.json";
+import { DEFAULT_SORT, sortPrograms, todayKst } from "./program-filter";
 import { PUBLIC_REVALIDATE } from "./supabase";
 
 export interface ProgramGuideSection {
@@ -158,18 +159,46 @@ async function dbGet(query: URLSearchParams): Promise<Program[] | null> {
   }
 }
 
-/** Supabase 가 설정돼 있으면 DB 를, 아니면 커밋된 스냅샷을 읽는다 */
+/**
+ * Supabase 가 설정돼 있으면 DB 를, 아니면 커밋된 스냅샷을 읽는다.
+ *
+ * 마감 공고를 DB 에서 지우지 않고 남기므로(2026-12-03 통일), 한 번에 다 받으면 마감 글이 목록 자리를
+ * 차지한다. 그래서 **지금 신청 가능한 글(마감일이 오늘 이후 또는 상시)** 과 **마감 글** 을 나눠 받는다.
+ *  - 앞의 것: 마감임박순 기본 정렬이 그대로 이어지게 `apply_end` 오름차순(상시는 뒤)
+ *  - 뒤의 것: "마감" 필터·상세의 참고용. 최근에 마감된 것부터
+ * 어느 한 쪽만 성공해도 화면은 뜬다(부분 실패를 통째 실패로 만들지 않는다).
+ */
 async function loadFromDb(): Promise<Program[] | null> {
-  const rows = await dbGet(
-    new URLSearchParams({ select: LIST_COLUMNS, deleted_at: "is.null", order: "views.desc", limit: "300" }),
-  );
-  return rows && rows.length > 0 ? rows : null;
+  const today = todayKst();
+  const base = { select: LIST_COLUMNS, deleted_at: "is.null" };
+  const [open, closed] = await Promise.all([
+    dbGet(
+      new URLSearchParams({
+        ...base,
+        or: `(apply_end.gte.${today},apply_end.is.null)`,
+        order: "apply_end.asc", // 기본이 nulls last — 상시·기간 미상은 뒤로
+        limit: "500",
+      }),
+    ),
+    dbGet(
+      new URLSearchParams({ ...base, apply_end: `lt.${today}`, order: "apply_end.desc", limit: "200" }),
+    ),
+  ]);
+  const rows = [...(open ?? []), ...(closed ?? [])];
+  const seen = new Set<string>();
+  const unique = rows.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)));
+  return unique.length > 0 ? unique : null;
 }
 
+/**
+ * 공고 목록 — 기본은 **마감임박순**(2026-12-03 통일).
+ * 마감된 공고도 들어 있지만(마감 필터·상세 참고용), 부르는 쪽은 `filterPrograms` 로 거르고
+ * `sortPrograms` 로 정렬해 쓴다. 화면의 정렬 전환은 브라우저가 한다(ProgramsBrowser).
+ */
 export async function getPrograms(): Promise<Program[]> {
   const fromDb = await loadFromDb();
   const rows = fromDb ?? SEED;
-  return [...rows].sort((a, b) => b.views - a.views);
+  return sortPrograms(rows, DEFAULT_SORT);
 }
 
 /** 해설(guide)이 있으면 항목별 값을 guide 에서, 없으면 컬럼에서 읽는다 */
@@ -242,12 +271,17 @@ export async function getProgram(id: string): Promise<Program | undefined> {
 // 목록의 거르기·표시 규칙은 lib/program-filter.ts 에 있다 — 서버와 브라우저가 같은 규칙을 쓴다.
 // (목록 화면이 searchParams 를 서버에서 읽지 않게 되면서 브라우저도 이 규칙이 필요해졌다)
 export {
+  DEFAULT_SORT,
+  SORT_OPTIONS,
   daysLeft,
   facets,
   filterPrograms,
+  isExpired,
+  parseSort,
   periodText,
+  sortPrograms,
   statusOf,
   STATUS_LABEL,
   todayKst,
 } from "./program-filter";
-export type { FilterableProgram, ProgramFilter } from "./program-filter";
+export type { FilterableProgram, ProgramFilter, ProgramSort } from "./program-filter";

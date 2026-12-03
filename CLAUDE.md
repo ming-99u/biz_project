@@ -40,7 +40,7 @@
 |---|---|
 | `web/lib/seo.ts` | robots.txt 에 명시하는 AI 크롤러 목록(GPTBot·ClaudeBot·PerplexityBot 등) |
 | `web/lib/prefill.ts` | 계산기·자가진단 URL 파라미터 검증(프리필). `llms.txt` 예시와 같은 이름을 쓴다 |
-| `web/lib/related.ts` | 계산기·서식 아래에 붙일 '지금 접수 중인 공고' 고르기(마감·기간 미상 제외) |
+| `web/lib/related.ts` | 유사 공고 추천 — 4개 사이트 공통 점수제(같은 지역 +3·전국 +1·분야 +2·낱말 +2·마감임박 +1, 동점은 마감→조회→최신, 최소 3건). 계산기·서식·상세에 붙인다 |
 | `web/lib/compare.ts` | `/compare` 비교 글 3편 — 숫자는 `biz_calc_rules` 에서 계산해 넣는다 |
 | `web/lib/indexnow.ts` · `pipeline/.../indexnow.py` | IndexNow 키(두 곳이 같아야 함 — `pipeline/tests/test_indexnow.py`)와 전송 |
 

@@ -27,7 +27,7 @@ import {
   FormPageUrl,
   OtherFormsSection,
 } from "@/components/FormDownloadParts";
-import { excerpt, getProgram, getPrograms, guideOf, periodText, Program, statusOf, STATUS_LABEL } from "@/lib/programs";
+import { excerpt, getProgram, getPrograms, guideOf, isExpired, periodText, Program, statusOf, STATUS_LABEL } from "@/lib/programs";
 import { pickRelated } from "@/lib/related";
 import { FUNDS_CHECKED, metaDescription, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -40,10 +40,11 @@ export const revalidate = false;
  */
 export async function generateStaticParams() {
   const programs = await getPrograms().catch(() => []);
-  return programs
-    .filter((program) => formsOf(guideOf(program), program.attachments ?? []).length > 0)
-    .slice(0, 120)
-    .map((program) => ({ id: program.id }));
+  const withForms = programs.filter((program) => formsOf(guideOf(program), program.attachments ?? []).length > 0);
+  // 지금 신청 가능한 서식부터 미리 만든다(마감 글은 요청 때 한 번 그린다)
+  const live = withForms.filter((program) => !isExpired(program));
+  const closed = withForms.filter((program) => isExpired(program));
+  return [...live, ...closed].slice(0, 120).map((program) => ({ id: program.id }));
 }
 
 /**
@@ -90,13 +91,14 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
   const { program, guide, forms } = data;
   const detailHref = `/programs/${encodeURIComponent(program.id)}`;
   const status = statusOf(program as Program);
-  const expired = status === "closed";
+  const expired = isExpired(program as Program);
   const docs = (guide?.documents ?? []).slice(0, 6);
   const pitfalls = (guide?.pitfalls ?? []).slice(0, 3);
   const quotes = excerpt(program as Program, 2);
 
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: program.category,
+    region: program.region,
     keywords: [program.subcategory, program.category, ...(program.hashtags ?? []).slice(0, 3)].filter(Boolean) as string[],
     excludeId: program.id,
     limit: 3,

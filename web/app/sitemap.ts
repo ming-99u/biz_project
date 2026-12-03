@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
-import { getPrograms, statusOf } from "@/lib/programs";
+import { getPrograms, isExpired } from "@/lib/programs";
 import { COMPARE_SLUGS } from "@/lib/compare";
 
 /** 사이트맵 — 고정 화면 + 접수 중인 공고 상세. 도메인은 NEXT_PUBLIC_SITE_URL 을 따른다. */
@@ -13,6 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/calculator/repay`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/calculator/refinance`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/programs`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    // 지금 신청 가능한 공고 허브 — 검색으로 들어오는 상시 입구 (2026-12-03)
+    { url: `${SITE_URL}/open`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE_URL}/compare`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     ...COMPARE_SLUGS.map((slug) => ({
       url: `${SITE_URL}/compare/${slug}`,
@@ -30,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const programs = await getPrograms();
     const details: MetadataRoute.Sitemap = programs
-      .filter((program) => statusOf(program) !== "closed")
+      .filter((program) => !isExpired(program))
       .slice(0, 200)
       .map((program) => ({
         url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,

@@ -51,9 +51,20 @@ const programs = load("programs");
   if (withText) assert.ok(programs.excerpt(withText, 2).length > 0, "발췌가 있어야 한다");
   assert.deepEqual(programs.excerpt({ id: "x:y", name: "없음" }), []);
 
-  // 조회수 큰 순
-  for (let i = 1; i < all.length; i += 1) {
-    assert.ok(all[i - 1].views >= all[i].views, "조회수 내림차순이어야 한다");
+  // 기본 정렬 — 마감임박순(2026-12-03 통일). 조회수 순은 sortPrograms("views") 로 따로 확인한다
+  const dated = all.filter((p) => p.apply_end);
+  for (let i = 1; i < dated.length; i += 1) {
+    assert.ok(dated[i - 1].apply_end <= dated[i].apply_end, "기본 정렬은 마감일 오름차순이어야 한다");
+  }
+  if (dated.length > 0) {
+    const firstAlways = all.findIndex((p) => !p.apply_end);
+    if (firstAlways >= 0) {
+      assert.ok(all.slice(firstAlways).every((p) => !p.apply_end), "상시·기간 미상은 맨 뒤");
+    }
+  }
+  const byViews = programs.sortPrograms(all, "views");
+  for (let i = 1; i < byViews.length; i += 1) {
+    assert.ok(byViews[i - 1].views >= byViews[i].views, "인기순은 조회수 내림차순이어야 한다");
   }
 
   // 상세 찾기

@@ -1,5 +1,5 @@
 /**
- * 공고 목록의 **거르기·표시 규칙** — DB·Next 를 모르는 순수 함수만 둔다.
+ * 공고 목록의 **거르기·정렬·표시 규칙** — DB·Next 를 모르는 순수 함수만 둔다.
  *
  * 서버(lib/programs.ts)와 브라우저(components/ProgramsBrowser.tsx)가 같은 규칙을 쓴다.
  * 목록 화면이 `searchParams` 를 서버에서 읽으면 요청마다 SSR 이 되어 Workers 무료 플랜 CPU 10ms 를 넘겼기
@@ -9,7 +9,7 @@
  * 카드에 쓰는 값으로 줄이기 위해서다.
  */
 
-/** 목록 카드가 쓰는 최소 필드 — 카드의 배지·기간·검색어 판정에 필요한 값만 */
+/** 목록 카드가 쓰는 최소 필드 — 카드의 배지·기간·검색어·정렬 판정에 필요한 값만 */
 export interface FilterableProgram {
   category: string;
   region: string;
@@ -20,6 +20,12 @@ export interface FilterableProgram {
   provider: string;
   agency: string;
   hashtags: string[];
+  /** DB 상태 — `closed`/`expired` 는 날짜와 상관없이 마감으로 본다(이중 방어) */
+  status?: string | null;
+  /** 최신순 정렬용 — 원문 수정일 (YYYY-MM-DD HH:MM:SS 또는 YYYY-MM-DD) */
+  updated_at?: string | null;
+  /** 인기순 정렬용 — 조회수 */
+  views?: number;
 }
 
 /** 오늘 날짜(한국) — 빌드 시점이 아니라 그리는 시점 기준으로 D-day 를 다시 계산하려고 문자열로 둔다 */
@@ -53,6 +59,31 @@ export const STATUS_LABEL: Record<string, string> = {
   unknown: "기간 확인",
 };
 
+/** 남은 날 표시 — '오늘 마감' · 'D-3' */
+export function daysLeftLabel(left: number | null): string {
+  if (left === null) return "상시";
+  if (left < 0) return "마감";
+  if (left === 0) return "오늘 마감";
+  return `D-${left}`;
+}
+
+/**
+ * 마감된 공고인가 — **날짜와 DB 상태 둘 다** 본다.
+ *
+ * 파이프라인이 마감 공고를 DB 에서 지우지 않고 `status='closed'`(또는 다른 경로의 `expired`)로 남겨 두므로,
+ * 수집이 잠시 멈춰 status 가 늦게 따라와도 `apply_end < 오늘` 이면 마감으로 판정한다.
+ * 반대로 status 가 먼저 내려갔는데 날짜가 남아 있는 경우도 마감으로 본다.
+ * 이 함수 하나만 통과하면 목록·검색·추천·허브·사이트맵·RSS 어디에도 나가지 않는다.
+ */
+export function isExpired(
+  program: Pick<FilterableProgram, "status" | "apply_start" | "apply_end">,
+  today = todayKst(),
+): boolean {
+  const status = (program.status ?? "").toLowerCase();
+  if (status === "expired" || status === "closed") return true;
+  return statusOf(program, today) === "closed";
+}
+
 /** 목록 필터 조건 */
 export interface ProgramFilter {
   category?: string;
@@ -63,8 +94,7 @@ export interface ProgramFilter {
 
 /** 목록 필터 — 분야·지역·검색어·상태
  *
- * 마감된 공고(statusOf === "closed")는 상태를 고르지 않은 기본 목록에 내보내지 않는다 —
- * 파이프라인이 마감 공고를 자동으로 내려도 DB 의 status 가 늦게 따라오므로 날짜로 판단한다.
+ * 마감된 공고(`isExpired`)는 상태를 고르지 않은 기본 목록에 내보내지 않는다 — 날짜와 DB 상태로 함께 판단한다.
  * 상세·서식 페이지는 참고용으로 남기고, 상태=마감을 고르면 목록에서도 볼 수 있다.
  */
 export function filterPrograms<T extends FilterableProgram>(
@@ -81,8 +111,12 @@ export function filterPrograms<T extends FilterableProgram>(
       } else if (!p.region.includes(filter.region)) return false;
     }
     if (filter.status) {
-      if (statusOf(p, today) !== filter.status) return false;
-    } else if (statusOf(p, today) === "closed") {
+      if (filter.status === "closed") {
+        if (!isExpired(p, today)) return false;
+      } else if (isExpired(p, today) || statusOf(p, today) !== filter.status) {
+        return false;
+      }
+    } else if (isExpired(p, today)) {
       return false;
     }
     if (q) {
@@ -91,6 +125,65 @@ export function filterPrograms<T extends FilterableProgram>(
     }
     return true;
   });
+}
+
+/** 정렬 3종 — 두 사이트가 같은 이름·같은 순서를 쓴다 */
+export type ProgramSort = "deadline" | "latest" | "views";
+
+/** 기본 정렬 — 마감임박순 (2026-12-03 통일) */
+export const DEFAULT_SORT: ProgramSort = "deadline";
+
+export const SORT_OPTIONS: { value: ProgramSort; label: string }[] = [
+  { value: "deadline", label: "마감임박순" },
+  { value: "latest", label: "최신순" },
+  { value: "views", label: "인기순(조회순)" },
+];
+
+/** 주소의 `?sort=` 값을 아는 값으로 좁힌다 (모르는 값·없음은 기본값) */
+export function parseSort(value?: string | null): ProgramSort {
+  return SORT_OPTIONS.some((option) => option.value === value) ? (value as ProgramSort) : DEFAULT_SORT;
+}
+
+/** 최신순 비교 — 원문 수정일 내림차순, 같으면 이름 */
+function byLatest(a: FilterableProgram, b: FilterableProgram): number {
+  const ua = (a.updated_at ?? "").slice(0, 10);
+  const ub = (b.updated_at ?? "").slice(0, 10);
+  if (ua !== ub) return ub.localeCompare(ua);
+  return a.name.localeCompare(b.name, "ko");
+}
+
+/** 인기순 비교 — 조회수 내림차순, 같으면 최신순 */
+function byViews(a: FilterableProgram, b: FilterableProgram): number {
+  const diff = (b.views ?? 0) - (a.views ?? 0);
+  return diff !== 0 ? diff : byLatest(a, b);
+}
+
+/**
+ * 정렬 — `마감임박순(기본) · 최신순 · 인기순(조회순)`
+ *
+ * 마감임박순은 **기한이 있는 공고를 D-day 가 가까운 순**으로 두고, 같은 날이면 최신순,
+ * 상시·기간 미상(`apply_end` 없음)은 맨 뒤에 최신순으로 모은다.
+ * 마감된 공고는 부르는 쪽에서 이미 걸렀다고 보고 여기서는 순서만 정한다.
+ */
+export function sortPrograms<T extends FilterableProgram>(rows: T[], sort: ProgramSort = DEFAULT_SORT): T[] {
+  const out = [...rows];
+  if (sort === "views") {
+    out.sort(byViews);
+    return out;
+  }
+  if (sort === "latest") {
+    out.sort(byLatest);
+    return out;
+  }
+  out.sort((a, b) => {
+    const ea = a.apply_end ?? "";
+    const eb = b.apply_end ?? "";
+    if (ea && eb) return ea === eb ? byLatest(a, b) : ea.localeCompare(eb);
+    if (ea && !eb) return -1;
+    if (!ea && eb) return 1;
+    return byLatest(a, b);
+  });
+  return out;
 }
 
 /** 목록에 쓰는 분야·지역 목록 — 실제 데이터에 있는 값만 */

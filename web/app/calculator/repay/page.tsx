@@ -42,7 +42,7 @@ export default async function RepayPage() {
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: "금융",
     keywords: ["정책자금", "융자", "경영안정", "대환", "이자"],
-    limit: 4,
+    limit: 3,
   });
 
   const FAQ = [

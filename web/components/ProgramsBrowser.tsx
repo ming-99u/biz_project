@@ -19,11 +19,15 @@ import { useUrlParams } from "@/app/useUrlParams";
 import {
   daysLeft,
   filterPrograms,
+  parseSort,
   periodText,
+  sortPrograms,
   statusOf,
   todayKst,
+  SORT_OPTIONS,
   STATUS_LABEL,
   type FilterableProgram,
+  type ProgramSort,
 } from "@/lib/program-filter";
 
 /** 목록 카드가 그리는 값 — 브라우저로 보내는 JSON 은 이만큼만 */
@@ -66,6 +70,8 @@ export default function ProgramsBrowser({
   const region = params.get("region") ?? "";
   const status = params.get("status") ?? "";
   const query = params.get("q") ?? "";
+  // 정렬 3종 — 마감임박순(기본) · 최신순 · 인기순(조회순). 주소가 정하고, 이 화면이 브라우저에서 정렬한다.
+  const sort = parseSort(params.get("sort"));
 
   // 배포 때 그린 HTML 과 첫 하이드레이션이 같도록 서버 날짜에서 시작해, 브라우저에서 오늘 날짜로 다시 센다
   const [day, setDay] = useState(today);
@@ -79,14 +85,14 @@ export default function ProgramsBrowser({
   }, [query]);
 
   const filtered = useMemo(
-    () => filterPrograms(items, { category, region, status, q: query }, day),
-    [items, category, region, status, query, day],
+    () => sortPrograms(filterPrograms(items, { category, region, status, q: query }, day), sort),
+    [items, category, region, status, query, day, sort],
   );
 
   /** 조건 링크 — 지금 조건에서 하나만 바꾼 주소 */
   const link = (overrides: Record<string, string | undefined>) => {
     const next = new URLSearchParams();
-    const merged: Record<string, string | undefined> = { category, region, status, q: query, ...overrides };
+    const merged: Record<string, string | undefined> = { category, region, status, sort, q: query, ...overrides };
     for (const [key, value] of Object.entries(merged)) {
       if (value) next.set(key, value);
     }
@@ -94,19 +100,27 @@ export default function ProgramsBrowser({
     return qs ? `/programs?${qs}` : "/programs";
   };
 
-  /** 링크를 누르지 않고 검색 버튼으로도 같은 주소 규칙을 쓴다 (전체 새로고침 없이) */
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  /**
+   * 조건을 바꿔 주소만 갈아 끼운다 — 전체 새로고침·서버 재렌더 없음.
+   * (router.push 는 popstate 를 쏘지 않으므로 setParams 로 바뀐 주소를 바로 알려 준다)
+   */
+  const go = (merged: Record<string, string | undefined>) => {
     const next = new URLSearchParams();
-    const merged: Record<string, string | undefined> = { category, region, status, q: search.trim() };
     for (const [key, value] of Object.entries(merged)) {
       if (value) next.set(key, value);
     }
     const qs = next.toString();
-    // router.push 는 popstate 를 쏘지 않는다 — 바뀐 주소를 바로 알려 다시 거르게 한다
     setParams(qs);
     router.push(qs ? `/programs?${qs}` : "/programs", { scroll: false });
   };
+
+  /** 검색 버튼 — 링크를 누르지 않아도 같은 주소 규칙을 쓴다 */
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    go({ category, region, status, sort, q: search.trim() });
+  };
+  /** 정렬 칩 — 누르면 주소(?sort=)가 바뀌고 목록이 그 자리에서 다시 정렬된다 */
+  const onSort = (value: ProgramSort) => go({ category, region, status, sort: value, q: query });
 
   return (
     <>
@@ -181,10 +195,27 @@ export default function ProgramsBrowser({
         </div>
       </div>
 
-      <p className="mt-4 text-[13px] text-[var(--text-muted)]">
+      {/* 정렬 3종 — 목록 위 한 줄. 주소(?sort=)만 바뀌고 서버는 다시 그리지 않는다 */}
+      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-[12.5px] font-bold text-[var(--text-subtle)]">정렬</span>
+        {SORT_OPTIONS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onSort(option.value)}
+            className={`chip ${sort === option.value ? "is-on" : ""}`}
+            aria-pressed={sort === option.value}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      <p className="mt-3 text-[13px] text-[var(--text-muted)]">
         {status === "closed" ? "마감된 공고 " : ""}
         <strong className="figure-inline">{filtered.length}</strong>건
         {query ? ` · “${query}” 검색` : ""}
+        {sort === "deadline" ? " · 마감 가까운 순" : sort === "latest" ? " · 최신 등록순" : " · 조회 많은 순"}
       </p>
 
       {filtered.length === 0 ? (
