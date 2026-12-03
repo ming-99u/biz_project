@@ -7,7 +7,8 @@ import { loadCalcRules } from "@/lib/calc-config";
 import { fundFilterPrefill, type SearchParamsLike } from "@/lib/prefill";
 
 // 금리표·기준금리·우대금리는 Supabase biz_calc_rules 에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
-export const revalidate = 300;
+// 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
+export const revalidate = false;
 
 export const metadata: Metadata = {
   title: "정책자금 금리 비교 — 18개 상품 한 표",

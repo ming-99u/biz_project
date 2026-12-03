@@ -19,7 +19,8 @@ export const metadata: Metadata = {
 };
 
 // 소상공인 기준·금리표는 Supabase biz_calc_rules 에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
-export const revalidate = 300;
+// 개인 조건은 브라우저에서만 다룬다(서버에 남기지 않음). 껍데기는 배포 때 만든 그대로 보낸다.
+export const revalidate = false;
 
 export default async function SelfCheckPage({ searchParams }: { searchParams: Promise<SearchParamsLike> }) {
   const rules = await loadCalcRules();

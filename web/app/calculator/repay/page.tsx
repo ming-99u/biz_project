@@ -12,7 +12,8 @@ import { pickRelated } from "@/lib/related";
 import { repayPrefill, type SearchParamsLike } from "@/lib/prefill";
 
 // 상환구조·금리 프리셋은 Supabase biz_calc_rules(repay·funds)에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
-export const revalidate = 300;
+// 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
+export const revalidate = false;
 
 export const metadata: Metadata = {
   title: "정책자금 상환 계산기 — 월 납부액·총 이자",

@@ -23,7 +23,8 @@ import { excerpt, getProgram, getPrograms, guideOf, periodText, Program, statusO
 import { pickRelated } from "@/lib/related";
 import { FUNDS_CHECKED, metaDescription, SITE_NAME, SITE_URL } from "@/lib/site";
 
-export const revalidate = 1800;
+// 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
+export const revalidate = false;
 
 /** 파일 형식 이름 — 서식 이름의 확장자로만 판단한다 (파일을 열어 보지 않는다) */
 const FILE_KIND: Record<string, string> = {
