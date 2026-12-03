@@ -8,9 +8,12 @@ import RelatedForms from "@/components/RelatedForms";
 import RelatedPrograms from "@/components/RelatedPrograms";
 import CommunityProgramReviews from "@/components/CommunityProgramReviews";
 import ProgramReviews from "@/components/ProgramReviews";
+import AddToCalendar from "@/components/AddToCalendar";
+import CompareLinks from "@/components/CompareLinks";
 import { pickRelated } from "@/lib/related";
 import { SITE_URL } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
+import { SITE_NAME } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -217,10 +220,28 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </div>
           ) : null}
 
+          {/* 마감일 저장 — 서버에 파일을 만들지 않고 브라우저에서만 .ics 를 만든다(정적 캐시 유지) */}
+          {!closed ? (
+            <div className="mt-3">
+              <AddToCalendar
+                title={program.name}
+                date={program.apply_end}
+                deadlineText={periodText(program)}
+                url={`${SITE_URL}/programs/${encodeURIComponent(program.id)}`}
+                siteName={SITE_NAME}
+              />
+            </div>
+          ) : null}
+
           {/* 핵심 정보 — 기간·대상은 위 핵심 요약에 이미 있다(중복 카드 제거, 2026-12-02) */}
 
           {/* 첫 광고 — 핵심 정보를 읽은 뒤. 서식 버튼과는 넉넉히 떨어져 있다 */}
           <AdGate surface="in-article" slot="post-top" />
+
+          {/* 이 공고를 읽은 사장님이 바로 금리·한도·상환액을 비교하게 — 분야별 비교·계산 동선 */}
+          <div className="mt-6">
+            <CompareLinks category={program.category} />
+          </div>
 
           {guide && (guide.limit_text || guide.rate_text || guide.targets?.length) ? (
             <section className="mt-6">
@@ -468,6 +489,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <p className="text-[13px] font-bold text-[var(--text-subtle)]">자금을 빌린다면</p>
             <ul className="mt-1.5 space-y-1.5 text-[13px]">
               <li><Link href="/funds" className="font-semibold text-[var(--accent-dark)] hover:underline">18개 상품 금리 비교</Link></li>
+              <li><Link href="/compare" className="font-semibold text-[var(--accent-dark)] hover:underline">상황별 비교 가이드</Link></li>
               <li><Link href="/calculator/repay" className="font-semibold text-[var(--accent-dark)] hover:underline">월 상환액 계산</Link></li>
               <li><Link href="/calculator/refinance" className="font-semibold text-[var(--accent-dark)] hover:underline">대환 절감 계산</Link></li>
             </ul>
