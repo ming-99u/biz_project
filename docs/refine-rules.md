@@ -191,3 +191,14 @@
 - 비교 글(`/compare`, `web/lib/compare.ts`)은 마감과 무관하게 남는 자산이다. 숫자를 글에 박지 않고
   `biz_calc_rules` 에서 계산해 넣는다 — 금리표가 바뀌면 글 속 숫자도 바뀐다.
 - 새·갱신 공고 URL 은 `apply-refined` 끝에 IndexNow 로 보낸다(`docs/publish-flow.md`).
+
+### 조회 조건 URL 도 정적으로 돌려준다 (2026-12-04)
+
+- 목록 화면(`/programs`·`/open`·`/funds`·`/compare`·`/community`)은 서버가 `searchParams` 를 읽지 않는다.
+  조건은 브라우저가 읽어 거르고, 서버는 배포 때 만든 HTML 하나를 쓴다.
+- 그런데 캐시 키가 주소 그대로라 `?q=…&region=…&status=…` 조합마다 새로 그리고, 처음 보는 조합은
+  Workers 무료 플랜 CPU 10ms 를 넘겨 503 이 된다 — 2026-12-04 Anthropic(클로드) 크롤러가 조건 URL 을
+  훑어 하루 2만 건 넘게 503 이 났다.
+- `web/middleware.ts` 가 조건을 뗀 주소로 리라이트해 모든 조합이 같은 정적 HTML 을 쓰게 한다.
+  브라우저 주소창은 그대로다(화면은 예전처럼 조건을 읽는다).
+- 조건을 서버에서 읽는 화면(`/me`·`/admin`·`/mypage`·`/auth/*`·`/calculator/*`)은 여기에 넣지 않는다.
