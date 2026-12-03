@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProgram, getPrograms, periodText, statusOf, daysLeft, STATUS_LABEL, Program, guideOf, excerpt, reviewsOf } from "@/lib/programs";
+import { getProgram, getPrograms, periodText, statusOf, daysLeft, isExpired, STATUS_LABEL, guideOf, excerpt, reviewsOf } from "@/lib/programs";
 import { formsOf, downloadPath } from "@/lib/forms";
 import AdGate from "@/components/AdGate";
 import RelatedForms from "@/components/RelatedForms";
+import RelatedPrograms from "@/components/RelatedPrograms";
 import CommunityProgramReviews from "@/components/CommunityProgramReviews";
 import ProgramReviews from "@/components/ProgramReviews";
+import { pickRelated } from "@/lib/related";
 import { SITE_URL } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
 
@@ -32,6 +34,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description,
     alternates: { canonical: `/programs/${encodeURIComponent(program.id)}` },
     openGraph: { title: program.name, description, type: "article", url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}` },
+    // 마감된 공고 — 주소는 살아 있고 링크로는 열리지만, 검색 결과에 지난 공고를 남기지 않는다
+    ...(isExpired(program) && { robots: { index: false, follow: true } }),
   };
 }
 
@@ -49,6 +53,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   if (!program) notFound();
 
   const status = statusOf(program);
+  const closed = isExpired(program);
   const left = daysLeft(program.apply_end);
   const guide = guideOf(program);
   const reviews = reviewsOf(guide);
@@ -56,9 +61,14 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   // 첨부 목록의 링크도 전용 다운로드 페이지를 거치게 한다 — 기업마당 파일 주소로 바로 내보내지 않는다(2026-12-02)
   const formIndexOfUrl = new Map(forms.map((form, index) => [form.url, index]));
   const quotes = excerpt(program, 4);
-  const related = (await getPrograms())
-    .filter((item: Program) => item.id !== program.id && item.category === program.category)
-    .slice(0, 4);
+  // 유사 공고 — 4개 사이트 공통 점수제(lib/related.ts): 같은 지역·분야·낱말, 마감임박 가점. 최소 3건 보장
+  const related = pickRelated(await getPrograms().catch(() => []), {
+    category: program.category,
+    region: program.region,
+    keywords: [program.subcategory, program.category, ...(program.hashtags ?? [])].filter(Boolean) as string[],
+    excludeId: program.id,
+    limit: 3,
+  });
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -92,6 +102,43 @@ export default async function ProgramDetailPage({ params }: PageProps) {
         <span aria-hidden="true"> › </span>
         <Link href="/programs" className="hover:underline">지원사업 공고</Link>
       </nav>
+
+      {/* 마감된 공고 — 주소로 들어온 사람에게 이유와 대안을 바로 준다 (2026-12-03 통일) */}
+      {closed ? (
+        <section
+          aria-labelledby="closed-notice"
+          className="mt-3 rounded-[14px] border border-[var(--warn-border)] bg-[var(--warn-soft)] p-4"
+        >
+          <h2 id="closed-notice" className="text-[14.5px] font-extrabold text-[var(--text)]">
+            마감된 공고입니다
+          </h2>
+          <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-muted)]">
+            신청 기간({periodText(program)})이 끝나 목록·검색에서 내려갔습니다. 내용은 참고용으로 남겨 두었으니,
+            지금 신청할 수 있는 비슷한 공고를 함께 확인해 보세요.
+          </p>
+          {related.length > 0 ? (
+            <ul className="mt-2.5 space-y-1.5">
+              {related.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-baseline gap-1.5 text-[13.5px] leading-snug">
+                  <span className={`badge text-[11.5px] ${statusOf(item) === "soon" ? "badge-danger" : statusOf(item) === "open" ? "badge-ok" : "badge-muted"}`}>
+                    {STATUS_LABEL[statusOf(item)]}
+                    {statusOf(item) === "soon" && daysLeft(item.apply_end) !== null ? ` D-${daysLeft(item.apply_end)}` : ""}
+                  </span>
+                  <Link href={`/programs/${encodeURIComponent(item.id)}`} className="font-semibold text-[var(--accent-dark)] underline underline-offset-2">
+                    {item.name}
+                  </Link>
+                  <span className="text-[12px] text-[var(--text-subtle)]">{item.apply_end ? `${item.apply_end} 마감` : "상시"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="mt-2 text-[12.5px]">
+            <Link href="/open" className="font-semibold text-[var(--accent-dark)] underline underline-offset-2">
+              지금 신청 가능한 공고 전체 보기 →
+            </Link>
+          </p>
+        </section>
+      ) : null}
 
       <header className="mt-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -352,24 +399,16 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <CommunityProgramReviews programId={program.id} programName={program.name} />
           </div>
 
+          {/* 유사 공고 — 4개 사이트 공통 점수제(같은 지역·분야·낱말, 마감임박). 정적 HTML 에도 실린다 */}
           {related.length > 0 ? (
             <section className="mt-8">
-              <div className="section-head">
-                <h2>같은 분야 공고</h2>
-                <Link href={`/programs?category=${encodeURIComponent(program.category)}`} className="text-[12.5px] font-semibold text-[var(--accent-dark)]">
-                  {program.category} 전체 →
-                </Link>
-              </div>
-              <ul className="grid gap-2">
-                {related.map((item) => (
-                  <li key={item.id}>
-                    <Link href={`/programs/${encodeURIComponent(item.id)}`} className="block text-[13.5px] font-semibold hover:underline">
-                      {item.name}
-                    </Link>
-                    <p className="text-[12px] text-[var(--text-subtle)]">{periodText(item)}</p>
-                  </li>
-                ))}
-              </ul>
+              <RelatedPrograms
+                programs={related}
+                title={closed ? "지금 신청할 수 있는 비슷한 공고" : "이 공고와 함께 볼 만한 공고"}
+                note="같은 지역·분야를 먼저, 마감이 가까운 순으로 골랐습니다. 조건·마감은 공고 상세에서 다시 확인하세요."
+                moreHref={closed ? "/open" : `/programs?category=${encodeURIComponent(program.category)}`}
+                moreLabel={closed ? "지금 신청 가능한 공고 전체 →" : `${program.category || "전체"} 공고 전체 →`}
+              />
             </section>
           ) : null}
 

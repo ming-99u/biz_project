@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPrograms, statusOf, periodText, todayKst } from "@/lib/programs";
+import { getPrograms, isExpired, periodText, todayKst } from "@/lib/programs";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, plainTextForLlms } from "@/lib/site";
 
 /**
@@ -14,7 +14,8 @@ const esc = (s: string) =>
 
 export async function GET() {
   const programs = await getPrograms().catch(() => []);
-  const items = programs.filter((p) => statusOf(p, todayKst()) !== "closed").slice(0, 30);
+  const today = todayKst();
+  const items = programs.filter((p) => !isExpired(p, today)).slice(0, 30);
   const now = new Date().toUTCString();
   const body = items
     .map((p) => {

@@ -27,7 +27,7 @@ import {
   FormPageUrl,
   OtherFormsSection,
 } from "@/components/FormDownloadParts";
-import { excerpt, getProgram, getPrograms, guideOf, periodText, Program, statusOf, STATUS_LABEL } from "@/lib/programs";
+import { excerpt, getProgram, getPrograms, guideOf, isExpired, periodText, Program, statusOf, STATUS_LABEL } from "@/lib/programs";
 import { pickRelated } from "@/lib/related";
 import { FUNDS_CHECKED, metaDescription, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -90,13 +90,14 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
   const { program, guide, forms } = data;
   const detailHref = `/programs/${encodeURIComponent(program.id)}`;
   const status = statusOf(program as Program);
-  const expired = status === "closed";
+  const expired = isExpired(program as Program);
   const docs = (guide?.documents ?? []).slice(0, 6);
   const pitfalls = (guide?.pitfalls ?? []).slice(0, 3);
   const quotes = excerpt(program as Program, 2);
 
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: program.category,
+    region: program.region,
     keywords: [program.subcategory, program.category, ...(program.hashtags ?? []).slice(0, 3)].filter(Boolean) as string[],
     excludeId: program.id,
     limit: 3,

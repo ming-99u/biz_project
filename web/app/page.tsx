@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { fundsWithRules, rateText, fundsByRate } from "@/lib/funds";
 import { SITE_NAME } from "@/lib/site";
 import { loadCalcRules } from "@/lib/calc-config";
-import { getPrograms, statusOf, daysLeft, STATUS_LABEL, periodText } from "@/lib/programs";
+import { getPrograms, isExpired, statusOf, daysLeft, STATUS_LABEL, periodText } from "@/lib/programs";
 import AdGate from "@/components/AdGate";
 
 export const metadata: Metadata = {
@@ -50,9 +50,11 @@ export default async function HomePage() {
   const FUNDS = fundsWithRules(calcRules.funds);
   const BASE_RATE = calcRules.funds.baseRate;
   const FUNDS_CHECKED = calcRules.funds.checkedAt;
-  const open = programs.filter((p) => statusOf(p) !== "closed").slice(0, 5);
+  // 기본 정렬(마감임박순) 그대로 — 지금 신청 가능한 공고 중 마감이 가까운 5건
+  const live = programs.filter((p) => !isExpired(p));
+  const open = live.slice(0, 5);
   const cheapest = fundsByRate(FUNDS).slice(0, 5);
-  const soon = programs.filter((p) => statusOf(p) === "soon").length;
+  const soon = live.filter((p) => statusOf(p) === "soon").length;
 
   return (
     <div className="shell py-10 md:py-14">
@@ -68,6 +70,7 @@ export default async function HomePage() {
         </p>
         <div className="mt-7 flex flex-wrap gap-2.5">
           <Link href="/me" className="btn btn-primary">3분 자가진단 시작</Link>
+          <Link href="/open" className="btn btn-ghost">지금 신청 가능한 공고</Link>
           <Link href="/funds" className="btn btn-ghost">금리 비교표 보기</Link>
         </div>
       </section>
@@ -151,7 +154,12 @@ export default async function HomePage() {
       <section className="mt-12">
         <div className="section-head">
           <h2>지금 접수 중인 공고</h2>
-          <span className="text-[12.5px] font-semibold text-[var(--text-subtle)]">마감 임박 {soon}건</span>
+          <span className="text-[12.5px] font-semibold text-[var(--text-subtle)]">
+            마감 임박 {soon}건 ·{" "}
+            <Link href="/open" className="font-bold text-[var(--accent-dark)] underline underline-offset-2">
+              전체 총정리 →
+            </Link>
+          </span>
         </div>
         <ul className="grid gap-2.5">
           {open.map((program) => {

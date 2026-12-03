@@ -1,0 +1,166 @@
+"use client";
+
+/**
+ * 지금 신청 가능한 공고 허브(`/open`)의 목록 — **주소 조건 없이** 배포 때 만든 목록을 그대로 쓴다.
+ *
+ * 서버(`app/open/page.tsx`)가 배포 때 한 번 그리고, 브라우저가 붙으면 오늘 날짜로 D-day·묶음을 다시 센다
+ * (components/ProgramsBrowser.tsx 와 같은 방식). `searchParams` 를 서버에서 읽지 않으므로 Workers 무료
+ * 플랜 CPU 10ms 를 넘기지 않는다(docs/isr-cache.md).
+ *
+ * 묶음은 셋 — 마감임박(7일 안) · 접수 중 · 상시·기간 확인. 마감된 공고는 여기에도 나오지 않는다.
+ */
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import {
+  daysLeft,
+  isExpired,
+  periodText,
+  sortPrograms,
+  statusOf,
+  todayKst,
+  STATUS_LABEL,
+  daysLeftLabel,
+  type FilterableProgram,
+} from "@/lib/program-filter";
+
+/** 카드가 그리는 값 — ProgramCardItem 과 같은 모양(허브는 카드 필드를 그대로 받는다) */
+export interface OpenHubItem extends FilterableProgram {
+  id: string;
+  views: number;
+  limit_text: string;
+  hasDocuments: boolean;
+}
+
+function badgeClass(status: string): string {
+  return status === "soon" ? "badge-danger" : status === "open" ? "badge-ok" : "badge-muted";
+}
+
+function Card({ program, day }: { program: OpenHubItem; day: string }) {
+  const status = statusOf(program, day);
+  const left = daysLeft(program.apply_end, day);
+  return (
+    <li>
+      <Link
+        href={`/programs/${encodeURIComponent(program.id)}`}
+        className="card card-hover block border border-[var(--border)] p-4"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`badge ${badgeClass(status)}`}>
+            {STATUS_LABEL[status]}
+            {status === "soon" && left !== null ? ` D-${left}` : ""}
+          </span>
+          <span className="badge badge-muted">{program.category || "분야"}</span>
+          {program.limit_text ? (
+            <span className="badge badge-muted">한도 {program.limit_text}</span>
+          ) : program.hasDocuments ? (
+            <span className="badge badge-muted">공고문 정리</span>
+          ) : null}
+          <span className="break-keep text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
+          <span className="ml-auto text-[12px] text-[var(--text-subtle)]">조회 {(program.views ?? 0).toLocaleString("ko-KR")}</span>
+        </div>
+        <p className="mt-1.5 text-[15px] font-bold leading-snug text-[var(--text)]">{program.name}</p>
+        <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)]">
+          {program.provider}
+          {program.agency ? ` · ${program.agency}` : ""}
+        </p>
+        <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.summary}</p>
+        <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--text-subtle)]">
+          {periodText(program)}
+          {status === "soon" && left !== null ? ` · ${daysLeftLabel(left)}` : ""}
+        </p>
+      </Link>
+    </li>
+  );
+}
+
+function Group({
+  id,
+  title,
+  hint,
+  rows,
+  day,
+  moreHref,
+  moreLabel,
+}: {
+  id: string;
+  title: string;
+  hint: string;
+  rows: OpenHubItem[];
+  day: string;
+  moreHref?: string;
+  moreLabel?: string;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="mt-8">
+      <div className="section-head">
+        <h2 id={id}>{title}</h2>
+        {moreHref && moreLabel ? (
+          <Link href={moreHref} className="text-[12.5px] font-semibold text-[var(--accent-dark)]">
+            {moreLabel}
+          </Link>
+        ) : null}
+      </div>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--text-subtle)]">{hint}</p>
+      <ul className="mt-3 grid gap-2.5">
+        {rows.map((program) => (
+          <Card key={program.id} program={program} day={day} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export default function OpenHub({ items, today }: { items: OpenHubItem[]; today: string }) {
+  // 배포 때 그린 HTML 과 첫 하이드레이션이 같도록 서버 날짜에서 시작해, 브라우저에서 오늘 날짜로 다시 센다
+  const [day, setDay] = useState(today);
+  useEffect(() => {
+    setDay(todayKst());
+  }, []);
+
+  const groups = useMemo(() => {
+    const live = items.filter((program) => !isExpired(program, day));
+    const soon = sortPrograms(live.filter((program) => statusOf(program, day) === "soon"), "deadline");
+    const open = sortPrograms(live.filter((program) => statusOf(program, day) === "open"), "deadline");
+    const always = sortPrograms(live.filter((program) => statusOf(program, day) === "unknown"), "deadline");
+    return { soon, open, always, total: live.length };
+  }, [items, day]);
+
+  return (
+    <>
+      <p className="mt-3 text-[13px] text-[var(--text-muted)]">
+        지금 신청할 수 있는 공고 <strong className="figure-inline">{groups.total}</strong>건
+        {" · "}마감임박 <strong className="figure-inline">{groups.soon.length}</strong>건
+        {" · "}상시·기간 확인 <strong className="figure-inline">{groups.always.length}</strong>건
+      </p>
+
+      <Group
+        id="open-soon"
+        title="마감임박 — 7일 안에 끝나요"
+        hint="신청 기간이 일주일 안에 끝나는 공고입니다. 서류 준비에 며칠 걸리니 가장 먼저 확인하세요."
+        rows={groups.soon.slice(0, 30)}
+        day={day}
+        moreHref="/programs?status=soon"
+        moreLabel="마감임박 공고 전체 →"
+      />
+      <Group
+        id="open-now"
+        title="접수 중"
+        hint="지금 접수하고 있는 공고입니다. 마감이 가까운 순으로 놓았습니다."
+        rows={groups.open.slice(0, 40)}
+        day={day}
+        moreHref="/programs?status=open"
+        moreLabel="접수 중 공고 전체 →"
+      />
+      <Group
+        id="open-always"
+        title="상시·기간 확인"
+        hint="상시 접수이거나 공고문의 기간 표기가 분명하지 않은 공고입니다. 원문에서 접수 여부를 확인하세요."
+        rows={groups.always.slice(0, 30)}
+        day={day}
+        moreHref="/programs?status=unknown"
+        moreLabel="전체 보기 →"
+      />
+    </>
+  );
+}

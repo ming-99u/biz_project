@@ -28,7 +28,7 @@ export default async function SelfCheckPage() {
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: "금융",
     keywords: ["소상공인", "정책자금", "융자", "경영안정"],
-    limit: 4,
+    limit: 3,
   });
 
   const jsonLd = {

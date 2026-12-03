@@ -31,6 +31,9 @@ export default async function ProgramsPage() {
     apply_end: program.apply_end,
     hashtags: program.hashtags,
     views: program.views,
+    // 마감 판정의 이중 방어 — 날짜뿐 아니라 DB 상태도 카드로 넘긴다
+    status: program.status,
+    updated_at: program.updated_at,
     limit_text: program.limit_text || program.guide?.limit_text || "",
     hasDocuments: Boolean(program.documents?.length || program.guide?.documents?.length),
   }));
@@ -43,8 +46,9 @@ export default async function ProgramsPage() {
         지금 접수 중인 공고
       </h1>
       <p className="lead mt-3">
-        기업마당 공개 API 에서 받은 공고 {all.length}건입니다. 지원사업 목록은 다른 곳에도 많으니, 조건이 맞는지와 얼마를 빌릴 수 있는지는{" "}
-        <Link href="/me" className="font-bold text-[var(--accent-dark)] underline">자가진단</Link>으로 확인하세요.
+        기업마당 공개 API 에서 받은 공고 {all.length}건입니다. 지금 신청할 수 있는 것만 한눈에 보려면{" "}
+        <Link href="/open" className="font-bold text-[var(--accent-dark)] underline">지금 신청 가능한 공고 총정리</Link>, 조건이 맞는지와 얼마를
+        빌릴 수 있는지는 <Link href="/me" className="font-bold text-[var(--accent-dark)] underline">자가진단</Link>으로 확인하세요.
       </p>
 
       {/* 검색 · 필터 · 목록 — `?q=`·`?category=`·`?region=`·`?status=` 로 정해지는 부분은 브라우저가 고른다 */}

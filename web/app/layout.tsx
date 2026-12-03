@@ -131,6 +131,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li><Link href="/calculator/refinance" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">대환대출 절감 계산기</Link></li>
                     <li><Link href="/me" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">3분 자가진단</Link></li>
                     <li><Link href="/compare" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">비교 가이드</Link></li>
+                    <li><Link href="/open" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">지금 신청 가능한 공고</Link></li>
                     <li><Link href="/programs" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">지원사업 공고</Link></li>
                     <li><Link href="/community" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">후기·건의 게시판</Link></li>
                   </ul>
