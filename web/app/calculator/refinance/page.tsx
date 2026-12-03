@@ -11,7 +11,8 @@ import { pickRelated } from "@/lib/related";
 import { refinancePrefill, type SearchParamsLike } from "@/lib/prefill";
 
 // 대환대출 금리는 Supabase biz_calc_rules(slug='refinance')에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
-export const revalidate = 300;
+// 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
+export const revalidate = false;
 
 export const metadata: Metadata = {
   title: "대환대출 절감 계산기 — 4.50%로 갈아타면 얼마 아끼나",

@@ -5,7 +5,8 @@ import { loadCalcRules } from "@/lib/calc-config";
 import { compareContext, compareGuides } from "@/lib/compare";
 import { SITE_URL } from "@/lib/site";
 
-export const revalidate = 300;
+// 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
+export const revalidate = false;
 
 export const metadata: Metadata = {
   title: "비교 가이드 — 정책자금·대환, 어느 쪽이 유리한가",

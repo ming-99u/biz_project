@@ -42,7 +42,8 @@ const TOOLS = [
 ];
 
 // 금리표 숫자는 Supabase biz_calc_rules 에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
-export const revalidate = 300;
+// 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
+export const revalidate = false;
 
 export default async function HomePage() {
   const [programs, calcRules] = await Promise.all([getPrograms(), loadCalcRules()]);

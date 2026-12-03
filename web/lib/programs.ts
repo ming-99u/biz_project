@@ -7,6 +7,7 @@
  * 어느 쪽이든 화면이 받는 모양은 같다 — 파이프라인 models.NormalizedProgram.to_dict() 와 필드 이름을 맞춘다.
  */
 import seed from "@/data/programs.json";
+import { PUBLIC_REVALIDATE } from "./supabase";
 
 export interface ProgramGuideSection {
   title: string;
@@ -146,7 +147,8 @@ async function dbGet(query: URLSearchParams): Promise<Program[] | null> {
   try {
     const response = await fetch(`${SUPABASE_URL}/rest/v1/biz_programs?${query}`, {
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-      next: { revalidate: 600 },
+      // 화면과 같은 기준 — 캐시는 다음 배포까지(docs/isr-cache.md). 짧은 TTL 이 섮이면 페이지 캐시가 그쪽으로 깎인다.
+      next: { revalidate: PUBLIC_REVALIDATE },
     });
     if (!response.ok) return null;
     const rows = (await response.json()) as Program[];

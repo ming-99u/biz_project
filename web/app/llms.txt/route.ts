@@ -11,7 +11,8 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, plainTextForLlms } from "@/lib/s
  * 2026-12-02 보강: 계산기 URL 파라미터 예시(에이전트가 조건을 담은 링크를 만들 수 있게),
  * 정적 조견표가 있는 페이지 명시, 비교 가이드 3편, 서식 다운로드 규칙.
  */
-export const revalidate = 3600;
+// 배포 때 만든 안내문을 그대로 — 시간 갱신(ISR) 없음(docs/isr-cache.md)
+export const revalidate = false;
 
 export async function GET() {
   const programs = await getPrograms().catch(() => []);
