@@ -203,6 +203,77 @@ class NoticeOnlyTest(unittest.TestCase):
         self.assertEqual(len(columns["documents"]), 3)
 
 
+# 2026-12-03 수집분에서 화면에 그대로 나간 결함 — 조각·연락처·비서류 문장이 칸을 채웠다.
+#   PBLN_000000000128092: 대상 칸에 '사업 참여 소상공인 2차 통합 공고'(문장 조각),
+#                         제외 칸에 '한진 — 02-728-5526, 5899'(수행기관 연락처)
+#   PBLN_000000000128098: 대상 칸에 '소상공인기본법｣'(조각), 서류 칸에 '비은행권: 저축은행…'
+JUNK_NOTICE = """2026년 소상공인 정책자금 융자사업 변경 공고
+
+중소벤처기업부공고 제2026–616호
+｢
+소상공인기본법｣
+제2조 및 같은 법 시행령 제3조의 소상공인
+
+신청자격
+○ 신청일 기준 정상 영업 중인 소상공인
+○ 사업 참여 소상공인 2차 통합 공고
+○ 소상공인시장진흥공단 이사장
+
+참여제한
+- 국세·지방세 체납 기업
+- 휴·폐업 중인 기업
+□ 수행기관 현황
+수행기관 — 문의처
+한진 — 02-728-5526, 5899
+○ 세부 지원 내용은 수행기관 직접 문의
+
+제출서류
+□ 사업자등록증 사본
+□ 납세증명서
+* 비은행권: 저축은행, 여신금융전문회사, 상호금융
+(법무·세무 등 전문서비스, 금융 및 보험업 등)
+○ 12·29 여객기참사 피해자 확인서를 발급받은 소상공인
+"""
+
+
+class JunkNoticeTest(unittest.TestCase):
+    """칸마다 엉뚱한 줄이 올라가지 않는지 (2026-12-03 라이브 결함)."""
+
+    def setUp(self):
+        self.guide = refine.build_guide(
+            program(
+                name="2026년 소상공인 정책자금 융자사업 변경 공고",
+                target="소상공인",
+                attachments=[{"name": "공고문.pdf", "url": "https://example.test/a.pdf"}],
+                attachment_text=f"[공고문.pdf]\n{JUNK_NOTICE}",
+            )
+        )
+
+    def test_targets_drop_title_signature_and_fragments(self):
+        joined = " ".join(self.guide["targets"])
+        self.assertIn("정상 영업 중인 소상공인", joined)
+        for junk in ("통합 공고", "이사장", "장관", "기본법｣", "제2026–616호", "8쪽"):
+            self.assertNotIn(junk, joined, f"지원 대상에 조각 '{junk}' 이 남았다")
+
+    def test_exclusions_drop_agency_contacts(self):
+        joined = " ".join(self.guide["exclusions"])
+        self.assertIn("체납", joined)
+        self.assertIn("휴·폐업", joined)
+        for junk in ("02-728-5526", "한진", "수행기관", "문의", "운영방식"):
+            self.assertNotIn(junk, self.guide["exclusions"], f"제외 조건에 '{junk}' 이 섞였다")
+            self.assertNotIn(junk, joined)
+
+    def test_documents_drop_non_document_sentences(self):
+        self.assertEqual(self.guide["documents"], ["사업자등록증 사본", "납세증명서"])
+        joined = " ".join(self.guide["documents"])
+        for junk in ("저축은행", "전문서비스", "발급받은"):
+            self.assertNotIn(junk, joined, f"서류 칸에 비서류 문장 '{junk}' 이 남았다")
+
+    def test_wrapped_law_name_is_joined(self):
+        """PDF 가 '｢' / '소상공인기본법｣' 로 끊어도 한 줄로 잇는다."""
+        self.assertEqual(refine._lines("｢\n소상공인기본법｣"), ["｢ 소상공인기본법｣"])
+
+
 class AttachmentPickTest(unittest.TestCase):
     def test_prefers_notice_block_over_form(self):
         form = "[신청서.hwp]\n신청서\n기업명 | 대표자명\n사업자등록번호 | 전화번호\n"
