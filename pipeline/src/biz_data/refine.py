@@ -73,6 +73,16 @@ _NUMBER = r"(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)"
 _LIMIT_RE = re.compile(r"(?:최대|한도|지원금액|지원규모|지원한도|이내|까지)?[^.\n0-9]{0,12}(" + _NUMBER + r")\s*(조|억|천만|백만|만|천)?\s*(원)?")
 _RATE = re.compile(r"(?:연|연리|금리)\s*(?::|은|는)?\s*(\d+(?:\.\d+)?)\s*%\s*(?:p|%p)?\s*(고정|변동|이내|대|수준)?")
 
+_PHONE = re.compile(r"\d{2,4}\s?[-–~]\s?\d{3,4}\s?[-–~]\s?\d{4}")
+_SIGNATURE = re.compile(
+    r"(?:이사장|장관|청장|원장|본부장|지사장|센터장|단장|팀장|과장|사무관|주무관|담당관|시장|군수|구청장)\s*$"
+)
+# 제목·머리표 조각 — "…사업 참여 소상공인 2차 통합 공고", "중소벤처기업부공고 제2026–616호"
+_TITLE_TAIL = ("공고", "공고문", "모집공고", "통합 공고", "안내", "안내문", "공지", "시행계획", "시행 계획")
+_NOTICE_NO = re.compile(r"공고\s*제\s*\d{4}|^제\s*\d{4}\s*[-–]\s*\d+\s*호")
+# 조건 문장이지 서류 이름이 아닌 줄 — "…확인서를 발급받은 소상공인"
+_CONDITION_TAIL = re.compile(r"(?:발급받은|신청한|받은|해당하는|선정된|지원받은)\s*(?:소상공인|기업|사업자|자|업체|경우)\s*$")
+
 _CAUTION_WORDS = ("마감", "조기", "중복", "환수", "제재", "자부담", "기한", "허위", "취소", "미제출", "선착순", "예산", "불이익", "제한", "반드시", "필수")
 _PITFALL_WORDS = ("마감", "조기", "중복", "환수", "제재", "자부담", "기한", "허위", "취소", "미제출", "선착순", "예산")
 
@@ -94,6 +104,7 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
     rate = _pick_rate(lines, evidence)
     targets = _pick_targets(sections, lines)
     exclusions = _pick_exclusions(sections, lines)
+    targets = _without_exclusions(targets, exclusions)
     documents = _pick_documents(sections, lines)
     pitfalls = _pick_pitfalls(sections, lines)
 
@@ -272,7 +283,13 @@ def _merge_wrapped(lines: list[str]) -> list[str]:
                 and not any(line.startswith(word) for word in _TABLE_LABELS)
                 and len(previous) + len(line) <= 200
             )
-            if wraps:
+            # 괄호로 끊긴 줄 — PDF·HWP 는 「소상공인기본법」 같은 이름을 여는 괄호와 닫는 괄호
+            # 사이에서 끊기도 한다. 그대로 두면 '｢'·'소상공인기본법｣' 조각이 지원 대상 칸에 남는다.
+            bracket_join = (
+                previous.rstrip().endswith(("「", "｢", "『", "(", "[", "【"))
+                or line.lstrip().startswith(("」", "｣", "』", "]", "】"))
+            ) and len(previous) + len(line) <= 200
+            if wraps or bracket_join:
                 merged[-1] = f"{previous} {line}"
                 continue
         merged.append(line)
@@ -467,16 +484,62 @@ def _pick_rate(lines: list[str], evidence: list[str]) -> str:
 
 
 def _pick_targets(sections, lines: list[str]) -> list[str]:
-    out = [
-        _drop_row_label(line)
-        for line in _section_lines(sections, "자격")
-        if _is_target_line(line)
-    ]
+    def clean(line: str) -> str:
+        return _clean_target_text(_drop_row_label(line))
+
+    out = [clean(line) for line in _section_lines(sections, "자격") if _is_target_line(line)]
     if not out:
         for line in _bullets(lines):
             if _is_target_line(line) and len(line) <= 110:
-                out.append(_drop_row_label(line))
-    return [_clip(item, 150) for item in _dedupe(item for item in out if item)[:6]]
+                out.append(clean(line))
+    # 제목·서명·조문 조각은 대상이 아니다 — "사업 참여 소상공인 2차 통합 공고",
+    # "소상공인시장진흥공단 이사장", "소상공인기본법｣"(2026-12-03 라이브 확인)
+    out = [item for item in out if item and not _is_target_fragment(item)]
+    return [_clip(item, 150) for item in _dedupe(out)[:6]]
+
+
+def _clean_target_text(text: str) -> str:
+    """표 머리('구 분 | 내 용')가 앞에 붙은 줄에서 대상 문장만 남긴다.
+
+    PDF 표를 글자로 풀면 '사업 공통사항 구 분 — 내 용 소상공인 기준 · 신청일 기준 …' 처럼
+    머리·라벨이 한 줄에 섞인다. 머리 뒤 칸 중 가장 긴 칸(설명)을 쓴다.
+    """
+    if re.search(r"구\s*분", text) and re.search(r"내\s*용", text):
+        tail = re.split(r"내\s*용", text, maxsplit=1)[1]
+        tail = re.sub(r"^[\s—·:]+", "", tail)
+        cells = [cell.strip(" ·—") for cell in re.split(r"\s*[·∙]\s*", tail) if cell.strip(" ·—")]
+        best = max(cells, key=len) if cells else ""
+        if len(best) >= 10:
+            text = best
+    return text.strip()
+
+
+def _is_target_fragment(text: str) -> bool:
+    """지원 대상 칸에 올리면 안 되는 조각 — 제목 꼬리·서명·조문·표 숫자. (2026-12-03)"""
+    t = text.strip()
+    if not t:
+        return True
+    if _SIGNATURE.search(t) or _NOTICE_NO.search(t):
+        return True
+    if t.endswith(_TITLE_TAIL) and len(t) <= 60:
+        return True
+    # 「소상공인기본법」 처럼 괄호 안 이름만 남은 조각 (여는 괄호로 시작해야 한다)
+    if re.fullmatch(r"[「｢『【\[][^」｣』\])】]{2,60}[」｣』】\]]", t):
+        return True
+    # 조문 조각 — "제2조및같은 법시행령제3조의소상공인"
+    if re.match(r"^제\s?\d+\s?조", t):
+        return True
+    # 표 숫자 꼬리 — "…지원하는 자금 1,000 8쪽", "…자금 260 22쪽 합 계 36,820 -"
+    if re.search(r"\d[\d,]*\s*\d{1,2}\s*쪽$", t):
+        return True
+    if re.search(r"\d{1,3}\s*쪽", t) and len(re.findall(r"\d[\d,]{2,}", t)) >= 2:
+        return True
+    # 조사로 끊긴 조각 — "매출감소 … 겪는 소상공인을", "… 받은 소상공인의 성장을"
+    if re.search(r"(?:을|를|의|에|에서|으로|로|와|과|및|하며|하고|그리고)$", t):
+        return True
+    if t.count("」") + t.count("｣") > t.count("「") + t.count("｢"):
+        return True
+    return False
 
 
 def _is_target_line(text: str) -> bool:
@@ -489,8 +552,13 @@ def _is_target_line(text: str) -> bool:
 
 def _looks_like_meta(text: str) -> bool:
     """대상이 아닌 표 항목(지원규모·모집기간·접수처 …)을 걸러 낸다."""
-    head = text[:10].replace(" ", "")
-    return head.startswith(("지원규모", "모집기간", "신청기간", "지원기간", "사업기간", "접수기간", "지원방법", "선정방법", "문의처", "접수처"))
+    head = text[:10].replace(" ", "").lstrip("(（[")
+    return head.startswith(
+        (
+            "지원규모", "모집기간", "신청기간", "지원기간", "사업기간", "접수기간", "지원방법",
+            "선정방법", "문의처", "접수처", "융자한도", "지원한도", "융자규모", "지원조건",
+        )
+    )
 
 
 def _drop_row_label(text: str) -> str:
@@ -507,7 +575,31 @@ def _pick_exclusions(sections, lines: list[str]) -> list[str]:
         out = [line for line in _bullets(lines) if any(word in line for word in keyword) and len(line) <= 180]
     # 공고 '변경' 안내(규정 완화·시행일 변경)는 제외 조건이 아니다
     out = [line for line in out if not re.search(r"완화|변경\s*시행일|변경\s*공고|추가\s*공고", line)]
+    # 제외 구획에 섞여 들어온 수행기관 안내·연락처·머리표를 걷어 낸다 (2026-12-03)
+    out = [line for line in out if not _is_not_exclusion(line, keyword)]
+    out = [_clean_target_text(line) for line in out]
     return [_clip(item, 150) for item in _dedupe(out)[:8]]
+
+
+def _is_not_exclusion(text: str, keyword: tuple[str, ...]) -> bool:
+    """제외 조건이 아닌 줄 — 전화번호, 수행기관 소개, 계약 안내, 짧은 머리표.
+
+    라이브(2026-12-03) 지원제외 칸에 '한진 — 02-728-5526, 5899', '수행기관 현황',
+    '운영방식' 이 올라가 사장님이 조건으로 오해했다.
+    """
+    t = text.strip()
+    if _PHONE.search(t):
+        return True
+    if any(word in t for word in ("문의", "안내드립니다", "참고하시기")):
+        return True
+    if t.startswith(("수행기관", "운영방식", "계약사항", "협약", "최종 선정", "세부 지원")):
+        return True
+    if t.endswith("현황") and len(t) <= 20:
+        return True
+    # 술어 없이 짧은 머리표(운영방식·수행기관 현황)는 조건이 아니다
+    if len(t) <= 8 and not any(word in t for word in keyword):
+        return True
+    return False
 
 
 def _pick_documents(sections, lines: list[str]) -> list[str]:
@@ -537,6 +629,17 @@ def _is_document_name(text: str) -> bool:
     if _looks_like_schedule(text):
         return False
     if re.match(r"^(?:메일제목|파일양식|파일명|제출부수|접수처|마감|문의|평가|심사|선정)", text):
+        return False
+    t = text.strip()
+    # 각주·조건 문장은 서류 이름이 아니다 — "* 비은행권: 저축은행…", "…확인서를 발급받은 소상공인",
+    # "(법무·세무 등 전문서비스, 금융 및 보험업 등)" 이 제출서류 칸에 올라간 라이브 사례(2026-12-03)
+    if any(word in t for word in ("문의", "안내", "경우에는", "해당 업종")):
+        return False
+    if re.match(r"^\(.*\)$", t) and ("," in t or "등" in t):
+        return False
+    if _CONDITION_TAIL.search(t):
+        return False
+    if ":" in t and any(word in t for word in ("저축은행", "상호금융", "여신금융", "보험사")):
         return False
     return any(word in text for word in _DOCUMENT_WORDS)
 
@@ -568,10 +671,27 @@ def _pick_pitfalls(sections, lines: list[str]) -> list[str]:
             continue
         if any(line[:20] == existing[:20] for existing in picked):
             continue
-        picked.append(line)
+        picked.append(_clean_target_text(line))
         if len(picked) == 3:
             break
     return [_clip(item, 160) for item in picked]
+
+
+def _without_exclusions(targets: list[str], exclusions: list[str]) -> list[str]:
+    """같은 문장이 '지원 대상'과 '제외 조건' 두 칸에 겹쳐 나오지 않게 한다.
+
+    표 한 줄이 자격과 제외를 함께 적은 경우(2026-12-03 128092) 두 칸에 같은 문장이 올라
+    사장님이 어느 쪽으로 읽어야 할지 헷갈렸다. 제외 칸에 이미 있으면 대상 칸에서는 뺀다
+    (화면은 공고 요약의 '지원 대상'(program.target)으로 대신 채운다).
+    """
+    if not targets or not exclusions:
+        return targets
+    seen = {_squash(item)[:40] for item in exclusions}
+    return [item for item in targets if _squash(item)[:40] not in seen]
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", "", text)
 
 
 def _headline(program: dict[str, Any], lines: list[str]) -> str:
