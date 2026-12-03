@@ -19,7 +19,11 @@ interface PageProps {
 /** 빌드 시 커밋된 스냅샷으로 상세 페이지를 미리 만든다(색인·속도). 없는 id 는 요청 때 만든다. */
 export async function generateStaticParams() {
   const programs = await getPrograms();
-  return programs.slice(0, 120).map((program) => ({ id: program.id }));
+  // 지금 신청 가능한 공고를 먼저 미리 만든다 — 마감 글까지 120칸을 나눠 쓰면 모집 중 공고가 밀린다.
+  // 마감 글은 주소로 들어올 때 한 번 그린다(noindex, lib/program-filter.ts 의 isExpired).
+  const live = programs.filter((program) => !isExpired(program));
+  const closed = programs.filter((program) => isExpired(program));
+  return [...live, ...closed].slice(0, 120).map((program) => ({ id: program.id }));
 }
 
 export const dynamicParams = true;

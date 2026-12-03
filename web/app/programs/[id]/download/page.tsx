@@ -40,10 +40,11 @@ export const revalidate = false;
  */
 export async function generateStaticParams() {
   const programs = await getPrograms().catch(() => []);
-  return programs
-    .filter((program) => formsOf(guideOf(program), program.attachments ?? []).length > 0)
-    .slice(0, 120)
-    .map((program) => ({ id: program.id }));
+  const withForms = programs.filter((program) => formsOf(guideOf(program), program.attachments ?? []).length > 0);
+  // 지금 신청 가능한 서식부터 미리 만든다(마감 글은 요청 때 한 번 그린다)
+  const live = withForms.filter((program) => !isExpired(program));
+  const closed = withForms.filter((program) => isExpired(program));
+  return [...live, ...closed].slice(0, 120).map((program) => ({ id: program.id }));
 }
 
 /**
