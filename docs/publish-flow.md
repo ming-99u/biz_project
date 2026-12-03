@@ -7,8 +7,9 @@
 
 ```
 07:40  collect.yml      기업마당 수집 → 첨부(HWPX/HWP/PDF) 텍스트 → 2차 가공(규칙) → 검증(quality.py)
+                        ├─ 이미 마감된 공고는 수집 직후 제외 (첨부·limit 자리·대기열을 쓰지 않음)
                         ├─ web/data/programs.json  ← 검증 통과분만 (공개 스냅샷, 마감 지난 공고는 뺌)
-                        └─ web/data/queue.json     ← 수집한 전부 (대기열, 공개 아님)
+                        └─ web/data/queue.json     ← 검증 전 수집분 (마감된 공고는 이미 뺀 뒤)
 08:10  apply-refined.yml 마감 지난 공고 내림(status=closed) → 대기열에서 해설을 만들고 biz_programs 에 반영
        (collect 가 끝나면 workflow_run 으로 이어서 돈다)     ← 새 공고는 하루 30건까지(넘치면 다음 날)
        └─ 새·갱신 공고 URL 을 IndexNow(api.indexnow.org)로 전송 — Bing·ChatGPT Search 색인 촉진
@@ -48,6 +49,17 @@
 
 단, **마감일이 지난 공고는 예외**다 — 어제 공개였어도 오늘 목록·스냅샷에 다시 싣지 않고 DB 에서도 내린다
 (자세한 규칙은 `docs/refine-rules.md` 9항).
+
+## 이미 마감된 공고는 수집 단계에서 뺀다 (2026-12-04)
+
+기업마당 응답에 이미 신청이 끝난 공고가 섞여 들어온다. 그런 공고는 어차피 공개되지 않고 DB 에도 새로
+들어가지 않으므로, `collect` 가 **수집 직후·첨부 다운로드 전에** 뺀다 — 마감된 공고가 하루 첨부 한도
+(`--attachments`)와 목록 자리(`--limit`), 대기열을 쓰지 않는다.
+
+- 기준: `apply_end < KST 오늘`(`is_expired`). 마감일 **당일**은 아직 접수 중, 기간 없는 공고(상시·미상)는 통과.
+- 이미 DB 에 있던 공고의 마감 처리는 그대로 `expire`(status=closed) 가 맡는다.
+- 예전처럼 마감분까지 받아야 할 때(점검·백필)는 `collect --include-closed`.
+- 날짜를 고정해 확인할 때는 `collect --today YYYY-MM-DD`.
 
 ## 하루 새 공고는 30건까지
 

@@ -1,6 +1,7 @@
 """수집·첨부 추출·2차 가공 CLI.
 
   python -m biz_data collect --source bizinfo --pages 3 --limit 120 --attachments 30 --out ../web/data/programs.json
+  python -m biz_data collect --include-closed                     # 마감된 공고까지(기본은 신청 끝난 공고 제외)
   python -m biz_data enrich --in ../web/data/programs.json --out ../web/data/programs.json --limit 40
   python -m biz_data extract downloads/공고문.hwp            # 첨부 텍스트 확인
   python -m biz_data fetch-attachment <url> --name 공고문.hwp  # 받아서 텍스트까지
@@ -93,6 +94,14 @@ def cmd_collect(args: argparse.Namespace) -> int:
     else:
         programs = source.collect(pages=args.pages)
 
+    # 이미 마감된 공고는 여기서 뺀다 — 어차피 공개되지 않는 글이 첨부 다운로드·limit 자리·대기열을 쓰지 않게.
+    # (기업마당 응답에 마감 공고가 섞여 들어온다, 2026-12-04)
+    today = dt.date.fromisoformat(args.today) if getattr(args, "today", None) else pipeline.today_kst()
+    if not args.include_closed:
+        programs, closed = pipeline.filter_closed(programs, today=today)
+        if closed:
+            print(f"이미 마감된 공고 {closed}건 제외 — 첨부·목록 자리를 쓰지 않습니다", flush=True)
+
     # 남길 공고를 먼저 정하고 첨부를 받는다.
     # (예전에는 수집 직후 앞쪽 30건에서 첨부를 받은 뒤 정렬·절단해서, 버려질 공고에 첨부를 쓰고
     #  실제로 저장되는 공고는 본문 없이 남았다 — 2026-12-01 실측 5/120건)
@@ -129,7 +138,9 @@ def cmd_collect(args: argparse.Namespace) -> int:
 
     # 공개 스냅샷·DB 에는 검증을 통과한 것만 넣는다(어제 공개된 공고는 그대로 유지).
     # 전부는 대기열 파일로 넘겨 2차 가공·검증 단계가 마저 채운다.
-    public, pending = pipeline.split_for_publish(rows, previously_public=pipeline.public_ids(_previous_rows(args.out)))
+    public, pending = pipeline.split_for_publish(
+        rows, previously_public=pipeline.public_ids(_previous_rows(args.out)), today=today
+    )
     if args.out:
         _write(Path(args.out), public)
         print(f"{len(public)}건 공개 → {args.out}", flush=True)
@@ -478,6 +489,16 @@ def main(argv: list[str] | None = None) -> int:
     collect.add_argument("--cache-dir", default="tmp/attachments", help="첨부 캐시 폴더")
     collect.add_argument("--store-chars", type=int, default=DEFAULT_STORE_CHARS, help="저장(JSON·DB)에 넣을 첨부 텍스트 길이(해설은 전문으로 계산)")
     collect.add_argument("--no-refine", action="store_true", help="2차 가공(해설) 생략")
+    collect.add_argument(
+        "--include-closed",
+        action="store_true",
+        help="이미 마감된 공고도 받는다 (기본은 신청이 끝난 공고를 수집에서 뺀다)",
+    )
+    collect.add_argument(
+        "--today",
+        default=None,
+        help="마감 판단 기준일(KST, YYYY-MM-DD) — 기본은 오늘. 점검·테스트할 때 날짜를 고정한다",
+    )
     collect.set_defaults(func=cmd_collect)
 
     enrich_cmd = sub.add_parser("enrich", help="기존 스냅샷의 공고에 첨부 본문을 채운다")
