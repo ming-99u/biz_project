@@ -98,6 +98,26 @@ class CheckTest(unittest.TestCase):
         guide["pitfalls"] = ["**중복** 지원 불가"]
         self.assertFalse(quality.check(guide)["ok"])
 
+    def test_footnote_asterisks_are_not_markup(self):
+        """공고문 각주(`기업**`, `완료기술*을`)는 마크다운이 아니다 — 2026-12-04 오탐으로 5건이 막혔다."""
+        guide = refine.build_guide(program())
+        guide["targets"] = [
+            "국내 제조기업 중 '중간1' 이상 스마트공장 구축기업** 또는 수준확인기업***",
+            "접수마감일 기준 5년 이내 연구개발사업 완료기술*을 사업화한** 제품 보유기업",
+        ]
+        guide["pitfalls"] = ["지원금의 지급목적과 다른 용도로 사용한 경우 환수 ** 예산부족 시 중단"]
+        guide["attachment_summary"] = "대상 오송 소재기업으로 바이오헬스** 관련 중견·중소기업"
+        checked = quality.check(guide, attachment_chars=5000)
+        self.assertNotIn("targets 항목에 HTML·마크다운 기호", checked["problems"])
+        self.assertNotIn("pitfalls 항목에 HTML·마크다운 기호", checked["problems"])
+        self.assertNotIn("attachment_summary 에 HTML·마크다운 기호", checked["problems"])
+        self.assertTrue(checked["ok"], checked["problems"])
+
+    def test_markdown_bullet_is_still_a_problem(self):
+        guide = refine.build_guide(program())
+        guide["documents"] = ["** 제출서류 목록은 아래와 같습니다"]
+        self.assertFalse(quality.check(guide)["ok"])
+
     def test_non_https_form_is_a_problem(self):
         guide = refine.build_guide(program())
         guide["forms"] = [{"name": "신청서.hwp", "url": "http://www.bizinfo.go.kr/a.hwp"}]

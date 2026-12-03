@@ -44,6 +44,12 @@ TEXT_LIMITS = {"limit_text": 40, "rate_text": 40, "headline": HEADLINE_MAX}
 FILLED_KEYS = ("limit_text", "rate_text", "targets", "documents", "pitfalls", "exclusions")
 
 _HTML = re.compile(r"<[a-zA-Z/!]")
+# 마크다운 강조 — `**굵게**` 처럼 별표가 **짝을 이룰 때만** 마크업으로 본다.
+# 공고문은 각주를 `구축기업**`, `완료기술*을 사업화한**` 처럼 별표 하나로 달아 두는데,
+# 2026-12-04 이걸 마크다운으로 봐서 멀쩡한 공고 5건이 갱신 보류됐다.
+_EMPHASIS = re.compile(r"\*\*[^\s*][^*\n]*\*\*")
+# 줄 첫머리의 `** ` 는 마크다운 글머리표다 (`**굵게` 로 시작하는 줄).
+_BULLET = re.compile(r"^\s*\*\*\s", re.MULTILINE)
 _SPACES = re.compile(r"\s+")
 
 
@@ -52,8 +58,14 @@ def _text(value: Any) -> str:
 
 
 def _bad_markup(value: str) -> bool:
-    """태그·마크다운 강조가 섞였는지 (`소득 < 140만원` 같은 부등호는 통과)."""
-    return bool(_HTML.search(value)) or "**" in value
+    """태그·마크다운 강조가 섞였는지 (`소득 < 140만원` 같은 부등호는 통과).
+
+    별표는 **짝이 맞을 때만** 마크업이다 — 공고문 각주(`기업**`)는 통과시킨다.
+    """
+    text = str(value or "")
+    if _HTML.search(text):
+        return True
+    return bool(_EMPHASIS.search(text)) or bool(_BULLET.search(text))
 
 
 def check(
