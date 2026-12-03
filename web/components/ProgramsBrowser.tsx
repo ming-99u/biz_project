@@ -1,0 +1,229 @@
+"use client";
+
+/**
+ * 지원사업 목록(`/programs`) — **주소 조건(`?q=&region=&status=&category=`)으로 정해지는 부분**만 브라우저가 고른다.
+ *
+ * 왜: 이 화면이 `searchParams` 를 서버에서 읽으면 요청마다 서버가 목록 전체(수백 건)를 다시 그려
+ * Workers 무료 플랜 CPU 10ms 를 넘겼다(503 error code 1102, docs/isr-cache.md). 이제 서버는 조건 없는
+ * 목록 한 벌을 배포 때 한 번 그리고, 브라우저가 주소를 읽어 거른다 — 홈의 `?cat=`·`?q=` 와 같은 방식
+ * (app/useUrlParams.ts: `useSearchParams` 는 정적 HTML 에서 이 트리를 클라이언트에서만 그려 목록이
+ * 서버 HTML 에서 사라진다).
+ *
+ * D-day·접수 상태는 **그리는 시점** 날짜로 다시 센다(`lib/program-filter.ts`). 서버가 그린 HTML 은 배포
+ * 시점 날짜라서, 브라우저가 붙으면 오늘 날짜로 한 번 더 그린다(조건이 그대로면 화면만 갱신된다).
+ */
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useUrlParams } from "@/app/useUrlParams";
+import {
+  daysLeft,
+  filterPrograms,
+  periodText,
+  statusOf,
+  todayKst,
+  STATUS_LABEL,
+  type FilterableProgram,
+} from "@/lib/program-filter";
+
+/** 목록 카드가 그리는 값 — 브라우저로 보내는 JSON 은 이만큼만 */
+export interface ProgramCardItem extends FilterableProgram {
+  id: string;
+  views: number;
+  /** 한도 문구(해설에서 뽑은 값 포함) — 없으면 빈 문자열 */
+  limit_text: string;
+  /** 공고문 정리(첨부에서 뽑은 서류·조건)가 있는지 — 한도 문구가 없을 때 대신 보여 준다 */
+  hasDocuments: boolean;
+}
+
+function statusBadge(program: ProgramCardItem, today: string) {
+  const status = statusOf(program, today);
+  const left = daysLeft(program.apply_end, today);
+  const cls = status === "soon" ? "badge-danger" : status === "open" ? "badge-ok" : "badge-muted";
+  return (
+    <span className={`badge ${cls}`}>
+      {STATUS_LABEL[status]}
+      {status === "soon" && left !== null ? ` D-${left}` : ""}
+    </span>
+  );
+}
+
+export default function ProgramsBrowser({
+  items,
+  categories,
+  regions,
+  today,
+}: {
+  items: ProgramCardItem[];
+  categories: string[];
+  regions: string[];
+  /** 배포 때 서버가 그린 날짜 — 첫 하이드레이션이 HTML 과 같도록 시작값으로만 쓴다 */
+  today: string;
+}) {
+  const router = useRouter();
+  const [params, setParams] = useUrlParams();
+  const category = params.get("category") ?? "";
+  const region = params.get("region") ?? "";
+  const status = params.get("status") ?? "";
+  const query = params.get("q") ?? "";
+
+  // 배포 때 그린 HTML 과 첫 하이드레이션이 같도록 서버 날짜에서 시작해, 브라우저에서 오늘 날짜로 다시 센다
+  const [day, setDay] = useState(today);
+  useEffect(() => {
+    setDay(todayKst());
+  }, []);
+
+  const [search, setSearch] = useState(query);
+  useEffect(() => {
+    setSearch(query);
+  }, [query]);
+
+  const filtered = useMemo(
+    () => filterPrograms(items, { category, region, status, q: query }, day),
+    [items, category, region, status, query, day],
+  );
+
+  /** 조건 링크 — 지금 조건에서 하나만 바꾼 주소 */
+  const link = (overrides: Record<string, string | undefined>) => {
+    const next = new URLSearchParams();
+    const merged: Record<string, string | undefined> = { category, region, status, q: query, ...overrides };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value) next.set(key, value);
+    }
+    const qs = next.toString();
+    return qs ? `/programs?${qs}` : "/programs";
+  };
+
+  /** 링크를 누르지 않고 검색 버튼으로도 같은 주소 규칙을 쓴다 (전체 새로고침 없이) */
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const next = new URLSearchParams();
+    const merged: Record<string, string | undefined> = { category, region, status, q: search.trim() };
+    for (const [key, value] of Object.entries(merged)) {
+      if (value) next.set(key, value);
+    }
+    const qs = next.toString();
+    // router.push 는 popstate 를 쏘지 않는다 — 바뀐 주소를 바로 알려 다시 거르게 한다
+    setParams(qs);
+    router.push(qs ? `/programs?${qs}` : "/programs", { scroll: false });
+  };
+
+  return (
+    <>
+      {/* 검색 */}
+      <form onSubmit={onSubmit} action="/programs" method="get" className="mt-6 flex flex-wrap gap-2">
+        <label className="min-w-[220px] flex-1">
+          <span className="sr-only">공고 검색</span>
+          <input
+            className="input"
+            name="q"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="공고명·기관·키워드로 찾기 (예: 운전자금, 수출)"
+          />
+        </label>
+        {category ? <input type="hidden" name="category" value={category} /> : null}
+        {region ? <input type="hidden" name="region" value={region} /> : null}
+        {status ? <input type="hidden" name="status" value={status} /> : null}
+        <button type="submit" className="btn btn-primary h-[42px]">검색</button>
+      </form>
+
+      {/* 필터 — 조건 조합 주소는 크롤러가 따라가지 않게 nofollow (정본은 /programs) */}
+      <div className="mt-4 space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[12.5px] font-bold text-[var(--text-subtle)]">분야</span>
+          <Link href={link({ category: undefined })} rel="nofollow" className="chip" aria-current={!category ? "true" : undefined}>전체</Link>
+          {categories.map((item) => (
+            <Link
+              key={item}
+              href={link({ category: item })}
+              rel="nofollow"
+              className={`chip ${category === item ? "is-on" : ""}`}
+              aria-current={category === item ? "true" : undefined}
+            >
+              {item}
+            </Link>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[12.5px] font-bold text-[var(--text-subtle)]">지역</span>
+          <Link href={link({ region: undefined })} rel="nofollow" className="chip" aria-current={!region ? "true" : undefined}>전체</Link>
+          {regions.slice(0, 12).map((item) => (
+            <Link
+              key={item}
+              href={link({ region: item })}
+              rel="nofollow"
+              className={`chip ${region === item ? "is-on" : ""}`}
+              aria-current={region === item ? "true" : undefined}
+            >
+              {item}
+            </Link>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-[12.5px] font-bold text-[var(--text-subtle)]">상태</span>
+          {[
+            { value: undefined, label: "전체" },
+            { value: "open", label: "접수중" },
+            { value: "soon", label: "마감임박" },
+            { value: "closed", label: "마감" },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              href={link({ status: item.value })}
+              rel="nofollow"
+              className={`chip ${status === item.value ? "is-on" : ""}`}
+              aria-current={status === item.value ? "true" : undefined}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <p className="mt-4 text-[13px] text-[var(--text-muted)]">
+        {status === "closed" ? "마감된 공고 " : ""}
+        <strong className="figure-inline">{filtered.length}</strong>건
+        {query ? ` · “${query}” 검색` : ""}
+      </p>
+
+      {filtered.length === 0 ? (
+        <div className="card mt-3 border border-[var(--border)] p-8 text-center">
+          <p className="text-[14px] font-bold">조건에 맞는 공고가 없습니다.</p>
+          <p className="mt-1 text-[13px] text-[var(--text-muted)]">검색어를 줄이거나 분야·지역 필터를 풀어 보세요.</p>
+          <Link href="/programs" rel="nofollow" className="btn btn-ghost mt-4 h-9 text-[13px]">전체 보기</Link>
+        </div>
+      ) : (
+        <ul className="mt-3 grid gap-2.5">
+          {filtered.map((program) => (
+            <li key={program.id}>
+              <Link
+                href={`/programs/${encodeURIComponent(program.id)}`}
+                className="card card-hover block border border-[var(--border)] p-4"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {statusBadge(program, day)}
+                  <span className="badge badge-muted">{program.category || "분야"}</span>
+                  {program.limit_text ? (
+                    <span className="badge badge-muted">한도 {program.limit_text}</span>
+                  ) : program.hasDocuments ? (
+                    <span className="badge badge-muted">공고문 정리</span>
+                  ) : null}
+                  <span className="break-keep text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
+                  <span className="ml-auto text-[12px] text-[var(--text-subtle)]">조회 {program.views.toLocaleString("ko-KR")}</span>
+                </div>
+                <p className="mt-1.5 text-[15px] font-bold leading-snug text-[var(--text)]">{program.name}</p>
+                <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)]">
+                  {program.provider}
+                  {program.agency ? ` · ${program.agency}` : ""}
+                </p>
+                <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.summary}</p>
+                <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--text-subtle)]">{periodText(program)}</p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

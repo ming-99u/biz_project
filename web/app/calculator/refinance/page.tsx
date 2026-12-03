@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import AdGate from "@/components/AdGate";
 import Link from "next/link";
-import RefinanceCalculator from "@/components/RefinanceCalculator";
+import { RefinanceCalculatorWithQuery } from "@/components/QueryPrefill";
 import RefinanceExamples from "@/components/RefinanceExamples";
 import RelatedPrograms from "@/components/RelatedPrograms";
 import { SITE_URL } from "@/lib/site";
 import { loadCalcRule } from "@/lib/calc-config";
 import { getPrograms } from "@/lib/programs";
 import { pickRelated } from "@/lib/related";
-import { refinancePrefill, type SearchParamsLike } from "@/lib/prefill";
 
 // 대환대출 금리는 Supabase biz_calc_rules(slug='refinance')에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
 // 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
@@ -21,10 +20,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/calculator/refinance" },
 };
 
-export default async function RefinancePage({ searchParams }: { searchParams: Promise<SearchParamsLike> }) {
+export default async function RefinancePage() {
   const rules = await loadCalcRule("refinance");
-  // URL 파라미터 프리필 — `?balance=50000000&oldRate=9.5&years=5`
-  const initial = refinancePrefill(await searchParams);
 
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: "금융",
@@ -82,7 +79,7 @@ export default async function RefinancePage({ searchParams }: { searchParams: Pr
       </p>
 
       <section className="mt-7">
-        <RefinanceCalculator rules={rules} initial={initial} />
+        <RefinanceCalculatorWithQuery rules={rules} />
       </section>
 
       {/* 결과를 본 뒤 — 대환 대상 공고로 이어 준다 */}
