@@ -166,34 +166,6 @@ async function loadFromDb(): Promise<Program[] | null> {
   return rows && rows.length > 0 ? rows : null;
 }
 
-/** 오늘 날짜(한국) — 빌드 시점이 아니라 요청 시점 기준으로 D-day 를 다시 계산하려고 문자열로 둔다 */
-export function todayKst(): string {
-  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
-}
-
-export function daysLeft(end: string | null, today = todayKst()): number | null {
-  if (!end) return null;
-  const diff = Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
-  return Number.isFinite(diff) ? diff : null;
-}
-
-export function statusOf(program: Program, today = todayKst()): "open" | "soon" | "closed" | "unknown" {
-  const left = daysLeft(program.apply_end, today);
-  if (left === null) {
-    if (!program.apply_start) return "unknown";
-    return "open";
-  }
-  if (left < 0) return "closed";
-  return left <= 7 ? "soon" : "open";
-}
-
-export const STATUS_LABEL: Record<string, string> = {
-  open: "접수중",
-  soon: "마감임박",
-  closed: "마감",
-  unknown: "기간 확인",
-};
-
 export async function getPrograms(): Promise<Program[]> {
   const fromDb = await loadFromDb();
   const rows = fromDb ?? SEED;
@@ -267,51 +239,15 @@ export async function getProgram(id: string): Promise<Program | undefined> {
   return SEED.find((p) => p.id === id || p.source_id === id);
 }
 
-/** 목록 필터 조건 */
-export interface ProgramFilter {
-  category?: string;
-  region?: string;
-  status?: string;
-  q?: string;
-}
-
-/** 목록 필터 — 분야·지역·검색어·상태
- *
- * 마감된 공고(statusOf === "closed")는 상태를 고르지 않은 기본 목록에 내보내지 않는다 —
- * 파이프라인이 마감 공고를 자동으로 내려도 DB 의 status 가 늦게 따라오므로 날짜로 판단한다.
- * 상세·서식 페이지는 참고용으로 남기고, 상태=마감을 고르면 목록에서도 볼 수 있다.
- */
-export function filterPrograms(rows: Program[], filter: ProgramFilter, today = todayKst()): Program[] {
-  const q = (filter.q || "").trim().toLowerCase();
-  return rows.filter((p) => {
-    if (filter.category && p.category !== filter.category) return false;
-    if (filter.region) {
-      if (filter.region === "전국") {
-        if (p.region !== "전국") return false;
-      } else if (!p.region.includes(filter.region)) return false;
-    }
-    if (filter.status) {
-      if (statusOf(p, today) !== filter.status) return false;
-    } else if (statusOf(p, today) === "closed") {
-      return false;
-    }
-    if (q) {
-      const haystack = `${p.name} ${p.summary} ${p.provider} ${p.agency} ${p.hashtags.join(" ")} ${p.region}`.toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
-    return true;
-  });
-}
-
-/** 목록에 쓰는 분야·지역 목록 — 실제 데이터에 있는 값만 */
-export function facets(rows: Program[]): { categories: string[]; regions: string[] } {
-  const categories = [...new Set(rows.map((p) => p.category).filter(Boolean))].sort();
-  const regions = [...new Set(rows.map((p) => p.region).filter(Boolean))].sort((a, b) => (a === "전국" ? -1 : b === "전국" ? 1 : a.localeCompare(b, "ko")));
-  return { categories, regions };
-}
-
-/** 기간 표시 — '2026-11-01 ~ 2026-11-30' */
-export function periodText(p: Pick<Program, "apply_start" | "apply_end">): string {
-  if (!p.apply_start && !p.apply_end) return "기간 확인(예산 소진 시 마감 등)";
-  return `${p.apply_start ?? "?"} ~ ${p.apply_end ?? "?"}`;
-}
+// 목록의 거르기·표시 규칙은 lib/program-filter.ts 에 있다 — 서버와 브라우저가 같은 규칙을 쓴다.
+// (목록 화면이 searchParams 를 서버에서 읽지 않게 되면서 브라우저도 이 규칙이 필요해졌다)
+export {
+  daysLeft,
+  facets,
+  filterPrograms,
+  periodText,
+  statusOf,
+  STATUS_LABEL,
+  todayKst,
+} from "./program-filter";
+export type { FilterableProgram, ProgramFilter } from "./program-filter";

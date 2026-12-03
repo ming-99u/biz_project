@@ -66,6 +66,29 @@ OpenNext 는 **페이지 캐시 TTL 을 그 페이지가 부른 fetch TTL 중 �
 - **계산기 기준값(`biz_calc_rules`)·자료 데이터**: DB 수정은 **다음 배포부터** 반영된다
   (Data Cache 도 배포 전까지 유지된다).
 
+## searchParams 로 요청마다 SSR 이던 화면 — 2026-12-03 정적화
+
+`/programs`(`?q=&category=&region=&status=`) · `/programs/[id]/download`(`?i=`) ·
+`/me`(`?type=…&flags=…`) · `/funds`(`?channel=…`) · `/calculator/{repay,refinance}` 는 서버가
+`searchParams` 를 읽어 **`revalidate = false` 인데도 요청마다 다시 그리는 화면**이었다.
+`/programs` 는 그때마다 공고 전체(수백 건, 실측 590KB)를 다시 그려 Workers 무료 CPU 10ms 를 가장 크게 넘겼다.
+
+주소 조건을 브라우저가 읽게 바꿔 모두 배포 때 한 번 그리는 정적으로 만들었다.
+
+- `/programs`: 서버는 조건 없는 목록 한 벌(카드에 쓰는 값만)을 그리고 `components/ProgramsBrowser` 가
+  주소를 읽어 거른다. 거르기·D-day 규칙은 `lib/program-filter.ts` 한 곳에 있고 서버와 브라우저가 같이 쓴다
+  (D-day 는 브라우저에서 오늘 날짜로 다시 센다). 필터 링크는 `rel="nofollow"` — 조건 조합 주소를
+  크롤러가 따라다니지 않게 하고 정본은 `/programs` 하나로 둔다. 사이트맵에서 `/me` 도 뺐다(조건 조합 주소가
+  색인·크롤링으로 들어오면 같은 비용이 다시 생긴다).
+- `/programs/[id]/download`: 공고(id)로 정해지는 내용은 서버가, 서식 번호(`?i=`)로 정해지는 조각
+  (형식 배지·제목·다운로드 카드·서식 정보 두 줄·다른 서식 목록·상세 주소)은 `components/FormDownloadParts`
+  가 브라우저에서 고른다. 범위 밖 `?i=` 는 404 대신 첫 서식(화면은 noindex, 링크는 모두 우리가 만드는 번호).
+  `generateStaticParams` 로 서식이 있는 공고의 화면을 배포 때 그려 둔다.
+- `/me`·`/funds`·`/calculator/{repay,refinance}`: 입력칸 초기값만 주소에서 읽는다(`components/QueryPrefill`).
+  화면 상태는 처음 값으로 한 번 정해지므로, 주소 조건이 바뀌면 `key` 로 다시 마운트해 채운다.
+- 주소를 읽는 방식은 홈과 같다 — `next/navigation` 의 `useSearchParams` 가 아니라 `app/useUrlParams.ts`
+  (정적 HTML 에서 목록·계산기를 떼어 내지 않으려고 브라우저에서 주소를 직접 읽는다).
+
 ## 배포 직후에 남는 것 — 옛 캐시 항목
 
 OpenNext 의 R2 ISR 캐시 키에는 buildId 가 들어가지만, 복지모아에서는 배포를 넘겨 옛 항목이 남는 것을

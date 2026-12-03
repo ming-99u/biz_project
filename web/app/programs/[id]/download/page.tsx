@@ -18,7 +18,15 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import AdGate from "@/components/AdGate";
 import RelatedPrograms from "@/components/RelatedPrograms";
-import { downloadPath, formsOf, otherForms, parseFormIndex, pickForm } from "@/lib/forms";
+import { formsOf, pickForm } from "@/lib/forms";
+import {
+  FormDownloadSection,
+  FormFactsRows,
+  FormKindBadge,
+  FormNameHeading,
+  FormPageUrl,
+  OtherFormsSection,
+} from "@/components/FormDownloadParts";
 import { excerpt, getProgram, getPrograms, guideOf, periodText, Program, statusOf, STATUS_LABEL } from "@/lib/programs";
 import { pickRelated } from "@/lib/related";
 import { FUNDS_CHECKED, metaDescription, SITE_NAME, SITE_URL } from "@/lib/site";
@@ -26,33 +34,23 @@ import { FUNDS_CHECKED, metaDescription, SITE_NAME, SITE_URL } from "@/lib/site"
 // 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
 export const revalidate = false;
 
-/** 파일 형식 이름 — 서식 이름의 확장자로만 판단한다 (파일을 열어 보지 않는다) */
-const FILE_KIND: Record<string, string> = {
-  hwp: "한글(HWP)",
-  hwpx: "한글(HWPX)",
-  hml: "한글(HML)",
-  pdf: "PDF",
-  doc: "Word",
-  docx: "Word",
-  xls: "Excel",
-  xlsx: "Excel",
-  ppt: "PowerPoint",
-  pptx: "PowerPoint",
-  zip: "압축(ZIP)",
-};
-
-function fileKind(name: string): string | undefined {
-  const ext = /\.([a-z0-9]{2,5})$/i.exec(name.trim())?.[1]?.toLowerCase();
-  return ext ? FILE_KIND[ext] ?? ext.toUpperCase() : undefined;
+/**
+ * 배포 때 서식이 있는 공고의 다운로드 화면을 미리 그려 둔다 — 첫 방문 요청에서 렌더하지 않게.
+ * (서식 번호 `?i=` 는 이제 서버가 읽지 않으므로 한 벌만 그리면 된다. 목록에 없는 새 공고는 요청 때 만든다)
+ */
+export async function generateStaticParams() {
+  const programs = await getPrograms().catch(() => []);
+  return programs
+    .filter((program) => formsOf(guideOf(program), program.attachments ?? []).length > 0)
+    .slice(0, 120)
+    .map((program) => ({ id: program.id }));
 }
-
-type SearchParams = { i?: string | string[] };
 
 /**
  * generateMetadata 와 본문이 같은 요청에서 두 번 읽는다 — cache 로 조회를 한 번만 한다.
- * 공고를 못 찾거나 서식 번호가 범위 밖이면 null → 페이지는 notFound().
+ * 공고를 못 찾거나 쓸 수 있는 서식이 하나도 없으면 null → 페이지는 notFound().
  */
-const loadDownload = cache(async (rawId: string, index: number) => {
+const loadDownload = cache(async (rawId: string) => {
   let id: string;
   try {
     id = decodeURIComponent(rawId);
@@ -63,27 +61,20 @@ const loadDownload = cache(async (rawId: string, index: number) => {
   if (!program) return null;
   const guide = guideOf(program);
   const forms = formsOf(guide, program.attachments ?? []);
-  const form = pickForm(forms, index);
-  if (!form) return null;
-  return { program, guide, forms, form };
+  if (!pickForm(forms, 0)) return null;
+  return { program, guide, forms };
 });
 
-export async function generateMetadata({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<SearchParams>;
-}): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const index = parseFormIndex((await searchParams).i);
-  const data = index === null ? null : await loadDownload(id, index);
+  const data = await loadDownload(id);
   if (!data) return { title: "서식을 찾을 수 없습니다", robots: { index: false, follow: true } };
-  const { form, program } = data;
+  const { program } = data;
   return {
-    title: `${form.name} 다운로드`,
+    // 서식 이름은 주소(`?i=`)에 따라 달라진다 — 서버가 만드는 제목은 공고 단위까지만 적는다(색인 제외 화면)
+    title: `${program.name} 서식 다운로드`,
     description: metaDescription(
-      `${program.name} 신청에 쓰는 ${form.name} 파일을 공식 사이트에서 내려받는 방법과 함께 준비할 서류, 놓치기 쉬운 점을 안내합니다.`,
+      `${program.name} 신청에 쓰는 서식 파일을 공식 사이트에서 내려받는 방법과 함께 준비할 서류, 놓치기 쉬운 점을 안내합니다.`,
     ),
     // 같은 내용이 상세 페이지에 이어지는 화면이라 검색 결과에 중복으로 잡히지 않게 한다. follow 는 남긴다.
     robots: { index: false, follow: true },
@@ -91,36 +82,18 @@ export async function generateMetadata({
   };
 }
 
-export default async function FormDownloadPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<SearchParams>;
-}) {
+export default async function FormDownloadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const index = parseFormIndex((await searchParams).i);
-  // 범위 밖·모양이 다른 서식 번호는 404 — 첫 서식으로 떨어뜨리지 않는다
-  if (index === null) notFound();
-  const data = await loadDownload(id, index);
+  const data = await loadDownload(id);
   if (!data) notFound();
 
-  const { program, guide, forms, form } = data;
+  const { program, guide, forms } = data;
   const detailHref = `/programs/${encodeURIComponent(program.id)}`;
-  const kind = fileKind(form.name);
   const status = statusOf(program as Program);
   const expired = status === "closed";
-  const others = otherForms(forms, index);
   const docs = (guide?.documents ?? []).slice(0, 6);
   const pitfalls = (guide?.pitfalls ?? []).slice(0, 3);
   const quotes = excerpt(program as Program, 2);
-  const officialHost = (() => {
-    try {
-      return new URL(form.url).hostname.replace(/^www\./, "");
-    } catch {
-      return "공식 사이트";
-    }
-  })();
 
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: program.category,
@@ -129,10 +102,9 @@ export default async function FormDownloadPage({
     limit: 3,
   });
 
+  // 첫 두 줄(서식 파일·파일 형식)은 서식 번호에 따라 달라진다 — 브라우저가 고르는 FormFactsRows 가 그린다
   const facts: { label: string; value: string }[] = [
     { label: "지원사업", value: program.name },
-    { label: "서식 파일", value: form.name },
-    ...(kind ? [{ label: "파일 형식", value: kind }] : []),
     { label: "신청 기간", value: periodText(program) },
     ...(program.provider || program.agency
       ? [{ label: "담당", value: [program.provider, program.agency].filter(Boolean).join(" · ") }]
@@ -177,53 +149,28 @@ export default async function FormDownloadPage({
             <span className={`badge ${status === "soon" ? "badge-danger" : status === "open" ? "badge-ok" : "badge-muted"}`}>
               {STATUS_LABEL[status]}
             </span>
-            {kind ? <span className="badge badge-muted">{kind}</span> : null}
+            <FormKindBadge forms={forms} />
           </div>
-          <h1 className="mt-2.5 break-all text-[clamp(1.35rem,3vw,1.7rem)] font-extrabold leading-snug tracking-[-0.035em]">
-            {form.name}
-          </h1>
+          <FormNameHeading forms={forms} />
           <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-muted)]">
             {program.name} 신청에 쓰는 서식입니다. 파일을 내려받기 전에 어느 사업의 서식인지, 함께 준비할 서류와 놓치기
             쉬운 점을 확인해 두세요.
           </p>
           <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--text-subtle)]">
-            이 페이지는 서식 파일을 복사해 두지 않습니다. 아래 버튼을 누르면 {officialHost} 공식 사이트가 열리고, 파일은
-            그곳에서 내려받습니다. 이 페이지에는 광고가 있습니다.
+            이 페이지는 서식 파일을 복사해 두지 않습니다. 아래 버튼을 누르면 공식 사이트가 열리고, 파일은 그곳에서
+            내려받습니다. 이 페이지에는 광고가 있습니다.
           </p>
         </header>
 
-        {/* 파일 다운로드 — 이 페이지의 목적. 첫 화면 안에 들어오도록 맨 위 카드에 둔다 */}
-        <section className="card border border-[var(--accent-border)] bg-[var(--accent-soft)] p-5" id="download">
-          <h2 className="text-[16px] font-extrabold">파일 다운로드</h2>
-          <p className="mt-2 break-all text-[15px] font-semibold leading-snug">{form.name}</p>
-          <p className="mt-1 text-[13px] text-[var(--text-subtle)]">{officialHost} 공식 사이트의 원본 파일 주소로 연결합니다.</p>
-          <a
-            href={form.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary mt-4 h-12 w-full text-[15px] sm:w-auto sm:px-7"
-          >
-            공식 문서 다운받기 ↗
-          </a>
-          <p className="mt-3 text-[13px] leading-relaxed text-[var(--text-muted)]">
-            새 창이 열리면 파일이 바로 내려받아지거나, 내려받기 버튼이 있는 화면이 나옵니다.
-            {kind?.startsWith("한글")
-              ? " 한글 파일은 한글 뷰어나 한글 오피스에서 열립니다."
-              : kind === "PDF"
-                ? " PDF 파일은 휴대폰·PC 기본 뷰어에서 열립니다."
-                : ""}
-          </p>
-          <p className="mt-4 text-[13px]">
-            <Link href={detailHref} className="text-[var(--accent-dark)] underline underline-offset-2">
-              ← {program.name} 안내로 돌아가기
-            </Link>
-          </p>
-        </section>
+        {/* 파일 다운로드 — 이 페이지의 목적. 첫 화면 안에 들어오도록 맨 위 카드에 둔다.
+            카드 안의 서식 이름·주소·형식 안내는 `?i=` 에 따라 달라진다 — FormDownloadSection 이 고른다. */}
+        <FormDownloadSection forms={forms} programId={program.id} programName={program.name} />
 
         {/* 서식 정보 — 버튼을 누르기 전에 꼭 읽어야 하는 내용은 아니라 다운로드 카드 아래, 광고보다는 위 */}
         <section className="card border border-[var(--border)] p-5">
           <h2 className="text-[16px] font-extrabold">서식 정보</h2>
           <dl className="mt-3 divide-y divide-[var(--border)] border-y border-[var(--border)]">
+            <FormFactsRows forms={forms} />
             {facts.map((fact) => (
               <div key={fact.label} className="flex gap-4 py-2.5">
                 <dt className="w-[4.5rem] shrink-0 pt-px text-[13px] text-[var(--text-subtle)]">{fact.label}</dt>
@@ -302,36 +249,8 @@ export default async function FormDownloadPage({
           </section>
         ) : null}
 
-        {others.length > 0 ? (
-          <section className="card border border-[var(--border)] p-5">
-            <h2 className="text-[16px] font-extrabold">같은 공고의 다른 서식</h2>
-            <p className="mt-1 text-[13px] text-[var(--text-subtle)]">
-              서식이 여러 개면 이름을 보고 골라 내려받으세요. 파일마다 안내를 볼 수 있어요.
-            </p>
-            <ul className="mt-3 divide-y divide-[var(--border)]">
-              {others.map((other) => (
-                <li key={other.form.url} className="py-3">
-                  <Link
-                    href={downloadPath(program.id, other.index)}
-                    className="break-all text-[13.5px] font-semibold leading-snug text-[var(--accent-dark)] underline underline-offset-2"
-                  >
-                    {other.form.name}
-                  </Link>
-                  <p className="mt-1">
-                    <a
-                      href={other.form.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[12.5px] text-[var(--text-subtle)] underline underline-offset-2 hover:text-[var(--text)]"
-                    >
-                      공식 파일 바로 받기 ↗
-                    </a>
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        {/* 같은 공고의 다른 서식 — 목록은 고른 서식에 따라 달라진다(FormDownloadParts) */}
+        <OtherFormsSection forms={forms} programId={program.id} />
 
         {/* 관련 정책자금 공고 — 서식을 받은 김에 지금 접수 중인 다른 공고로 이어 준다 */}
         {related.length > 0 ? (
@@ -358,9 +277,7 @@ export default async function FormDownloadPage({
             {SITE_NAME}는 소상공인시장진흥공단·중소벤처기업부의 공식 사이트가 아닙니다. 서식의 최신 판과 제출 방법은
             담당 기관 안내를 따르세요. 이 글의 정보는 {FUNDS_CHECKED} 에 확인했습니다.
           </p>
-          <p className="mt-4 text-[12px] leading-relaxed text-[var(--text-subtle)]">
-            이 페이지의 상세 주소: <span className="break-all">{SITE_URL}/programs/{encodeURIComponent(program.id)}/download?i={index}</span>
-          </p>
+          <FormPageUrl programId={program.id} siteUrl={SITE_URL} />
           <div className="mt-4">
             <Link href={detailHref} className="btn btn-ghost h-10">← 지원사업 상세로 돌아가기</Link>
           </div>

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import AdGate from "@/components/AdGate";
 import Link from "next/link";
-import RepayCalculator, { type RatePreset } from "@/components/RepayCalculator";
+import type { RatePreset } from "@/components/RepayCalculator";
+import { RepayCalculatorWithQuery } from "@/components/QueryPrefill";
 import RepayExamples from "@/components/RepayExamples";
 import RelatedPrograms from "@/components/RelatedPrograms";
 import { SITE_URL } from "@/lib/site";
@@ -9,7 +10,6 @@ import { loadCalcRules } from "@/lib/calc-config";
 import { fundsWithRules } from "@/lib/funds";
 import { getPrograms } from "@/lib/programs";
 import { pickRelated } from "@/lib/related";
-import { repayPrefill, type SearchParamsLike } from "@/lib/prefill";
 
 // 상환구조·금리 프리셋은 Supabase biz_calc_rules(repay·funds)에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
 // 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
@@ -22,16 +22,13 @@ export const metadata: Metadata = {
   alternates: { canonical: "/calculator/repay" },
 };
 
-export default async function RepayPage({ searchParams }: { searchParams: Promise<SearchParamsLike> }) {
+export default async function RepayPage() {
   const rules = await loadCalcRules();
   const products = fundsWithRules(rules.funds);
   const presets: RatePreset[] = rules.repay.ratePresetFundIds
     .map((id) => products.find((fund) => fund.id === id))
     .filter((fund): fund is NonNullable<typeof fund> => Boolean(fund))
     .map((fund) => ({ rate: fund.rate, label: `${fund.name.replace(/\s*\(.+\)$/, "")} ${fund.rate}%` }));
-
-  // URL 파라미터 프리필 — 에이전트가 링크에 조건을 담아 보낼 수 있게(llms.txt 에 예시를 적는다)
-  const initial = repayPrefill(await searchParams);
 
   // 조견표에 쓸 대표 금리 3개 — 실제로 비교하는 상품(일반경영안정·혁신성장·신용취약)의 금리.
   // 재해·거제 같은 특수 고정금리(1~2%)는 일반 사장님의 예시로 보기 어려우니 표에서 뺀다.
@@ -100,7 +97,7 @@ export default async function RepayPage({ searchParams }: { searchParams: Promis
       </p>
 
       <section className="mt-7">
-        <RepayCalculator rules={rules.repay} presets={presets} initial={initial} />
+        <RepayCalculatorWithQuery rules={rules.repay} presets={presets} />
       </section>
 
       {/* 결과를 본 뒤 — 지금 신청할 수 있는 공고로 이어 준다 */}

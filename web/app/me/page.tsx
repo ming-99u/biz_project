@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import SelfCheck from "@/components/SelfCheck";
+import { SelfCheckWithQuery } from "@/components/QueryPrefill";
 import FundRateTable from "@/components/FundRateTable";
 import RelatedPrograms from "@/components/RelatedPrograms";
 import { loadCalcRules } from "@/lib/calc-config";
 import { fundsWithRules } from "@/lib/funds";
 import { getPrograms } from "@/lib/programs";
 import { pickRelated } from "@/lib/related";
-import { selfCheckPrefill, type SearchParamsLike } from "@/lib/prefill";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -22,11 +21,9 @@ export const metadata: Metadata = {
 // 개인 조건은 브라우저에서만 다룬다(서버에 남기지 않음). 껍데기는 배포 때 만든 그대로 보낸다.
 export const revalidate = false;
 
-export default async function SelfCheckPage({ searchParams }: { searchParams: Promise<SearchParamsLike> }) {
+export default async function SelfCheckPage() {
   const rules = await loadCalcRules();
   const products = fundsWithRules(rules.funds);
-  // URL 파라미터 프리필 — `?type=retail&revenue=80000000&credit=850&flags=woman`
-  const initial = selfCheckPrefill(await searchParams);
 
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: "금융",
@@ -56,7 +53,7 @@ export default async function SelfCheckPage({ searchParams }: { searchParams: Pr
       </p>
 
       <section className="mt-7">
-        <SelfCheck rules={rules["self-check"]} products={products} initial={initial} />
+        <SelfCheckWithQuery rules={rules["self-check"]} products={products} />
       </section>
 
       {/* 결과를 본 뒤 — 지금 신청할 수 있는 공고 */}
