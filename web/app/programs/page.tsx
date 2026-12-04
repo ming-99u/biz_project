@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { facets, getPrograms, todayKst } from "@/lib/programs";
 import ProgramsBrowser, { type ProgramCardItem } from "@/components/ProgramsBrowser";
-import AdGate from "@/components/AdGate";
 
 export const metadata: Metadata = {
   title: "지원사업 공고 — 소상공인·중소기업 자금 공고 모음",
@@ -54,8 +53,8 @@ export default async function ProgramsPage() {
       {/* 검색 · 필터 · 목록 — `?q=`·`?category=`·`?region=`·`?status=` 로 정해지는 부분은 브라우저가 고른다 */}
       <ProgramsBrowser items={items} categories={categories} regions={regions} today={today} />
 
-      {/* 목록 광고 — 공고 목록을 다 읽은 자리 */}
-      <AdGate surface="grid" slot="list-feed" />
+      {/* 목록 광고는 4번째 카드 뒤 인피드로 옮겼다(2026-12-04) — 목록 끝 광고는 거의 보이지 않았다.
+          components/ProgramsBrowser.tsx 가 LIST_AD_AFTER 자리에 그린다 */}
 
       <p className="mt-6 text-[12px] leading-relaxed text-[var(--text-subtle)]">
         출처: 기업마당(중소벤처기업부) 지원사업정보 공개 API · 마감된 공고는 제공되지 않습니다 · 공고 원문과 첨부는 각 공고의 원문 링크에서 확인하세요.

@@ -11,7 +11,7 @@ import { ADSENSE_CLIENT } from "@/lib/site";
  * 배포 환경변수로 받는다. 값이 비어 있으면 그 지면은 아무것도 그리지 않는다(가짜 ID 로
  * 요청을 보내 unfilled 를 만들지 않기 위해).
  *
- *   NEXT_PUBLIC_ADSENSE_SLOT_POST_TOP / _POST_MID / _POST_BOTTOM / _CALC_MID / _LIST_FEED / _FOOTER_BANNER
+ *   NEXT_PUBLIC_ADSENSE_SLOT_POST_TOP / _POST_MID / _POST_BOTTOM / _CALC_MID / _LIST_FEED / _FOOTER_BANNER / _SIDEBAR
  *   (단위를 하나만 만들어 쓸 때는 NEXT_PUBLIC_ADSENSE_SLOT_DEFAULT)
  *
  * 승인 뒤 애드센스 > 광고 > 광고 단위에서 만든 ID(10자리 숫자)를 넣으면 켜진다.
@@ -22,7 +22,8 @@ export type AdSlotName =
   | "post-bottom" // 상세 글 맨 끝
   | "calc-mid" // 계산기 결과 ↔ 해설 사이
   | "list-feed" // 목록 아래
-  | "footer-banner"; // 페이지 하단
+  | "footer-banner" // 페이지 하단 (2026-12-04 부터 쓰지 않는다)
+  | "sidebar-sticky"; // 데스크탑 왼쪽 고정 사이드바 (lib/rail-ad.ts 가 자리를 잡는다)
 
 /**
  * 환경변수는 **이름을 직접 적어** 읽어야 빌드할 때 브라우저 번들에 값이 박힌다
@@ -35,6 +36,7 @@ const ENV_IDS: Record<AdSlotName, string | undefined> = {
   "calc-mid": process.env.NEXT_PUBLIC_ADSENSE_SLOT_CALC_MID,
   "list-feed": process.env.NEXT_PUBLIC_ADSENSE_SLOT_LIST_FEED,
   "footer-banner": process.env.NEXT_PUBLIC_ADSENSE_SLOT_FOOTER_BANNER,
+  "sidebar-sticky": process.env.NEXT_PUBLIC_ADSENSE_SLOT_SIDEBAR,
 };
 
 const DEFAULT_SLOT = process.env.NEXT_PUBLIC_ADSENSE_SLOT_DEFAULT;

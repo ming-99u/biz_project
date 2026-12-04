@@ -14,8 +14,10 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useUrlParams } from "@/app/useUrlParams";
+import AdGate from "@/components/AdGate";
+import { LIST_AD_AFTER } from "@/lib/ad-policy";
 import {
   daysLeft,
   filterPrograms,
@@ -226,8 +228,9 @@ export default function ProgramsBrowser({
         </div>
       ) : (
         <ul className="mt-3 grid gap-2.5">
-          {filtered.map((program) => (
-            <li key={program.id}>
+          {filtered.map((program, index) => (
+            <Fragment key={program.id}>
+            <li>
               <Link
                 href={`/programs/${encodeURIComponent(program.id)}`}
                 className="card card-hover block border border-[var(--border)] p-4"
@@ -252,6 +255,13 @@ export default function ProgramsBrowser({
                 <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--text-subtle)]">{periodText(program)}</p>
               </Link>
             </li>
+            {/* 4번째 카드 뒤 — 목록 흐름을 네 개쯤 읽은 쉼표 (2026-12-04) */}
+            {LIST_AD_AFTER.has(index) && index + 1 < filtered.length && (
+              <li>
+                <AdGate surface="grid" slot="list-feed" />
+              </li>
+            )}
+            </Fragment>
           ))}
         </ul>
       )}

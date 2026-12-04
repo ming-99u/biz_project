@@ -6,6 +6,7 @@ import AstryxProviders from "@/components/AstryxProviders";
 import NavBar from "@/components/NavBar";
 import FloatingNav from "@/components/FloatingNav";
 import AdSenseScript from "@/components/AdSenseScript";
+import LeftRailAd from "@/components/LeftRailAd";
 import Analytics from "@/components/Analytics";
 import { SITE_DESCRIPTION, SITE_MARK, SITE_NAME, SITE_TAGLINE, SITE_URL, TRUST_PAGES, ADSENSE_CLIENT, FUNDS_CHECKED } from "@/lib/site";
 
@@ -103,6 +104,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AstryxProviders>
           <SessionProvider>
           <NavBar />
+          {/* 왼쪽 고정 사이드바 광고 (데스크탑, 실제 본문과 겹치지 않고 240px 스크롤한 뒤에만) */}
+          <LeftRailAd />
           <main id="main-content">{children}</main>
 
           <footer className="mt-20 border-t border-[var(--border)] bg-white">

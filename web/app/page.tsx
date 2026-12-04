@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import { fundsWithRules, rateText, fundsByRate } from "@/lib/funds";
 import { SITE_NAME } from "@/lib/site";
 import { loadCalcRules } from "@/lib/calc-config";
 import { getPrograms, isExpired, statusOf, daysLeft, STATUS_LABEL, periodText } from "@/lib/programs";
 import AdGate from "@/components/AdGate";
+import { LIST_AD_AFTER } from "@/lib/ad-policy";
 
 export const metadata: Metadata = {
   title: `${SITE_NAME} — 정책자금 18개 상품 금리 비교·상환 계산`,
@@ -162,11 +164,12 @@ export default async function HomePage() {
           </span>
         </div>
         <ul className="grid gap-2.5">
-          {open.map((program) => {
+          {open.map((program, index) => {
             const status = statusOf(program);
             const left = daysLeft(program.apply_end);
             return (
-              <li key={program.id}>
+              <Fragment key={program.id}>
+              <li>
                 <Link
                   href={`/programs/${encodeURIComponent(program.id)}`}
                   className="card card-hover flex flex-col gap-1.5 border border-[var(--border)] p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -186,13 +189,17 @@ export default async function HomePage() {
                   <span className="shrink-0 text-[12.5px] text-[var(--text-subtle)] sm:text-right">{periodText(program)}</span>
                 </Link>
               </li>
+              {/* 4번째 카드 뒤 인피드 — 목록을 네 개쯤 읽은 쉼표 (2026-12-04, 목록 끝 광고는 걷었다) */}
+              {LIST_AD_AFTER.has(index) && index + 1 < open.length && (
+                <li>
+                  <AdGate surface="grid" slot="list-feed" />
+                </li>
+              )}
+              </Fragment>
             );
           })}
         </ul>
       </section>
-
-      {/* 목록 광고 — 공고 목록을 다 읽은 자리, 기준 안내와는 떨어짐 */}
-      <AdGate surface="grid" slot="list-feed" />
 
       {/* 기준 안내 */}
       <section className="mt-12 rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--surface-subtle)] p-5">
