@@ -36,8 +36,8 @@ export default function RefinanceCalculator({ rules, initial }: { rules: Refinan
   const savingPositive = result.netSaving > 0;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
-      <form className="card border border-[var(--border)] p-5" onSubmit={(event) => event.preventDefault()}>
+    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
+      <form className="card w-full min-w-0 border border-[var(--border)] p-5" onSubmit={(event) => event.preventDefault()}>
         <h2 className="text-[15px] font-extrabold">지금 대출과 바꿀 대출</h2>
 
         <div className="mt-4 space-y-4">
@@ -49,7 +49,7 @@ export default function RefinanceCalculator({ rules, initial }: { rules: Refinan
             </div>
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="field">
               <span>기존 금리</span>
               <div className="relative">
@@ -86,7 +86,7 @@ export default function RefinanceCalculator({ rules, initial }: { rules: Refinan
         </div>
       </form>
 
-      <div>
+      <div className="min-w-0">
         <div className={`result-hero ${savingPositive ? "" : "opacity-80"}`}>
           <p className="result-label">{savingPositive ? "바꾸면 아끼는 돈" : "바꿔도 줄지 않는 금액"}</p>
           <p className={`result-value mt-1 ${savingPositive ? "text-[var(--accent-dark)]" : "text-[var(--danger)]"}`}>

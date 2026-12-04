@@ -157,12 +157,14 @@ button, [role="button"] { cursor: pointer; }
 
 .field {
   display: flex; flex-direction: column; gap: 6px;
+  /* 그리드·플렉스 안에서 입력칸이 자기 내용(드롭다운의 가장 긴 선택지 등)만큼 버티지 않게 */
+  min-width: 0;
 }
 .field > label { font-size: var(--fs-sm); font-weight: 700; color: var(--text-muted); }
 .field > p.hint { font-size: var(--fs-xs); color: var(--text-subtle); }
 
 .input, .select {
-  height: 42px; width: 100%;
+  height: 42px; width: 100%; max-width: 100%; min-width: 0;
   border-radius: var(--r-md); border: 1px solid var(--border);
   background: var(--surface); font-size: 15px; color: var(--text);
   transition: border-color 0.15s var(--ease-smooth), box-shadow 0.15s var(--ease-smooth);
@@ -191,8 +193,10 @@ button, [role="button"] { cursor: pointer; }
 
 .figure-inline { font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -0.03em; color: var(--text); }
 
-/* 표 — 가로 스크롤은 표만 (화면 전체가 흔들리지 않게) */
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* 표 — 가로 스크롤은 표만 (화면 전체가 흔들리지 않게)
+   min-width:0 이 없으면 표의 최소 폭(숫자 칸 nowrap)이 부모 그리드 칸을 밀어
+   계산기 화면이 390px 폰에서 480px 로 벌어졌다(2026-12-04). */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; min-width: 0; max-width: 100%; }
 .data-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 .data-table thead th {
@@ -278,7 +282,8 @@ button, [role="button"] { cursor: pointer; }
     display: flex; flex-direction: column; align-items: center; gap: 3px;
     font-size: 12px; color: var(--text-subtle); min-width: 0; flex: 1 1 0;
   }
-  .mobile-nav a > span { font-size: 20px; line-height: 24px; }
+  /* 하단 메뉴 아이콘 — 글자 기호 대신 선 아이콘(SVG)이라 칸 폭이 좁아도 잘리지 않게 */
+  .mobile-nav a > svg { flex: 0 0 auto; width: 22px; height: 22px; }
   .mobile-nav a[aria-current] { color: var(--accent); font-weight: 700; }
   body { padding-bottom: 64px; }
 }

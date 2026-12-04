@@ -57,15 +57,28 @@ export function metaDescription(s: string | null | undefined, max = 150): string
 /** 방침·약관 시행일 — 내용을 바꾸면 함께 고친다 */
 export const POLICY_EFFECTIVE_DATE = "2026-11-30";
 
-/** 상단 메뉴·하단 메뉴가 같은 순서를 쓴다 */
+/**
+ * 상단 메뉴·하단 메뉴가 같은 순서를 쓴다.
+ *
+ * icon 은 24×24 좌표의 SVG path(`d`)다 — components/NavBar.tsx 가 선 아이콘으로 그린다.
+ * 2026-12-04 이전에는 `₩ ↺ ⇄ ✓ ✓ ☰ ✎` 같은 글자 기호였는데, 다른 세 사이트는 선 아이콘인 데다
+ * '진단'과 '신청'이 똑같은 ✓ 라서 어느 칸인지 구분되지 않았다(이용자 체험 보고서).
+ */
 export const NAV_ITEMS = [
-  { href: "/funds", label: "자금 비교", short: "자금", icon: "₩" },
-  { href: "/calculator/repay", label: "상환 계산", short: "상환", icon: "↺" },
-  { href: "/calculator/refinance", label: "대환 절감", short: "대환", icon: "⇄" },
-  { href: "/me", label: "3분 진단", short: "진단", icon: "✓" },
-  { href: "/open", label: "지금 신청", short: "신청", icon: "✓" },
-  { href: "/programs", label: "지원사업", short: "공고", icon: "☰" },
-  { href: "/community", label: "후기·건의", short: "후기", icon: "✎" },
+  // 자금 비교 — 지폐
+  { href: "/funds", label: "자금 비교", short: "자금", icon: "M2 6h20v12H2zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5M6 9.5h.01M18 14.5h.01" },
+  // 상환 계산 — 계산기 (거치·원금·이자 칸)
+  { href: "/calculator/repay", label: "상환 계산", short: "상환", icon: "M6 3h12a1 1 0 011 1v16a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1zM8 7h8M8 11h2M12 11h2M16 11h.01M8 15h2M12 15h2M16 15h.01M8 18h6" },
+  // 대환 절감 — 서로 바꾸는 화살표
+  { href: "/calculator/refinance", label: "대환 절감", short: "대환", icon: "M4 8h13l-3-3M20 16H7l3 3" },
+  // 3분 진단 — 체크리스트(클립보드)
+  { href: "/me", label: "3분 진단", short: "진단", icon: "M9 3h6v3H9zM8 4H6a1 1 0 00-1 1v15a1 1 0 001 1h12a1 1 0 001-1V5a1 1 0 00-1-1h-2M9 13l2 2 4-4" },
+  // 지금 신청 — 서류(신청서). '진단'과 같은 ✓ 를 쓰지 않는다
+  { href: "/open", label: "지금 신청", short: "신청", icon: "M14 3H7a1 1 0 00-1 1v16a1 1 0 001 1h10a1 1 0 001-1V7zM14 3v4h4M9 12h6M9 16h4" },
+  // 지원사업 공고 — 목록
+  { href: "/programs", label: "지원사업", short: "공고", icon: "M4 6h16M4 12h16M4 18h10" },
+  // 후기·건의 — 말풍선
+  { href: "/community", label: "후기·건의", short: "후기", icon: "M21 12a8 8 0 01-8 8H8l-5 3 1.4-4.2A8 8 0 1121 12z" },
 ] as const;
 
 /**

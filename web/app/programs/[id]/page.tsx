@@ -202,6 +202,28 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             ) : null}
           </section>
 
+          {/*
+            공식 원문·신청 바로가기 — '기업마당에서 원문 보기'가 오른쪽 칸에만 있어서 휴대폰(오른쪽 칸이
+            본문 아래로 내려간다)에서는 4~8화면을 내려가야 보였다(2026-12-04 이용자 체험 보고서).
+            핵심 요약 바로 아래에 같은 링크를 한 번 더 둔다 — 서식 버튼(파란 버튼)과는 색을 달리해
+            두 개의 '주요 버튼'이 겹쳐 보이지 않게 한다.
+          */}
+          {program.url ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5">
+              <p className="text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+                접수·신청은 기업마당 공고 원문에서 합니다.
+              </p>
+              <a
+                href={program.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="btn btn-ghost h-9 shrink-0 border-[var(--accent-border)] bg-white px-3 text-[13px] text-[var(--accent-dark)]"
+              >
+                원문·신청 바로가기 ↗
+              </a>
+            </div>
+          ) : null}
+
           {/* 서식·원문 — 이 공고로 실제로 해야 하는 일. 휴대폰 첫 화면 안에 들어오게 맨 위에 둔다 (2026-11-30) */}
           {forms.length > 0 ? (
             <div className="mt-3 rounded-[14px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5">
