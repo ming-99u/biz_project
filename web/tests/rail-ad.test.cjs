@@ -56,6 +56,8 @@ assert.ok(cmp.includes('REVEAL_SCROLL_Y'), '스크롤 뒤에만 그린다');
 assert.ok(cmp.includes('documentElement.clientWidth'), '스크롤바 폭을 뺀 화면 폭으로 전체 폭 띠를 가른다');
 assert.ok(cmp.includes('adSlotConfigured("sidebar-sticky")'), '애드센스 ID·광고 단위가 없으면 그리지 않는다');
 assert.ok(cmp.includes('if (!allowed || !rail || !revealed) return null;'), '그릴 자리가 없으면 렌더링하지 않는다');
+const css = read('app/globals.css');
+assert.ok(css.includes('.left-rail-ad:not(:has(ins))'), '광고가 안 붙으면 라벨만 남기지 않는다');
 
 const layout = read('app/layout.tsx');
 assert.ok(layout.includes('<LeftRailAd />'), '레이아웃이 모든 페이지에 레일을 둔다');

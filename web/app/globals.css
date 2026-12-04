@@ -254,7 +254,7 @@ button, [role="button"] { cursor: pointer; }
 .left-rail-ad { position: fixed; top: 112px; z-index: 10; }
 .left-rail-ad .ad-label { margin-bottom: 4px; }
 .left-rail-ad .ad-slot { min-height: 250px; }
-.left-rail-ad:has(ins[data-ad-status="unfilled"]) { display: none; }
+.left-rail-ad:not(:has(ins)), .left-rail-ad:has(ins[data-ad-status="unfilled"]) { display: none; }
 @media (max-width: 767px) { .ad-slot, .ad-placeholder { min-height: 250px; } }
 
 /* 서식 다운로드 한 줄 브레드크럼 — 사업명만 말줄임해 휴대폰에서도 한 줄 */
