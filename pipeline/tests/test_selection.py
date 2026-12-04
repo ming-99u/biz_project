@@ -28,6 +28,8 @@ class SelectionTest(unittest.TestCase):
             "[부산] 서구 2027년 수산자원보호 직불제 사업 신청안내 공고",
             "2027년 충북 청년농업인 스마트팜 창업 지원사업 공모",
             "2027년 AI데이터센터 서비스 이용자 정기모집(1트랙) 공고",
+            # 2026-12-04 배포 뒤 라이브 목록에 남아 있던 공고 — '농수산'이 낱말 목록에 없었다
+            "[전남광주] 구례군 2026년 농수산 수출 특화품목 직불금 지원사업 공고",
         ):
             self.assertTrue(selection.is_out_of_scope(program(name)), name)
 
