@@ -1,6 +1,6 @@
 """수집·첨부 추출·2차 가공 CLI.
 
-  python -m biz_data collect --source bizinfo --pages 3 --limit 120 --attachments 30 --out ../web/data/programs.json
+  python -m biz_data collect --source bizinfo --pages 10 --limit 300 --attachments 120 --out ../web/data/programs.json
   python -m biz_data collect --include-closed                     # 마감된 공고까지(기본은 신청 끝난 공고 제외)
   python -m biz_data enrich --in ../web/data/programs.json --out ../web/data/programs.json --limit 40
   python -m biz_data extract downloads/공고문.hwp            # 첨부 텍스트 확인
@@ -75,6 +75,23 @@ def _progress(program, meta) -> None:
         print(f"  ! {program.source_id} {str(meta.get('name', ''))[:40]} → {str(meta.get('warning', '실패'))[:80]}", flush=True)
 
 
+# 수집 기본값 — 갓 올라온 공고까지 후보에 넣는다(한 페이지 100건).
+# 예전 3페이지(300건)·120건으로는 등록 직후 공고가 조회수 정렬에 밀려 후보에 들지 못했다.
+DEFAULT_PAGES = 10
+DEFAULT_LIMIT = 300
+
+
+def _collection_priority(program, known_ids: set[str], today: dt.date) -> tuple:
+    """저장 우선순위 — ① 마감 지난 공고는 맨 뒤 ② 아직 공개 안 된 신규 ③ 마감 임박 ④ 조회수.
+
+    예전에는 조회수만 보고 잘라서, 방금 올라온 공고(조회수 0)가 늘 뒤로 밀렸다.
+    신규·미공개 공고를 앞에 세워야 첨부 예산도 그쪽에 먼저 쓰인다(enrich 는 앞에서부터 받는다).
+    """
+    expired = 1 if pipeline.is_expired({"apply_end": program.apply_end}, today) else 0
+    fresh = 0 if program.id not in known_ids else 1
+    return (expired, fresh, program.apply_end or "9999-12-31", -program.views, program.source_id)
+
+
 def _attach_config(args: argparse.Namespace) -> enrich.AttachConfig:
     return enrich.AttachConfig(
         max_files=args.attachment_files,
@@ -105,11 +122,15 @@ def cmd_collect(args: argparse.Namespace) -> int:
     # 남길 공고를 먼저 정하고 첨부를 받는다.
     # (예전에는 수집 직후 앞쪽 30건에서 첨부를 받은 뒤 정렬·절단해서, 버려질 공고에 첨부를 쓰고
     #  실제로 저장되는 공고는 본문 없이 남았다 — 2026-12-01 실측 5/120건)
-    programs.sort(key=lambda p: (-p.views, p.apply_end or "9999-12-31"))
+    # 지난번에 이미 추출한 첨부 본문은 다시 받지 않는다 — 하루 한도(30건)가 늘 같은 공고에만 쓰이지 않게
+    previous_public = _previous_rows(args.out)
+    previous = previous_public + _previous_rows(args.queue_out)
+    known_ids = pipeline.public_ids(previous_public)
+    programs.sort(key=lambda p: _collection_priority(p, known_ids, pipeline.today_kst()))
+    fresh = sum(1 for program in programs if program.id not in known_ids)
+    print(f"수집 후보 {len(programs)}건 (신규·미공개 {fresh}건) — 신규 우선 → 마감임박 → 조회수", flush=True)
     if args.limit:
         programs = programs[: args.limit]
-    # 지난번에 이미 추출한 첨부 본문은 다시 받지 않는다 — 하루 한도(30건)가 늘 같은 공고에만 쓰이지 않게
-    previous = _previous_rows(args.out) + _previous_rows(args.queue_out)
     if previous:
         restored = pipeline.carry_over_attachments(programs, previous)
         if restored:
@@ -472,8 +493,8 @@ def main(argv: list[str] | None = None) -> int:
 
     collect = sub.add_parser("collect", help="공고를 받아 JSON 으로 저장(첨부 본문 포함)")
     collect.add_argument("--source", default="bizinfo", choices=["bizinfo", "kstartup"])
-    collect.add_argument("--pages", type=int, default=1)
-    collect.add_argument("--limit", type=int, default=0, help="저장할 최대 건수(0=전부)")
+    collect.add_argument("--pages", type=int, default=DEFAULT_PAGES, help=f"받을 페이지 수 (한 페이지 100건, 기본 {DEFAULT_PAGES})")
+    collect.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help=f"저장할 최대 건수(기본 {DEFAULT_LIMIT}, 0=전부)")
     collect.add_argument("--category", default=None, help="기업마당 분야 코드(01 금융, 06 창업, 07 경영 …)")
     collect.add_argument("--out", default=None, help="공개 스냅샷(검증 통과분만)")
     collect.add_argument(

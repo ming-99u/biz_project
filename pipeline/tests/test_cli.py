@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import io
 import json
 import pathlib
@@ -172,6 +173,92 @@ class CollectOrderTest(unittest.TestCase):
             self.assertEqual([row["source_id"] for row in rows], ["B", "C"])
             self.assertTrue(all(row["attachment_text"] for row in rows), "저장된 공고는 본문이 있어야 한다")
             self.assertEqual([row["limit_text"] for row in rows], ["5,000만원", "5,000만원"])
+
+
+class CollectNewFirstTest(unittest.TestCase):
+    """새로 올라온 공고가 기존 공개분에 밀리지 않는다(2026-12-04 개편).
+
+    예전에는 조회수만 보고 잘라서, 방금 등록된 공고(조회수 0)가 늘 뒤로 밀려
+    하루 300건 후보에도 못 들었다. 이제는 신규·미공개 → 마감임박 → 조회수 순으로
+    세우고, 마감이 지난 공고는 맨 뒤로 보낸다.
+    """
+
+    class FakeSource:
+        def __init__(self, specs):
+            self.specs = specs
+
+        def collect(self, **kwargs):
+            out = []
+            for source_id, end, views in self.specs:
+                program = NormalizedProvider()
+                program.source_id = source_id
+                program.apply_end = end
+                program.views = views
+                out.append(program)
+            return out
+
+    def _collect(self, specs, previous_rows, limit):
+        captured: list[str] = []
+
+        def fake_enrich(programs, **_kwargs):
+            captured.extend(program.source_id for program in programs)
+            for program in programs:
+                program.attachment_text = "[공고문.hwp]\n" + NOTICE
+            return enrich.EnrichStats(tried=len(captured), ok=len(captured))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "programs.json"
+            if previous_rows:
+                out.write_text(json.dumps(previous_rows, ensure_ascii=False), encoding="utf-8")
+            source = self.FakeSource(specs)
+            with (
+                mock.patch("biz_data.cli.adapter", return_value=source),
+                mock.patch("biz_data.cli.enrich.enrich", side_effect=fake_enrich),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                code = cli.main(
+                    [
+                        "collect",
+                        "--source",
+                        "bizinfo",
+                        "--out",
+                        str(out),
+                        "--limit",
+                        str(limit),
+                        "--attachments",
+                        "5",
+                        "--queue-out",
+                        "",
+                    ]
+                )
+        self.assertEqual(code, 0)
+        return captured
+
+    def test_new_notice_beats_popular_old_one(self):
+        today = pipeline.today_kst()
+        soon = (today + dt.timedelta(days=2)).isoformat()
+        late = (today + dt.timedelta(days=200)).isoformat()
+        captured = self._collect(
+            [("OLD", soon, 900), ("NEW", late, 0)],
+            previous_rows=[row("OLD")],
+            limit=1,
+        )
+        self.assertEqual(captured, ["NEW"], "마감이 늦어도 처음 본 공고를 먼저 남긴다")
+
+    def test_expired_notice_goes_last(self):
+        today = pipeline.today_kst()
+        expired = (today - dt.timedelta(days=1)).isoformat()
+        late = (today + dt.timedelta(days=200)).isoformat()
+        captured = self._collect(
+            [("EXP", expired, 5000), ("NEW", late, 0)],
+            previous_rows=[],
+            limit=1,
+        )
+        self.assertEqual(captured, ["NEW"], "마감 지난 공고는 조회수가 많아도 뒤로")
+
+    def test_defaults_cover_about_a_thousand_candidates(self):
+        self.assertEqual(cli.DEFAULT_PAGES, 10, "한 페이지 100건 × 10쪽 ≈ 1,000건")
+        self.assertEqual(cli.DEFAULT_LIMIT, 300)
 
 
 class CollectClosedTest(unittest.TestCase):
