@@ -162,6 +162,8 @@ class CollectOrderTest(unittest.TestCase):
                                 "5",
                                 "--queue-out",
                                 "",
+                                "--today",
+                                "2026-12-04",
                             ]
                         )
             self.assertEqual(code, 0)
@@ -170,6 +172,57 @@ class CollectOrderTest(unittest.TestCase):
             self.assertEqual([row["source_id"] for row in rows], ["B", "C"])
             self.assertTrue(all(row["attachment_text"] for row in rows), "저장된 공고는 본문이 있어야 한다")
             self.assertEqual([row["limit_text"] for row in rows], ["5,000만원", "5,000만원"])
+
+
+class CollectClosedTest(unittest.TestCase):
+    """이미 마감된 공고는 collect 단계에서 뺀다 — 첨부·limit 자리·대기열을 쓰지 않게(2026-12-04)."""
+
+    class FakeSource:
+        def collect(self, **kwargs):
+            out = []
+            for source_id, end in (("P", "2026-12-01"), ("T", "2026-12-04"), ("N", "2026-12-20"), ("X", None)):
+                program = NormalizedProvider()
+                program.source_id = source_id
+                program.apply_end = end
+                out.append(program)
+            return out
+
+    def _run(self, extra: list[str], out: pathlib.Path):
+        enriched: list[str] = []
+
+        def fake_enrich(programs, **_kwargs):
+            enriched.extend(program.source_id for program in programs)
+            return enrich.EnrichStats(tried=len(enriched), ok=len(enriched))
+
+        buffer = io.StringIO()
+        with (
+            mock.patch("biz_data.cli.adapter", return_value=self.FakeSource()),
+            mock.patch("biz_data.cli.enrich.enrich", side_effect=fake_enrich),
+            contextlib.redirect_stdout(buffer),
+        ):
+            code = cli.main(
+                ["collect", "--source", "bizinfo", "--out", str(out), "--attachments", "5", "--queue-out", "", "--today", "2026-12-04", *extra]
+            )
+        return code, enriched, buffer.getvalue(), json.loads(out.read_text(encoding="utf-8"))
+
+    def test_closed_notice_is_dropped_before_attachments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "programs.json"
+            code, enriched, printed, rows = self._run([], out)
+        self.assertEqual(code, 0)
+        self.assertIn("이미 마감된 공고 1건 제외", printed)
+        self.assertNotIn("P", enriched, "마감된 공고에는 첨부를 받지 않는다")
+        self.assertEqual([row["source_id"] for row in rows], ["T", "N", "X"])
+
+    def test_include_closed_keeps_everything(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "programs.json"
+            code, enriched, printed, rows = self._run(["--include-closed"], out)
+        self.assertEqual(code, 0)
+        self.assertNotIn("제외", printed)
+        self.assertIn("P", enriched, "--include-closed 면 마감 공고도 수집·첨부 대상에 남는다")
+        # 그래도 공개 스냅샷에는 마감 공고가 들어가지 않는다(split_for_publish 의 기존 기준 그대로)
+        self.assertEqual([row["source_id"] for row in rows], ["T", "N", "X"])
 
 
 class CliRoundTripTest(unittest.TestCase):
