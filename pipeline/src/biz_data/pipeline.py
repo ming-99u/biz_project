@@ -106,14 +106,40 @@ def kst_day_start_utc(now: dt.datetime | None = None) -> str:
 
 def is_expired(row: dict[str, Any], today: dt.date | None = None) -> bool:
     """마감일(apply_end)이 오늘(KST)보다 앞섰나 — 마감일 당일은 아직 접수 중으로 본다."""
-    end = str(row.get("apply_end") or "").strip()
-    if not end:
+    return is_expired_end(row.get("apply_end"), today=today)
+
+
+def is_expired_end(apply_end: str | None, *, today: dt.date | None = None) -> bool:
+    """신청 마감일 하나로 판단 — 날짜가 아닌 글자(상시모집 등)·빈 값은 마감으로 보지 않는다."""
+    text = str(apply_end or "").strip()
+    if not text:
         return False
     try:
-        end_date = dt.date.fromisoformat(end)
+        end_date = dt.date.fromisoformat(text[:10])
     except ValueError:
         return False
     return end_date < (today or today_kst())
+
+
+def filter_closed(
+    programs: Iterable[NormalizedProgram], *, today: dt.date | None = None
+) -> tuple[list[NormalizedProgram], int]:
+    """이미 신청이 끝난 공고를 수집 직후에 뺀다 — 돌려주는 값: (남은 공고, 뺀 건수).
+
+    마감된 공고는 어차피 공개되지 않고( split_for_publish ) DB 에도 새로 들어가지 않는다.
+    그런데도 수집 목록에 남겨 두면 첨부 다운로드·정렬 자리( --limit )·대기열만 쓴다
+    (2026-12-04: 기업마당 응답에 마감 공고가 섞여 들어옴).
+    이미 DB 에 공개된 공고의 마감 처리는 `expire` 가 그대로 맡는다.
+    """
+    day = today or today_kst()
+    alive: list[NormalizedProgram] = []
+    closed = 0
+    for program in programs:
+        if is_expired_end(program.apply_end, today=day):
+            closed += 1
+            continue
+        alive.append(program)
+    return alive, closed
 
 
 def row_to_program(row: dict[str, Any]) -> NormalizedProgram:

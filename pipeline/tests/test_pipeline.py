@@ -148,6 +148,34 @@ class ExpiryTest(unittest.TestCase):
         self.assertEqual(db.today, "2026-12-03", "UTC 15:30 은 KST 다음 날 00:30")
 
 
+class FilterClosedTest(unittest.TestCase):
+    """수집 직후 — 이미 마감된 공고는 첨부·limit 자리를 쓰지 않게 뺸다(2026-12-04)."""
+
+    def _program(self, source_id: str, apply_end):
+        from biz_data.models import NormalizedProgram
+
+        return NormalizedProgram(
+            source="bizinfo", source_id=source_id, name=f"공고 {source_id}", apply_end=apply_end
+        )
+
+    def test_only_open_notices_survive(self):
+        today = dt.date(2026, 12, 4)
+        programs = [
+            self._program("closed", "2026-12-03"),
+            self._program("today", "2026-12-04"),  # 마감일 당일은 접수 중
+            self._program("open", "2026-12-20"),
+            self._program("always", None),  # 기간 없는 공고는 그냥 둔다
+            self._program("text", "2026년 하반기"),
+        ]
+        alive, closed = pipeline.filter_closed(programs, today=today)
+        self.assertEqual(closed, 1)
+        self.assertEqual([p.source_id for p in alive], ["today", "open", "always", "text"])
+
+    def test_is_expired_end_ignores_bad_values(self):
+        for value in (None, "", "  ", "상시모집"):
+            self.assertFalse(pipeline.is_expired_end(value, today=dt.date(2026, 12, 4)), str(value))
+
+
 class FakeDb:
     """하루 신규 상한을 세는 데 필요한 만큼만 흔내 낸 Supabase."""
 
