@@ -10,6 +10,8 @@ import CommunityProgramReviews from "@/components/CommunityProgramReviews";
 import ProgramReviews from "@/components/ProgramReviews";
 import AddToCalendar from "@/components/AddToCalendar";
 import CompareLinks from "@/components/CompareLinks";
+import CrossSiteHint from "@/components/CrossSiteHint";
+import TrustBox from "@/components/TrustBox";
 import { pickRelated } from "@/lib/related";
 import { SITE_URL } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
@@ -52,6 +54,18 @@ function paragraphs(text: string): string[] {
     .map((part) => part.trim())
     .filter(Boolean)
     .slice(0, 12);
+}
+
+/**
+ * 여러 칸 중 실제 값이 있는 첫 값 — '공고 확인' 빈칸 표시가 다른 칸의 금액을 가리지 않게.
+ * (2026-12-04: 요약 카드가 '공고 확인'인데 본문에는 금액이 있던 불일치)
+ */
+function filled(...values: (string | null | undefined)[]): string {
+  for (const value of values) {
+    const text = (value ?? "").trim();
+    if (text && text !== "공고 확인" && text !== "-" && text !== "—") return text;
+  }
+  return "";
 }
 
 export default async function ProgramDetailPage({ params }: PageProps) {
@@ -183,7 +197,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <div className="stat-card">
                 <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 금액</dt>
                 <dd className="text-[14px] font-extrabold leading-snug">
-                  {guide?.limit_text || program.limit_text || "공고 확인"}
+                  {filled(guide?.limit_text, program.limit_text) || "공고 확인"}
                 </dd>
               </div>
               <div className="stat-card">
@@ -274,7 +288,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 <div className="stat-card">
                   <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 한도</dt>
-                  <dd className="text-[14px] font-extrabold">{guide.limit_text || "공고 확인"}</dd>
+                  <dd className="text-[14px] font-extrabold">{filled(guide.limit_text, program.limit_text) || "공고 확인"}</dd>
                 </div>
                 <div className="stat-card">
                   <dt className="text-[12px] font-bold text-[var(--text-subtle)]">금리</dt>
@@ -461,6 +475,14 @@ export default async function ProgramDetailPage({ params }: PageProps) {
 
           {/* 글 끝 광고 — 추천 공고 다음, 푸터와는 떨어짐 */}
           <AdGate surface="in-article" slot="post-bottom" />
+
+          {/* 신뢰 박스 — 출처·최종 확인일·민간 서비스 고지·오류 신고 (2026-12-04) */}
+          <TrustBox
+            source={program.source === "bizinfo" ? "기업마당(중소벤처기업부) 지원사업정보" : program.source}
+            sourceUrl={program.url}
+            checkedAt={guide?.generated_at ? guide.generated_at.slice(0, 10) : FUNDS_CHECKED}
+            note="공고 원문과 첨부 서식은 위 '원문 보기'에서 확인하세요. 마감·자격은 담당 기관 안내를 따릅니다."
+          />
         </div>
 
         {/* 사이드 */}
@@ -516,6 +538,17 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <li><Link href="/calculator/refinance" className="font-semibold text-[var(--accent-dark)] hover:underline">대환 절감 계산</Link></li>
             </ul>
           </div>
+
+          {/* 문맥 링크 — 청년·창업 공고를 보는 사장님에게 복지모아의 청년·창업 지원금 */}
+          {/창업|청년|주거/.test(`${program.name} ${program.category ?? ""} ${program.subcategory ?? ""} ${(program.hashtags ?? []).join(" ")}`) ? (
+            <CrossSiteHint
+              site="복지모아"
+              href="https://gov.mmiinngg.com/category/startup"
+              title="청년·창업이면 개인에게 주는 지원금도 챙기세요"
+              desc="소상공인 자금과 별개로, 청년·창업·주거 지원금은 복지모아에서 조건별로 모아 봅니다."
+              cta="복지모아에서 청년·창업 지원금 보기"
+            />
+          ) : null}
         </aside>
       </div>
     </div>

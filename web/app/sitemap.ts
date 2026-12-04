@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 import { getPrograms, isExpired } from "@/lib/programs";
 import { COMPARE_SLUGS } from "@/lib/compare";
+import { FUNDS } from "@/lib/funds";
+import { yearHub, yearHubHref } from "@/lib/year-hub";
 
 /** 사이트맵 — 고정 화면 + 접수 중인 공고 상세. 도메인은 NEXT_PUBLIC_SITE_URL 을 따른다. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -9,6 +11,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const fixed: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
     { url: `${SITE_URL}/funds`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
+    ...(() => {
+      const prep = yearHub();
+      return prep.active
+        ? [{ url: `${SITE_URL}${yearHubHref(prep.year)}`, lastModified: now, changeFrequency: "weekly" as const, priority: 0.7 }]
+        : [];
+    })(),
+    // 상품별 페이지 — "혁신성장촉진자금 한도" 같은 상품명 검색이 들어오는 자리 (2026-12-04)
+    ...FUNDS.map((fund) => ({
+      url: `${SITE_URL}/funds/${fund.id}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
     { url: `${SITE_URL}/calculator`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/calculator/repay`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/calculator/refinance`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },

@@ -8,6 +8,8 @@ import FloatingNav from "@/components/FloatingNav";
 import AdSenseScript from "@/components/AdSenseScript";
 import LeftRailAd from "@/components/LeftRailAd";
 import Analytics from "@/components/Analytics";
+import MoaSeries from "@/components/MoaSeries";
+import { yearHub, yearHubHref } from "@/lib/year-hub";
 import { SITE_DESCRIPTION, SITE_MARK, SITE_NAME, SITE_TAGLINE, SITE_URL, TRUST_PAGES, ADSENSE_CLIENT, FUNDS_CHECKED } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -17,16 +19,6 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
-  keywords: [
-    "소상공인 정책자금",
-    "소진공 정책자금",
-    "정책자금 금리",
-    "일반경영안정자금",
-    "대환대출",
-    "소상공인 대출",
-    "지원사업 공고",
-    "기업마당",
-  ],
   applicationName: SITE_NAME,
   alternates: { canonical: "/", types: { "application/rss+xml": [{ url: "/rss.xml", title: `${SITE_NAME} 새 지원사업` }] } },
   manifest: "/manifest.webmanifest",
@@ -137,6 +129,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <li><Link href="/open" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">지금 신청 가능한 공고</Link></li>
                     <li><Link href="/programs" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">지원사업 공고</Link></li>
                     <li><Link href="/community" className="text-[var(--text-muted)] hover:text-[var(--accent-dark)]">후기·건의 게시판</Link></li>
+                    {/* 11~2월에만 — 내년 대비 허브 (lib/year-hub.ts) */}
+                    {yearHub().active ? (
+                      <li>
+                        <Link href={yearHubHref(yearHub().year)} className="font-semibold text-[var(--accent-dark)] hover:underline">
+                          {yearHub().year}년 정책자금 준비
+                        </Link>
+                      </li>
+                    ) : null}
                   </ul>
                 </div>
 
@@ -161,6 +161,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 본 사이트는 공공데이터를 활용한 정보 제공 서비스이며, 소상공인시장진흥공단·중소벤처기업부의 공식 사이트가 아닙니다.
                 대출 가능 여부와 실제 금리·한도는 심사 결과에 따라 달라집니다.
               </p>
+
+              {/* 모아 시리즈 — 네 사이트를 서로 잇는다 (2026-12-04) */}
+              <MoaSeries current="biz" />
             </div>
           </footer>
           <FloatingNav />

@@ -7,7 +7,7 @@ import { loadCalcRules } from "@/lib/calc-config";
 import { fundsWithRules } from "@/lib/funds";
 import { getPrograms } from "@/lib/programs";
 import { pickRelated } from "@/lib/related";
-import { SITE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "3분 자가진단 — 받을 수 있는 정책자금과 제외 사유",
@@ -15,6 +15,13 @@ export const metadata: Metadata = {
     "업종·업력·연매출·상시근로자·신용점수·지역을 넣으면 소상공인 정책자금 18개 상품 중 받을 수 있는 자금, 확인이 필요한 자금, 제외 사유를 알려 드립니다.",
   alternates: { canonical: "/me" },
   robots: { index: true, follow: true },
+  openGraph: {
+    title: "3분 자가진단 — 받을 수 있는 정책자금과 제외 사유",
+    description: "업종·업력·매출·신용점수를 넣으면 정책자금 18개 중 받을 수 있는 자금과 제외 사유를 알려 드립니다.",
+    url: `${SITE_URL}/me`,
+    siteName: SITE_NAME,
+    locale: "ko_KR",
+  },
 };
 
 // 소상공인 기준·금리표는 Supabase biz_calc_rules 에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.

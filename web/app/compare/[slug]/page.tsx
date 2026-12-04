@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdGate from "@/components/AdGate";
 import RelatedPrograms from "@/components/RelatedPrograms";
+import TrustBox from "@/components/TrustBox";
 import { loadCalcRules } from "@/lib/calc-config";
 import { COMPARE_SLUGS, compareContext, compareGuides, findGuide } from "@/lib/compare";
 import { getPrograms } from "@/lib/programs";
@@ -218,16 +219,12 @@ export default async function CompareGuidePage({ params }: PageProps) {
 
         <AdGate surface="in-article" slot="post-bottom" />
 
-        <section className="mt-10 rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--surface-subtle)] p-5 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
-          <p className="font-bold text-[var(--text)]">자료 기준</p>
-          <p className="mt-1">
-            {rules.funds.quarterLabel} 기준금리 {rules.funds.baseRate}% · 적용 시작 {rules.funds.effectiveFrom} · 확인 {rules.funds.checkedAt}
-          </p>
-          <p className="mt-1">
-            출처: 소상공인시장진흥공단 소상공인정책자금 금리안내, 중소벤처기업부 「{rules.funds.year}년 소상공인 정책자금
-            융자사업」 공고. {SITE_NAME}는 공식 기관이 아니며, 이 글은 판단을 돕기 위한 정리입니다.
-          </p>
-        </section>
+        <TrustBox
+          source="소상공인시장진흥공단 소상공인정책자금 · 중소벤처기업부 융자사업 공고"
+          sourceUrl={rules.funds.sourceUrl}
+          checkedAt={rules.funds.checkedAt}
+          note={`금리 기준 ${rules.funds.quarterLabel}(기준금리 ${rules.funds.baseRate}%, ${rules.funds.effectiveFrom} 적용). 이 글은 판단을 돕기 위한 정리입니다.`}
+        />
 
         <section className="mt-8">
           <h2 className="text-[16px] font-extrabold">다른 비교</h2>

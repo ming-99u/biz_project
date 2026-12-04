@@ -82,7 +82,9 @@ assert.equal(verdictOf(certified, "disabled"), "eligible");
 assert.equal(verdictOf(certified, "disaster"), "eligible");
 assert.equal(verdictOf(certified, "homeplus"), "eligible");
 assert.equal(verdictOf(certified, "geoje-agency"), "eligible");
-assert.equal(certified.estimatedAnnualLimitManwon, 17000, "일반 7,000 + 홈플러스 10,000만원");
+// 2026-12-04: 재해·장애인 자금의 한도가 공고문(제2026-616호)에서 확인됐다 — 예상 한도 합계에 함께 잡힌다.
+// 일반 7,000 + 장애인 10,000 + 재해 10,000 + 홈플러스 10,000 (지역 특수자금 2건은 한도 미확정)
+assert.equal(certified.estimatedAnnualLimitManwon, 37000, "일반 7,000 + 장애인·재해·홈플러스 10,000씩");
 
 // ── 체납·휴폐업은 전체 제외 ──────────────────────────────────────
 const delinquent = sc.runSelfCheck(profile({}, { hasTaxDelinquency: true }));

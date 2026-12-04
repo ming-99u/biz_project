@@ -46,7 +46,18 @@ import json
 import sys
 from pathlib import Path
 
-from . import attachments, calc_rules, enrich, indexnow, pipeline, quality, refine, reviews, tidy
+from . import (
+    attachments,
+    calc_rules,
+    enrich,
+    indexnow,
+    pipeline,
+    quality,
+    refine,
+    reviews,
+    selection,
+    tidy,
+)
 from .sources import adapter
 from .supabase import Supabase, SupabaseError
 
@@ -118,6 +129,17 @@ def cmd_collect(args: argparse.Namespace) -> int:
         programs, closed = pipeline.filter_closed(programs, today=today)
         if closed:
             print(f"이미 마감된 공고 {closed}건 제외 — 첨부·목록 자리를 쓰지 않습니다", flush=True)
+
+    # 소상공인과 무관한 공고(농림·어업, 유기질비료·청년어촌, 데이터센터 등)도 뺀다 —
+    # 목록에 섞이면 사장님이 받을 수 없는 공고를 보게 된다 (2026-12-04, pipeline/src/biz_data/selection.py).
+    # `--include-out-of-scope` 로 끄고 전부 볼 수 있다.
+    if not getattr(args, "include_out_of_scope", False):
+        kept, dropped = selection.split_by_scope(programs)
+        if dropped:
+            print(f"소상공인 무관 공고 {len(dropped)}건 제외", flush=True)
+            for program, reason in dropped[:5]:
+                print(f"  - [{reason}] {str(getattr(program, 'name', ''))[:50]}", flush=True)
+        programs = kept
 
     # 남길 공고를 먼저 정하고 첨부를 받는다.
     # (예전에는 수집 직후 앞쪽 30건에서 첨부를 받은 뒤 정렬·절단해서, 버려질 공고에 첨부를 쓰고
@@ -519,6 +541,11 @@ def main(argv: list[str] | None = None) -> int:
         "--today",
         default=None,
         help="마감 판단 기준일(KST, YYYY-MM-DD) — 기본은 오늘. 점검·테스트할 때 날짜를 고정한다",
+    )
+    collect.add_argument(
+        "--include-out-of-scope",
+        action="store_true",
+        help="소상공인 무관 공고(농림·어업·대학·데이터센터 등)도 저장한다 — 기본은 제외",
     )
     collect.set_defaults(func=cmd_collect)
 

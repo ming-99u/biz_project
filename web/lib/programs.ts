@@ -7,7 +7,8 @@
  * 어느 쪽이든 화면이 받는 모양은 같다 — 파이프라인 models.NormalizedProgram.to_dict() 와 필드 이름을 맞춘다.
  */
 import seed from "@/data/programs.json";
-import { DEFAULT_SORT, sortPrograms, todayKst } from "./program-filter";
+import { DEFAULT_SORT, isOffTopic, sortPrograms, todayKst } from "./program-filter";
+import { cleanNoticeText } from "./text";
 import { PUBLIC_REVALIDATE } from "./supabase";
 
 export interface ProgramGuideSection {
@@ -198,7 +199,33 @@ async function loadFromDb(): Promise<Program[] | null> {
 export async function getPrograms(): Promise<Program[]> {
   const fromDb = await loadFromDb();
   const rows = fromDb ?? SEED;
-  return sortPrograms(rows, DEFAULT_SORT);
+  // 소상공인과 무관한 공고(농림·어업·데이터센터 등)는 목록·허브·사이트맵·추천에서 뺐다 —
+  // 옛 DB 데이터까지 같은 기준으로 걸러낸다(2026-12-04, lib/program-filter.ts isOffTopic).
+  // 글꼴 깨짐(`없ß¶ 으며`)은 화면에 나가기 전에 한 번에 걷어 낸다(lib/text.ts).
+  const cleaned = rows.filter((program) => !isOffTopic(program)).map(cleanProgramText);
+  return sortPrograms(cleaned, DEFAULT_SORT);
+}
+
+/** 요약·대상·한도 같은 화면 글칸만 다듬는다 — 이름·주소·기간은 건드리지 않는다 */
+function cleanProgramText(program: Program): Program {
+  const guide = program.guide;
+  return {
+    ...program,
+    summary: cleanNoticeText(program.summary),
+    target: cleanNoticeText(program.target),
+    limit_text: program.limit_text ? cleanNoticeText(program.limit_text) : program.limit_text,
+    attachment_summary: program.attachment_summary ? cleanNoticeText(program.attachment_summary) : program.attachment_summary,
+    ...(guide
+      ? {
+          guide: {
+            ...guide,
+            limit_text: guide.limit_text ? cleanNoticeText(guide.limit_text) : guide.limit_text,
+            attachment_summary: guide.attachment_summary ? cleanNoticeText(guide.attachment_summary) : guide.attachment_summary,
+            guide_text: guide.guide_text ? cleanNoticeText(guide.guide_text) : guide.guide_text,
+          },
+        }
+      : {}),
+  };
 }
 
 /** 해설(guide)이 있으면 항목별 값을 guide 에서, 없으면 컬럼에서 읽는다 */

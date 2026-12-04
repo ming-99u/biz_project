@@ -4,7 +4,7 @@ import Link from "next/link";
 import { RefinanceCalculatorWithQuery } from "@/components/QueryPrefill";
 import RefinanceExamples from "@/components/RefinanceExamples";
 import RelatedPrograms from "@/components/RelatedPrograms";
-import { SITE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { loadCalcRule } from "@/lib/calc-config";
 import { getPrograms } from "@/lib/programs";
 import { pickRelated } from "@/lib/related";
@@ -18,6 +18,13 @@ export const metadata: Metadata = {
   description:
     "고금리 대출을 소상공인 정책 대환대출(연 4.50% 고정)로 바꿨을 때 월 납부액과 총 이자가 얼마나 줄어드는지 계산하세요. 중도상환수수료와 손익분기 개월도 함께 보여 줍니다.",
   alternates: { canonical: "/calculator/refinance" },
+  openGraph: {
+    title: "대환대출 절감 계산기 — 4.50%로 갈아타면 얼마 아끼나",
+    description: "고금리 대출을 정책 대환(연 4.50% 고정)으로 바꿕을 때 월 납부액과 총 이자 차이를 계산합니다.",
+    url: `${SITE_URL}/calculator/refinance`,
+    siteName: SITE_NAME,
+    locale: "ko_KR",
+  },
 };
 
 export default async function RefinancePage() {

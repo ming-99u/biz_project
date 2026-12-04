@@ -2,12 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { facets, getPrograms, isExpired, todayKst } from "@/lib/programs";
 import ProgramsBrowser, { type ProgramCardItem } from "@/components/ProgramsBrowser";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "지원사업 공고 — 소상공인·중소기업 자금 공고 모음",
   description:
     "기업마당(중소벤처기업부) 공개 데이터로 모은 소상공인·중소기업 지원사업 공고를 분야·지역·상태로 찾아보세요. 신청 기간과 원문 링크를 함께 보여 드립니다.",
   alternates: { canonical: "/programs" },
+  openGraph: {
+    title: "지원사업 공고 — 소상공인·중소기업 자금 공고 모음",
+    description: "기업마당 공개 데이터로 모은 소상공인·중소기업 지원사업 공고를 분야·지역·상태로 찾아보세요.",
+    url: `${SITE_URL}/programs`,
+    siteName: SITE_NAME,
+    locale: "ko_KR",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "지원사업 공고 — 소상공인·중소기업 자금 공고 모음",
+    description: "기업마당 공개 데이터로 모은 지원사업 공고를 분야·지역·상태로 찾아보세요.",
+  },
 };
 
 // 배포 때 만든 HTML 을 그대로 보낸다(시간 갱신 없음, docs/isr-cache.md).

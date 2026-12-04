@@ -121,6 +121,8 @@ export default function CommunityBoard({ initial }: Props) {
           )}
         </div>
 
+        {/* 글이 하나도 없으면 분류 탭을 그리지 않는다 — 빈 칸이 게시판처럼 보이지 않게(2026-12-04) */}
+        {data.ready && data.total > 0 ? (
         <nav aria-label="게시판 분류" className="mt-4 flex flex-wrap gap-1.5">
           {tabs.map((t) => (
             <ToggleButton
@@ -135,6 +137,7 @@ export default function CommunityBoard({ initial }: Props) {
             />
           ))}
         </nav>
+        ) : null}
 
         {/* 건의·제보는 비공개(작성자·운영자만) — 탭을 열었을 때 왜 글이 몇 건 없어 보이는지 알려 준다 */}
         {category === "suggestion" && (

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { FundExplorerWithQuery } from "@/components/QueryPrefill";
 import { fundsWithRules, rateText } from "@/lib/funds";
 import { loadCalcRules } from "@/lib/calc-config";
+import { yearHub, yearHubHref } from "@/lib/year-hub";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 // 금리표·기준금리·우대금리는 Supabase biz_calc_rules 에서 읽는다 — 없으면 web/data/calc-rules.json 기본값.
 // 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
@@ -14,12 +16,20 @@ export const metadata: Metadata = {
   description:
     "2026년 4분기 소상공인 정책자금 18개 상품의 기준금리·가산금리·적용금리·한도·상환방식을 한 표에서 비교하세요. 우대금리 최대 0.8%p 반영 금리도 볼 수 있습니다.",
   alternates: { canonical: "/funds" },
+  openGraph: {
+    title: "정책자금 18개 상품 금리·한도 비교",
+    description: "기준금리·가산금리·한도·상환방식을 한 표에서. 재해·장애인 같은 특수자금은 따로 모았습니다.",
+    url: `${SITE_URL}/funds`,
+    siteName: SITE_NAME,
+    locale: "ko_KR",
+  },
 };
 
 export default async function FundsPage() {
   const rules = await loadCalcRules();
   const funds = rules.funds;
   const products = fundsWithRules(funds);
+  const prep = yearHub();
   const general = products.find((f) => f.id === rules.repay.defaultFundId);
   const minRate = Math.min(...products.map((f) => f.rate));
   const maxRate = Math.max(...products.map((f) => f.rate));
@@ -59,6 +69,16 @@ export default async function FundsPage() {
       </section>
 
       <section className="mt-10 grid gap-4 md:grid-cols-2">
+        {prep.active ? (
+          <div className="card border border-[var(--accent-border)] bg-[var(--accent-soft)] p-5">
+            <h2 className="text-[16px] font-extrabold">{prep.year}년 정책자금 준비</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-muted)]">
+              공고는 전년 12월 말~1월 초에 나옵니다. 접수 시기·한도 규칙·제한 요건을 미리 확인하세요.
+            </p>
+            <Link href={yearHubHref(prep.year)} className="btn btn-ghost mt-3 h-9 text-[13.5px]">{prep.year}년 대비 가이드 →</Link>
+          </div>
+        ) : null}
+
         <div className="card border border-[var(--border)] p-5">
           <h2 className="text-[16px] font-extrabold">우대금리 {funds.preferentials.length}유형</h2>
           <p className="mt-1 text-[13px] text-[var(--text-muted)]">합계 최대 {funds.maxPreferentialRate}%p, 같은 유형은 한 번만 적용됩니다.</p>

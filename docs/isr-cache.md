@@ -124,3 +124,23 @@ OpenNext 의 R2 ISR 캐시 키에는 buildId 가 들어가지만, 복지모아�
   2. `@opennextjs/cloudflare` 가 재생성을 요청 컨텍스트 밖(`ctx.waitUntil`/DO 큐)에서 끝내도록 고쳐진 뒤
      되돌린다(2026-12-03 현재 1.20.19 에 이 수정이 없다 — opennextjs-cloudflare#1464).
 - `PUBLIC_REVALIDATE` 를 짧게 되돌릴 때는 화면 revalidate 를 먼저 숫자로 되돌린 뒤에 줄인다.
+
+## 엣지 캐시 — 2026-12-04 (홈 첫 응답 느림)
+
+`x-nextjs-cache: HIT` 는 **OpenNext 의 R2 캐시**이고, Cloudflare CDN 이 HTML 을 캐시한 것은 아니다
+(`cf-cache-status` 헤더가 없었다). 그래서 방문마다 Worker 가 R2 에서 HTML 을 읽고 라우팅을 거쳤고,
+한국에서 처음 여는 화면은 TTFB 가 1초를 넘겼다(사용자 제보 1.3~2.0초).
+
+두 겹으로 고쳤다.
+
+1. `next.config.js` — 공개 화면에 `Cache-Control: public, max-age=0, s-maxage=86400, stale-while-revalidate=86400`.
+   개인·운영 경로(`/me`·`/calculator/*`·`/admin`·`/api/*`·`/auth/*`·`/mypage`)는 `private, no-store` 그대로다.
+2. `web/worker.ts` — OpenNext Worker 앞에 **Cache API(`caches.default`)** 한 겹.
+   - `GET` + 화이트리스트(홈·목록·상세·자금·비교·커뮤니티·정책 화면·sitemap/rss/llms)만 캐시한다.
+   - `Set-Cookie` 응답은 저장하지 않고, 개인 경로는 목록에 없어 통과만 한다.
+   - 캐시 키에 **배포 판(`x-build-id`, `GITHUB_SHA`)** 을 넣는다 — 재배포하면 새 HTML 을 쓰고,
+     그 전까지는 POP 캐시가 유지된다(하루 상한).
+   - `wrangler.jsonc` 의 `main` 이 `worker.ts` 다 — 그 안에서 `.open-next/worker.js` 를 그대로 부른다.
+
+되돌리려면 `wrangler.jsonc` 의 `main` 을 `.open-next/worker.js` 로 되돌리고 `worker.ts` 를 지운다
+(헤더만 남겨도 Cloudflare Cache Rule 을 켜면 콘텐츠는 캐시된다).
