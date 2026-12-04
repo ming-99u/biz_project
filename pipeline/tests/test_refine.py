@@ -284,3 +284,83 @@ class AttachmentPickTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+MARKS_NOTICE = """2026년 소상공인 시설개선 자금 지원 공고
+ㅇ 지원규모: 총 20억원
+지원내용
+ㅇ 업체당 최대 3,000만원 (자부담 30%)
+신청자격
+ㅇ 「중소기업기본법」 제2조에 따른 중소기업** 또는 수준확인기업***
+ㅇ 창업 3년 이상 소상공인
+참여제한
+ㅇ 국세·지방세 체납 기업
+ㅇ 제출서류의 내용이 허위로 확인되면 선정을 취소한다
+제출서류
+□ 사업자등록증 사본
+ㅇ 제출서류의 내용이 허위로 확인되면 선정을 취소한다
+유의사항
+※ 예산 소진 시 조기 마감될 수 있습니다.
+ㅇ 제출서류의 내용이 허위로 확인되면 선정을 취소한다
+"""
+
+
+class MarksAndDuplicatesTest(unittest.TestCase):
+    """HWP 글머리표(ㅇ·❍)·각주 별표·칸 사이 문장 중복 (2026-12-05 라이브 결함)."""
+
+    def setUp(self):
+        self.guide = refine.build_guide(
+            program(
+                name="2026년 소상공인 시설개선 자금 지원",
+                summary="소상공인 노후 시설 교체 비용을 낮은 금리로 지원합니다.",
+                attachment_text=f"[공고문.hwp]\n{MARKS_NOTICE}",
+                attachment_meta=[{"name": "공고문.hwp", "chars": len(MARKS_NOTICE)}],
+            )
+        )
+
+    def _fields(self):
+        out = []
+        for key in ("targets", "exclusions", "documents", "pitfalls"):
+            out.extend(self.guide[key])
+        return out
+
+    def test_ieung_bullets_are_stripped(self):
+        for item in self._fields():
+            self.assertFalse(item.startswith(("ㅇ", "❍")), f"글머리표가 남았다: {item}")
+
+    def test_footnote_asterisks_are_stripped(self):
+        joined = " ".join(self.guide["targets"])
+        self.assertIn("중소기업 또는 수준확인기업", joined)
+        self.assertNotIn("*", joined)
+        # 각주 별표는 마크다운이 아니다 — 이 때문에 공개가 보류되면 안 된다
+        self.assertTrue(self.guide["quality"]["ok"], self.guide["quality"]["problems"])
+
+    def test_same_sentence_is_not_in_two_fields(self):
+        sentence = "제출서류의 내용이 허위로 확인되면 선정을 취소한다"
+        where = [
+            key
+            for key in ("targets", "exclusions", "documents", "pitfalls")
+            if any(sentence in item for item in self.guide[key])
+        ]
+        self.assertEqual(where, ["exclusions"], f"같은 문장이 여러 칸에 있다: {where}")
+
+    def test_headline_drops_announcement_frame(self):
+        guide = refine.build_guide(
+            program(
+                summary="「2026년 소상공인 온라인 홍보 지원사업」을 다음과 같이 공고하오니 많은 참여 바랍니다.",
+            )
+        )
+        self.assertEqual(guide["headline"], "「2026년 소상공인 온라인 홍보 지원사업」")
+        for junk in ("다음과 같이", "공고하오니", "바랍니다"):
+            self.assertNotIn(junk, guide["headline"])
+
+    def test_headline_falls_back_to_name_when_only_announcement(self):
+        guide = refine.build_guide(
+            program(
+                name="2027년 벼 곡물건조기 지원사업 신청 공고",
+                summary="2027년 벼 곡물건조기 지원사업 신청에 필요한 사항을 공고합니다.",
+                attachment_text="",
+                attachment_meta=[],
+            )
+        )
+        self.assertEqual(guide["headline"], "2027년 벼 곡물건조기 지원사업 신청 공고")
