@@ -248,6 +248,13 @@ button, [role="button"] { cursor: pointer; }
 /* 애드센스가 '광고 없음(unfilled)' 이라고 표시하면 라벨까지 함께 거둔다 — 빈 칸에 '광고'만 남지 않게 */
 .ad-wrap:has(ins[data-ad-status="unfilled"]) { display: none; }
 .ad-placeholder { min-height: 120px; border-radius: var(--r-md); background: var(--surface-subtle); }
+
+/* 왼쪽 고정 사이드바 광고 — 자리(left)와 폭은 components/LeftRailAd.tsx 가 실제 본문 좌표로 정한다.
+   폭이 안 들어가면 아예 렌더링하지 않으므로 여기서는 붙는 규칙만 둔다. */
+.left-rail-ad { position: fixed; top: 112px; z-index: 10; }
+.left-rail-ad .ad-label { margin-bottom: 4px; }
+.left-rail-ad .ad-slot { min-height: 250px; }
+.left-rail-ad:not(:has(ins)), .left-rail-ad:has(ins[data-ad-status="unfilled"]) { display: none; }
 @media (max-width: 767px) { .ad-slot, .ad-placeholder { min-height: 250px; } }
 
 /* 서식 다운로드 한 줄 브레드크럼 — 사업명만 말줄임해 휴대폰에서도 한 줄 */
