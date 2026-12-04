@@ -47,6 +47,8 @@ export interface FundFilterPrefill {
   channel?: "직접대출" | "대리대출";
   group?: "성장기반자금" | "일반경영안정자금" | "특별경영안정자금";
   sort?: "official" | "rate" | "name" | "channel";
+  /** 일반 / 특수자금 / 전체 — 특수자금(재해·호우피해·장애인·홈플러스피해) 보기 */
+  scope?: "general" | "special" | "all";
   prefer?: boolean;
   q?: string;
 }
@@ -209,6 +211,8 @@ export function fundFilterPrefill(params: SearchParamsLike): FundFilterPrefill {
   if (channel) out.channel = channel;
   const group = parseChoice(params, "group", GROUPS);
   if (group) out.group = group;
+  const scope = parseChoice(params, "scope", ["general", "special", "all"] as const);
+  if (scope) out.scope = scope;
   const sort = parseChoice(params, "sort", SORTS);
   if (sort) out.sort = sort;
   const prefer = value(params, "prefer");

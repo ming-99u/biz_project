@@ -55,7 +55,8 @@ export default async function HomePage() {
   // 기본 정렬(마감임박순) 그대로 — 지금 신청 가능한 공고 중 마감이 가까운 5건
   const live = programs.filter((p) => !isExpired(p));
   const open = live.slice(0, 5);
-  const cheapest = fundsByRate(FUNDS).slice(0, 5);
+  const cheapest = fundsByRate(FUNDS.filter((fund) => !fund.special)).slice(0, 5);
+  const specialCount = FUNDS.filter((fund) => fund.special).length;
   const soon = live.filter((p) => statusOf(p) === "soon").length;
 
   return (
@@ -149,6 +150,11 @@ export default async function HomePage() {
         </div>
         <p className="mt-2 text-[12.5px] text-[var(--text-subtle)]">
           고정금리 상품(재해·장애인기업·대환 등)은 우대금리가 적용되지 않습니다. 실제 금리는 심사에서 정해집니다.
+          재해·호우피해·장애인·홈플러스피해 같은 특수자금 {specialCount}개는{" "}
+          <Link href="/funds?scope=special" className="font-bold text-[var(--accent-dark)] underline underline-offset-2">
+            따로 모아 봅니다
+          </Link>
+          .
         </p>
       </section>
 
@@ -206,7 +212,7 @@ export default async function HomePage() {
         <h2 className="text-[15px] font-extrabold">숫자의 기준</h2>
         <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
           <li>· 금리는 소상공인시장진흥공단 «소상공인정책자금» 금리안내(2026년 4분기, 2026-10-06 적용)를 옮긴 값입니다.</li>
-          <li>· 한도는 「2026년 소상공인 정책자금 융자사업」 공고 기준입니다. 기업당 운전자금 5억원(시설 포함 10억원) 이내입니다.</li>
+          <li>· 한도·기간은 「2026년 소상공인 정책자금 융자사업」 공고(중소벤처기업부 공고 제2026–616호)의 자금별 조건을 옮긴 값입니다. 기업당 운전자금 5억원(시설 포함 10억원) 이내입니다.</li>
           <li>· 공고는 기업마당(중소벤처기업부) 공개 API 에서 받아 정리했고, 원문 링크를 함께 표시합니다.</li>
           <li>· 이 사이트는 공식 기관이 아니며, 지원 여부·금리·한도는 소진공과 보증기관 심사에서 정해집니다.</li>
         </ul>

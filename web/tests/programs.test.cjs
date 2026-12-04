@@ -6,7 +6,13 @@ const programs = load("programs");
 
 (async () => {
   const all = await programs.getPrograms();
-  assert.ok(all.length >= 100, `공고가 ${all.length}건뿐 — 수집 스냅샷을 확인하세요`);
+  // 2026-12-04: 소상공인과 무관한 공고(농림·어업·데이터센터 등)를 목록에서 빼기 시작했다.
+  // 스냅샷 118건 중 29건이 빠져 89건 — 기준을 "80건 이상"으로 낮추고, 아래에서 실제로 걸러졌는지 확인한다.
+  assert.ok(all.length >= 80, `공고가 ${all.length}건뿐 — 수집 스냅샷을 확인하세요`);
+
+  // 소상공인 무관 공고는 목록에 남지 않는다(2026-12-04 선별 규칙)
+  const offTopic = all.filter((p) => /유기질비료|청년어촌|수산자원|유기농업자재|스마트팜|AI데이터센터/.test(p.name));
+  assert.equal(offTopic.length, 0, `소상공인 무관 공고가 목록에 남았다: ${offTopic.map((p) => p.name).join(", ")}`);
 
   // 필수 필드와 타입
   for (const program of all) {

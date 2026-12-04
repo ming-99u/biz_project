@@ -5,7 +5,7 @@ import type { RatePreset } from "@/components/RepayCalculator";
 import { RepayCalculatorWithQuery } from "@/components/QueryPrefill";
 import RepayExamples from "@/components/RepayExamples";
 import RelatedPrograms from "@/components/RelatedPrograms";
-import { SITE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { loadCalcRules } from "@/lib/calc-config";
 import { fundsWithRules } from "@/lib/funds";
 import { getPrograms } from "@/lib/programs";
@@ -20,6 +20,13 @@ export const metadata: Metadata = {
   description:
     "소상공인 정책자금 상환액을 계산하세요. 대출금·금리·거치기간·상환기간과 소진공 표준 상환구조(70% 3개월 분할 + 30% 만기), 보증료를 반영해 월 납부액과 총 이자를 보여 줍니다.",
   alternates: { canonical: "/calculator/repay" },
+  openGraph: {
+    title: "정책자금 상환 계산기 — 월 납부액·총 이자",
+    description: "대출금·금리·거치기간을 넣으면 소진공 표준 상환구조로 월 납부액과 총 이자를 계산합니다.",
+    url: `${SITE_URL}/calculator/repay`,
+    siteName: SITE_NAME,
+    locale: "ko_KR",
+  },
 };
 
 export default async function RepayPage() {

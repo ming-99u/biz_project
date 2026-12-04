@@ -51,8 +51,8 @@
         "spread": 0.4,
         "rateType": "변동",
         "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitText": "혁신형 운전 2억·시설 10억 / 일반형 운전 1억·시설 5억",
+        "termText": "운전 5년(거치 2년) · 시설 8년(거치 3년)",
         "repayText": "공고 확인"
       },
       {
@@ -62,8 +62,8 @@
         "spread": 0.4,
         "rateType": "변동",
         "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitText": "민간투자금의 5배와 5억원 중 낮은 금액",
+        "termText": "8년(거치 3년)",
         "repayText": "공고 확인"
       },
       {
@@ -72,9 +72,9 @@
         "baseRate": 4.12,
         "spread": 1.6,
         "rateType": "변동",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 3000,
+        "limitText": "3,000만원",
+        "termText": "5년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -83,9 +83,9 @@
         "baseRate": 4.12,
         "spread": 0,
         "rateType": "변동",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 7000,
+        "limitText": "7,000만원",
+        "termText": "5년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -94,9 +94,9 @@
         "baseRate": 4.12,
         "spread": 1.6,
         "rateType": "변동",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 7000,
+        "limitText": "7,000만원",
+        "termText": "5년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -105,9 +105,9 @@
         "baseRate": 4.12,
         "spread": 0.6,
         "rateType": "변동",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 10000,
+        "limitText": "1억원",
+        "termText": "5년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -116,9 +116,9 @@
         "baseRate": 4.12,
         "spread": 0.4,
         "rateType": "변동",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 20000,
+        "limitText": "2억원",
+        "termText": "5년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -128,8 +128,8 @@
         "spread": 0.4,
         "rateType": "변동",
         "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitText": "일반형 운전 7천만 / 성장형 운전 1억·시설 5억 / 도약형 운전 2억·시설 10억",
+        "termText": "운전 5년(거치 2년) · 시설 8년(거치 3년)",
         "repayText": "공고 확인"
       },
       {
@@ -139,8 +139,8 @@
         "spread": null,
         "rateType": "고정",
         "limitAnnualManwon": 10000,
-        "limitText": "최대 1억원",
-        "termText": "공고 확인",
+        "limitText": "1억원",
+        "termText": "5년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -150,8 +150,8 @@
         "spread": null,
         "rateType": "고정",
         "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitText": "최대 3억원",
+        "termText": "10년 이내(거치 5년)",
         "repayText": "공고 확인"
       },
       {
@@ -160,9 +160,9 @@
         "baseRate": 4.12,
         "spread": 0.6,
         "rateType": "변동",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 10000,
+        "limitText": "연간 운전 1억 · 시설 5억",
+        "termText": "운전 5년(거치 2년) · 시설 8년(거치 3년)",
         "repayText": "공고 확인"
       },
       {
@@ -182,9 +182,9 @@
         "baseRate": null,
         "spread": null,
         "rateType": "고정",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 10000,
+        "limitText": "1억원",
+        "termText": "5년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -193,9 +193,9 @@
         "baseRate": 4.12,
         "spread": 0,
         "rateType": "변동",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 7000,
+        "limitText": "7,000만원",
+        "termText": "5년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -204,9 +204,9 @@
         "baseRate": null,
         "spread": null,
         "rateType": "고정",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 10000,
+        "limitText": "1억원",
+        "termText": "7년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -215,9 +215,9 @@
         "baseRate": 4.12,
         "spread": 0,
         "rateType": "변동",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitAnnualManwon": 7000,
+        "limitText": "7,000만원",
+        "termText": "5년(거치 2년)",
         "repayText": "공고 확인"
       },
       {
@@ -226,10 +226,10 @@
         "baseRate": null,
         "spread": null,
         "rateType": "고정",
-        "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
-        "repayText": "공고 확인"
+        "limitAnnualManwon": 5000,
+        "limitText": "5,000만원",
+        "termText": "10년(2년 거치 후 8년 분할, 또는 10년 분할)",
+        "repayText": "2년 거치·8년 분할 또는 10년 분할 중 선택"
       },
       {
         "id": "geoje-agency",
@@ -238,8 +238,8 @@
         "spread": null,
         "rateType": "고정",
         "limitAnnualManwon": null,
-        "limitText": "공고 확인",
-        "termText": "공고 확인",
+        "limitText": "최대 3억원",
+        "termText": "10년 이내(거치 5년)",
         "repayText": "공고 확인"
       }
     ],

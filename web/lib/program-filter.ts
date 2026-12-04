@@ -92,6 +92,48 @@ export interface ProgramFilter {
   q?: string;
 }
 
+// ── 소상공인과 무관한 공고 — 기본 목록에서 숨긴다 (2026-12-04)
+//
+// 수집(pipeline/src/biz_data/selection.py)이 새 공고를 거르지만, 그 전에 DB에 쌓인 공고가 남아 있다.
+// 같은 기준의 제목 판정을 여기에도 두어 옛 공고가 목록·허브·사이트맵에 섞이지 않게 한다.
+const SMALL_BIZ_HINTS = ["소상공인", "자영업", "개인사업자", "소진공", "소공인", "전통시장", "상점가", "골목", "사장님"];
+const OUT_OF_SCOPE_WORDS = [
+  "유기질비료",
+  "청년어촌",
+  "청년어업인",
+  "어촌정착",
+  "수산자원",
+  "수산공익",
+  "수산업",
+  "수산물",
+  "어업인",
+  "양식어가",
+  "농업경영체",
+  "유기농업자재",
+  "농가",
+  "귀농",
+  "귀어",
+  "임업",
+  "임산물",
+  "축산",
+  "스마트팜",
+  "농기계",
+  "농작물",
+  "AI데이터센터",
+  "데이터센터",
+];
+
+/** 소상공인과 무관한 공고인가 — 제목·해시태그에 다른 업종 낱말만 있고 소상공인 낱말이 없을 때만 true
+ *
+ * 요약(summary)은 보지 않는다 — 중소기업·창업 공고의 사업개요에도 '농가'·'연구기관' 같은 말이
+ * 흔히 나와 멀쩡한 공고를 지운다(2026-12-04 스냅샷 118건으로 확인).
+ */
+export function isOffTopic(program: Pick<FilterableProgram, "name" | "hashtags">): boolean {
+  const text = `${program.name} ${(program.hashtags ?? []).join(" ")}`;
+  if (SMALL_BIZ_HINTS.some((word) => text.includes(word))) return false;
+  return OUT_OF_SCOPE_WORDS.some((word) => text.includes(word));
+}
+
 /** 목록 필터 — 분야·지역·검색어·상태
  *
  * 마감된 공고(`isExpired`)는 상태를 고르지 않은 기본 목록에 내보내지 않는다 — 날짜와 DB 상태로 함께 판단한다.
@@ -104,6 +146,8 @@ export function filterPrograms<T extends FilterableProgram>(
 ): T[] {
   const q = (filter.q || "").trim().toLowerCase();
   return rows.filter((p) => {
+    // 소상공인과 무관한 공고(농림·어업·데이터센터 등)는 조건과 상관없이 기본 목록에서 뺐다
+    if (isOffTopic(p)) return false;
     if (filter.category && p.category !== filter.category) return false;
     if (filter.region) {
       if (filter.region === "전국") {

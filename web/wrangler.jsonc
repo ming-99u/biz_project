@@ -3,7 +3,8 @@
   // Cloudflare Worker — biz_project. 도메인은 아직 붙이지 않는다(사용자가 mmooaa.com 구매 후).
   // 붙일 때: 아래 routes 의 주석을 풀고 `npm run cf:deploy` → Cloudflare 대시보드에서 도메인 확인.
   "name": "biz-project",
-  "main": ".open-next/worker.js",
+  // 엣지 캐시를 한 겹 둔 우리 진입점 — 안에서 .open-next/worker.js 를 그대로 부른다(worker.ts)
+  "main": "worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },

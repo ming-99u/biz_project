@@ -18,6 +18,30 @@ const securityHeaders = [
 
 /** 자가진단·계산기처럼 조건을 입력하는 화면은 어디에도 저장하지 않는다 (공용 기기에서 앞사람 조건이 남지 않게) */
 const noStore = [{ key: "Cache-Control", value: "private, no-store, max-age=0, must-revalidate" }];
+
+/**
+ * 공개 화면의 CDN 캐시 — 하루(86,400초). 공고·금리는 수집·재배포 때만 바뀐다.
+ * worker.ts 의 엣지 캐시와 같은 규칙이고, Cloudflare Cache Rule 을 켜 두었을 때도 같은 값이 쓰인다.
+ * 개인·운영 경로(`/admin`·`/api`·`/auth`·`/mypage`·`/me`·계산기)는 아래 noStore 가 덮어쓴다.
+ */
+const publicCache = [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=86400, stale-while-revalidate=86400" }];
+const PUBLIC_PATHS = [
+  "/",
+  "/programs",
+  "/programs/:id",
+  "/programs/:id/download",
+  "/open",
+  "/funds",
+  "/funds/:slug",
+  "/compare",
+  "/compare/:slug",
+  "/community",
+  "/prepare/:year",
+  "/about",
+  "/contact",
+  "/privacy",
+  "/terms",
+];
 const PERSONAL_PATHS = ["/me", "/me/:path*", "/calculator/:path*"];
 
 /**
@@ -30,13 +54,21 @@ const publicCors = [
   { key: "Access-Control-Allow-Headers", value: "Content-Type" },
 ];
 
+/**
+ * 배포 판 — 엣지 캐시(worker.ts)가 이 값으로 키를 나눈다.
+ * 재배포하면 값이 바뀌므로 옛 HTML 이 계속 나가지 않고, 새 배포 전까지는 캐시가 유지된다.
+ */
+const BUILD_ID = process.env.GITHUB_SHA || process.env.CF_PAGES_COMMIT_SHA || "local";
+
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   reactStrictMode: true,
+  generateBuildId: async () => BUILD_ID,
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      { source: "/:path*", headers: [...securityHeaders, { key: "x-build-id", value: BUILD_ID }] },
+      ...PUBLIC_PATHS.map((source) => ({ source, headers: publicCache })),
       { source: "/api/:route(programs|post)/:path*", headers: publicCors },
       ...PERSONAL_PATHS.map((source) => ({ source, headers: noStore })),
     ];

@@ -3,7 +3,7 @@ import Link from "next/link";
 import AdGate from "@/components/AdGate";
 import { loadCalcRules } from "@/lib/calc-config";
 import { compareContext, compareGuides } from "@/lib/compare";
-import { SITE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 // 배포 때 만든 HTML 을 그대로 보낸다 — 시간 갱신(ISR) 없음(docs/isr-cache.md).
 export const revalidate = false;
@@ -13,6 +13,13 @@ export const metadata: Metadata = {
   description:
     "정책 대환 vs 시중은행 대환 손익분기, 일반경영안정자금 vs 긴급경영안정자금, 창업 초기 vs 성장 단계 자금을 숫자로 비교합니다.",
   alternates: { canonical: "/compare" },
+  openGraph: {
+    title: "비교 가이드 — 정책자금·대환, 어느 쪽이 유리한가",
+    description: "정책 대환 vs 시중은행 대환, 일반경영안정자금 vs 긴급경영안정자금을 숫자로 비교합니다.",
+    url: `${SITE_URL}/compare`,
+    siteName: SITE_NAME,
+    locale: "ko_KR",
+  },
 };
 
 export default async function CompareIndexPage() {

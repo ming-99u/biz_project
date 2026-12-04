@@ -18,6 +18,7 @@
  */
 import { FUNDS_EFFECTIVE_FROM, FUNDS_QUARTER, FUNDS_SOURCE_URL } from "./site";
 import { DEFAULT_CALC_RULES, type FundsRules } from "./calc-rules";
+import { FUND_TERMS } from "./fund-terms";
 
 export type FundChannel = "직접대출" | "대리대출";
 export type FundGroup = "성장기반자금" | "일반경영안정자금" | "특별경영안정자금";
@@ -49,6 +50,10 @@ export interface FundProduct {
   prefersApplicable: boolean;
   /** 화면에 함께 보여 줄 주의 문구 */
   note?: string;
+  /** 특수자금(재해·호우피해·장애인·홈플러스피해) — 금리표 첫 화면에서는 뒤로 빼고 탭으로 나눈다 */
+  special?: boolean;
+  /** 한도 문구 아래에 붙는 한 줄 — 왜 이 한도인지 (lib/fund-terms.ts) */
+  limitNote?: string;
 }
 
 export const FUNDS_QUARTER_LABEL = `${FUNDS_QUARTER} 기준금리 ${DEFAULT_CALC_RULES.funds.baseRate}%`;
@@ -67,7 +72,11 @@ export const PREFERENTIALS = DEFAULT_CALC_RULES.funds.preferentials;
 
 export const MAX_PREFERENTIAL_RATE = DEFAULT_CALC_RULES.funds.maxPreferentialRate;
 
-export const FUNDS: FundProduct[] = [
+/**
+ * 상품 기본값 — 이름·대상·금리. 한도·기간·특수자금 표시는 lib/fund-terms.ts 의 공고문 값으로 채운다
+ * (2026-12-04: 36칸 중 33칸이 "공고 확인"이던 것을 공고 제2026-616호 표에서 채웠다).
+ */
+const FUND_BASE: FundProduct[] = [
   // ── 직접대출 ──────────────────────────────────────────────
   {
     id: "innovation-growth",
@@ -365,11 +374,37 @@ export const FUNDS: FundProduct[] = [
   },
 ];
 
+/** 공고문 값(한도·기간·상환·특수자금)을 입힌 상품 목록 — 화면은 늘 이 값을 쓴다 */
+export const FUNDS: FundProduct[] = FUND_BASE.map((fund) => {
+  const terms = FUND_TERMS[fund.id];
+  if (!terms) return fund;
+  return {
+    ...fund,
+    limitText: terms.limitText,
+    termText: terms.termText,
+    repayText: terms.repayText ?? fund.repayText,
+    limitAnnualManwon: terms.limitAnnualManwon === undefined ? fund.limitAnnualManwon : terms.limitAnnualManwon,
+    ...(terms.special ? { special: true } : {}),
+    ...(terms.limitNote ? { limitNote: terms.limitNote } : {}),
+  };
+});
+
+/** 일반 자금(소상공인 대부분이 해당) — 특수자금 제외 */
+export const GENERAL_FUNDS: FundProduct[] = FUNDS.filter((fund) => !fund.special);
+
+/** 특수자금(재해·호우피해·장애인·홈플러스피해) */
+export const SPECIAL_FUNDS: FundProduct[] = FUNDS.filter((fund) => fund.special);
+
 export const FUND_CHANNELS: FundChannel[] = ["직접대출", "대리대출"];
 export const FUND_GROUPS: FundGroup[] = ["성장기반자금", "일반경영안정자금", "특별경영안정자금"];
 
 export function fundById(id: string): FundProduct | undefined {
   return FUNDS.find((f) => f.id === id);
+}
+
+/** 주소에 쓰는 slug — 지금은 id 와 같다(변경하지 않는다: 이미 색인된 주소) */
+export function fundSlug(id: string): string {
+  return id;
 }
 
 /**
@@ -381,16 +416,20 @@ export function fundsWithRules(rules: FundsRules = DEFAULT_CALC_RULES.funds): Fu
   return FUNDS.map((fund) => {
     const override = byId.get(fund.id);
     if (!override) return fund;
+    // DB(biz_calc_rules)의 옛 행은 한도·기간이 비었거나 "공고 확인"이다. 그런 값으로는 덮지 않는다 —
+    // 공고문에서 채운 값을 빈칸으로 되돌리면 표가 다시 비어 보인다(2026-12-04).
+    const text = (value: string | undefined, fallback: string) =>
+      value && value.trim() && value.trim() !== "공고 확인" ? value : fallback;
     return {
       ...fund,
       rate: override.rate,
       baseRate: override.baseRate,
       spread: override.spread,
       rateType: override.rateType,
-      limitAnnualManwon: override.limitAnnualManwon,
-      limitText: override.limitText,
-      termText: override.termText,
-      repayText: override.repayText,
+      limitAnnualManwon: override.limitAnnualManwon ?? fund.limitAnnualManwon,
+      limitText: text(override.limitText, fund.limitText),
+      termText: text(override.termText, fund.termText),
+      repayText: text(override.repayText, fund.repayText),
     };
   });
 }
