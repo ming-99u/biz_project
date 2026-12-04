@@ -21,6 +21,7 @@ import { LIST_AD_AFTER } from "@/lib/ad-policy";
 import {
   daysLeft,
   filterPrograms,
+  isExpired,
   parseSort,
   periodText,
   sortPrograms,
@@ -31,6 +32,13 @@ import {
   type FilterableProgram,
   type ProgramSort,
 } from "@/lib/program-filter";
+
+/**
+ * 한 번에 그리는 카드 수 — 146건을 한 화면에 다 늘어놓아 모바일 페이지가 32,000px 이 되던 문제(2026-12-04).
+ * 처음 20건만 그리고 '더 보기'로 20건씩 이어 붙인다. 목록은 이미 브라우저가 거르는 화면이라(useSearchParams)
+ * 서버 HTML 의 색인 링크에는 영향이 없고, 상세로 가는 링크는 '더 보기' 뒤에서도 그대로 남는다.
+ */
+const LIST_PAGE = 20;
 
 /** 목록 카드가 그리는 값 — 브라우저로 보내는 JSON 은 이만큼만 */
 export interface ProgramCardItem extends FilterableProgram {
@@ -90,6 +98,20 @@ export default function ProgramsBrowser({
     () => sortPrograms(filterPrograms(items, { category, region, status, q: query }, day), sort),
     [items, category, region, status, query, day, sort],
   );
+  /** 마감돼서 기본 목록에서 빠진 건수 — 화면의 "건" 수가 왜 전체와 다른지 함께 적는다 */
+  const expiredCount = useMemo(() => items.filter((program) => isExpired(program, day)).length, [items, day]);
+
+  // 조건이 바뀌면 처음 20건부터 다시 — 남은 건수를 보여 주고 '더 보기'로 이어 붙인다
+  const [shown, setShown] = useState(LIST_PAGE);
+  useEffect(() => {
+    setShown(LIST_PAGE);
+  }, [category, region, status, query, sort]);
+  const visible = filtered.slice(0, shown);
+  const rest = filtered.length - visible.length;
+
+  // 휴대폰에서는 필터 4줄이 첫 화면을 다 차지해 정작 공고 카드가 화면 아래에서 시작했다 — 접어 둔다
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = [category, region, status].filter(Boolean).length;
 
   /** 조건 링크 — 지금 조건에서 하나만 바꾼 주소 */
   const link = (overrides: Record<string, string | undefined>) => {
@@ -145,7 +167,19 @@ export default function ProgramsBrowser({
       </form>
 
       {/* 필터 — 조건 조합 주소는 크롤러가 따라가지 않게 nofollow (정본은 /programs) */}
-      <div className="mt-4 space-y-2">
+      <button
+        type="button"
+        className="mt-4 flex h-10 w-full items-center justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-[13.5px] font-semibold text-[var(--text)] md:hidden"
+        aria-expanded={filtersOpen}
+        aria-controls="program-filters"
+        onClick={() => setFiltersOpen((open) => !open)}
+      >
+        <span>
+          필터{activeFilters > 0 ? ` ${activeFilters}개 적용 중` : " — 분야·지역·상태"}
+        </span>
+        <span aria-hidden="true" className="text-[var(--text-subtle)]">{filtersOpen ? "접기 ▲" : "펼치기 ▼"}</span>
+      </button>
+      <div id="program-filters" className={`mt-4 space-y-2 ${filtersOpen ? "block" : "hidden"} md:block`}>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-[12.5px] font-bold text-[var(--text-subtle)]">분야</span>
           <Link href={link({ category: undefined })} rel="nofollow" className="chip" aria-current={!category ? "true" : undefined}>전체</Link>
@@ -216,8 +250,10 @@ export default function ProgramsBrowser({
       <p className="mt-3 text-[13px] text-[var(--text-muted)]">
         {status === "closed" ? "마감된 공고 " : ""}
         <strong className="figure-inline">{filtered.length}</strong>건
+        {rest > 0 ? <span className="text-[var(--text-subtle)]"> 중 {visible.length}건 표시</span> : null}
         {query ? ` · “${query}” 검색` : ""}
         {sort === "deadline" ? " · 마감 가까운 순" : sort === "latest" ? " · 최신 등록순" : " · 조회 많은 순"}
+        {status !== "closed" && expiredCount > 0 ? ` · 마감 ${expiredCount}건 제외` : ""}
       </p>
 
       {filtered.length === 0 ? (
@@ -228,7 +264,7 @@ export default function ProgramsBrowser({
         </div>
       ) : (
         <ul className="mt-3 grid gap-2.5">
-          {filtered.map((program, index) => (
+          {visible.map((program, index) => (
             <Fragment key={program.id}>
             <li>
               <Link
@@ -265,6 +301,22 @@ export default function ProgramsBrowser({
           ))}
         </ul>
       )}
+
+      {/* 더 보기 — 한 번에 20건씩. 남은 건수를 함께 적어 끝이 어디인지 보이게 한다 */}
+      {rest > 0 ? (
+        <div className="mt-3 flex flex-col items-center gap-1.5">
+          <button
+            type="button"
+            className="btn btn-ghost h-11 w-full text-[14px] sm:w-auto sm:px-6"
+            onClick={() => setShown((value) => value + LIST_PAGE)}
+          >
+            공고 더 보기 ({rest}건 남음)
+          </button>
+          <p className="text-[12px] text-[var(--text-subtle)]">
+            {visible.length} / {filtered.length}건 · 조건을 바꾸면 처음부터 다시 보여 드립니다
+          </p>
+        </div>
+      ) : null}
     </>
   );
 }

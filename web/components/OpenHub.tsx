@@ -73,6 +73,9 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
   );
 }
 
+/** 한 묶음에서 처음 그리는 카드 수 — /open 이 21,000px 까지 길어지던 문제(2026-12-04) */
+const GROUP_PAGE = 15;
+
 function Group({
   id,
   title,
@@ -90,11 +93,18 @@ function Group({
   moreHref?: string;
   moreLabel?: string;
 }) {
+  // 묶음마다 15건부터 — '더 보기'로 15건씩 이어 붙인다(조건이 없는 화면이라 처음 값만 있다)
+  const [shown, setShown] = useState(GROUP_PAGE);
   if (rows.length === 0) return null;
+  const visible = rows.slice(0, shown);
+  const rest = rows.length - visible.length;
   return (
     <section aria-labelledby={id} className="mt-8">
       <div className="section-head">
-        <h2 id={id}>{title}</h2>
+        <h2 id={id}>
+          {title}
+          <span className="ml-1.5 text-[13px] font-bold text-[var(--text-subtle)]">{rows.length}건</span>
+        </h2>
         {moreHref && moreLabel ? (
           <Link href={moreHref} className="text-[12.5px] font-semibold text-[var(--accent-dark)]">
             {moreLabel}
@@ -103,10 +113,19 @@ function Group({
       </div>
       <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--text-subtle)]">{hint}</p>
       <ul className="mt-3 grid gap-2.5">
-        {rows.map((program) => (
+        {visible.map((program) => (
           <Card key={program.id} program={program} day={day} />
         ))}
       </ul>
+      {rest > 0 ? (
+        <button
+          type="button"
+          className="btn btn-ghost mt-3 h-11 w-full text-[14px] sm:w-auto sm:px-6"
+          onClick={() => setShown((value) => value + GROUP_PAGE)}
+        >
+          {title.split(" — ")[0]} 더 보기 ({rest}건 남음)
+        </button>
+      ) : null}
     </section>
   );
 }
@@ -138,7 +157,7 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
         id="open-soon"
         title="마감임박 — 7일 안에 끝나요"
         hint="신청 기간이 일주일 안에 끝나는 공고입니다. 서류 준비에 며칠 걸리니 가장 먼저 확인하세요."
-        rows={groups.soon.slice(0, 30)}
+        rows={groups.soon}
         day={day}
         moreHref="/programs?status=soon"
         moreLabel="마감임박 공고 전체 →"
@@ -147,7 +166,7 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
         id="open-now"
         title="접수 중"
         hint="지금 접수하고 있는 공고입니다. 마감이 가까운 순으로 놓았습니다."
-        rows={groups.open.slice(0, 40)}
+        rows={groups.open}
         day={day}
         moreHref="/programs?status=open"
         moreLabel="접수 중 공고 전체 →"
@@ -156,7 +175,7 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
         id="open-always"
         title="상시·기간 확인"
         hint="상시 접수이거나 공고문의 기간 표기가 분명하지 않은 공고입니다. 원문에서 접수 여부를 확인하세요."
-        rows={groups.always.slice(0, 30)}
+        rows={groups.always}
         day={day}
         moreHref="/programs?status=unknown"
         moreLabel="전체 보기 →"

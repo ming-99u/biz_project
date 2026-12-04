@@ -90,7 +90,20 @@ export default function NavBar() {
       <nav aria-label="휴대폰 메뉴" className="mobile-nav">
         {NAV_ITEMS.map((item) => (
           <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined} onClick={onTabClick(item.href)} aria-label={item.label}>
-            <span aria-hidden="true">{item.icon}</span>
+            {/* 글자 기호(₩ ↺ ⇄ ✓ ✓ ☰ ✎) 대신 선 아이콘 — 다른 세 사이트와 같은 모양 (2026-12-04) */}
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d={item.icon} />
+            </svg>
             {item.short}
           </Link>
         ))}

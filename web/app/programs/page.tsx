@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { facets, getPrograms, todayKst } from "@/lib/programs";
+import { facets, getPrograms, isExpired, todayKst } from "@/lib/programs";
 import ProgramsBrowser, { type ProgramCardItem } from "@/components/ProgramsBrowser";
 
 export const metadata: Metadata = {
@@ -18,6 +18,11 @@ export const revalidate = false;
 export default async function ProgramsPage() {
   const all = await getPrograms();
   const today = todayKst();
+  // 마감된 공고는 기본 목록에서 빠진다(components/ProgramsBrowser.tsx 의 filterPrograms) —
+  // 소개 문단이 "152건"이라고 하는데 목록은 "146건"이라 숫자가 어긋나 보이던 문제(2026-12-04).
+  // 같은 기준(오늘 날짜·DB 상태)으로 센 값을 함께 적어 두 숫자가 설명되게 한다.
+  const expired = all.filter((program) => isExpired(program, today)).length;
+  const live = all.length - expired;
   const items: ProgramCardItem[] = all.map((program) => ({
     id: program.id,
     name: program.name,
@@ -45,7 +50,7 @@ export default async function ProgramsPage() {
         지금 접수 중인 공고
       </h1>
       <p className="lead mt-3">
-        기업마당 공개 API 에서 받은 공고 {all.length}건입니다. 지금 신청할 수 있는 것만 한눈에 보려면{" "}
+        기업마당 공개 API 에서 받은 공고 {all.length}건 가운데 마감된 {expired}건을 빼고 {live}건을 보여 드립니다. 지금 신청할 수 있는 것만 한눈에 보려면{" "}
         <Link href="/open" className="font-bold text-[var(--accent-dark)] underline">지금 신청 가능한 공고 총정리</Link>, 조건이 맞는지와 얼마를
         빌릴 수 있는지는 <Link href="/me" className="font-bold text-[var(--accent-dark)] underline">자가진단</Link>으로 확인하세요.
       </p>

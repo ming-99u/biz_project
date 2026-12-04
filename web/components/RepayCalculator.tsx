@@ -75,9 +75,9 @@ export default function RepayCalculator({
   }, [result]);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
+    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
       {/* 입력 */}
-      <form className="card border border-[var(--border)] p-5" onSubmit={(event) => event.preventDefault()}>
+      <form className="card w-full min-w-0 border border-[var(--border)] p-5" onSubmit={(event) => event.preventDefault()}>
         <h2 className="text-[15px] font-extrabold">대출 조건</h2>
 
         <div className="mt-4 space-y-4">
@@ -122,7 +122,7 @@ export default function RepayCalculator({
             </div>
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="field">
               <span>거치기간</span>
               <div className="relative">
@@ -162,7 +162,7 @@ export default function RepayCalculator({
       </form>
 
       {/* 결과 */}
-      <div>
+      <div className="min-w-0">
         <div className="result-hero">
           <p className="result-label">월 평균 납부액</p>
           <p className="result-value mt-1">{num(result.monthlyAverage)}원</p>
