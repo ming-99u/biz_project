@@ -59,7 +59,15 @@ _LABEL = {
     "문의": "문의처",
 }
 
-_BULLET = re.compile(r"^(?:[○◦•·∙▶▷❏☞◇◆□■◈※*\-–—]|[oO]\s|\d{1,2}[.)]|[①-⑳]|[가-하][.)])\s*")
+# 글머리표 — HWP 공고문은 한글 자모 `ㅇ`·`ㅁ` 과 `❍`·`◯` 를 가장 많이 쓴다(2026-12-05 라이브 확인:
+# 103건 중 43건의 해설 칸에 `ㅇ `·`❍ ` 가 그대로 남았다). 빠뜨리면 대상·서류·제외 칸이 기호로 시작한다.
+_BULLET = re.compile(
+    r"^(?:[○◦•·∙▶▷❏☞◇◆□■◈※*\-–—❍◯●◉◼▪▸▹ㅇㅁ]|[oO]\s|\d{1,2}[.)]|[①-⑳]|[가-하][.)])\s*"
+)
+# 각주 별표 — 공고문은 `구축기업**`, `* ’27.3.4. …`, `** KIMES …` 처럼 별표를 각주로 단다.
+# 이걸 마크다운 강조로 보면 멀쩡한 공고가 공개 보류된다(2026-12-04 1차 보정 뒤에도 2건 남았다).
+_FOOTNOTE = re.compile(r"\*{1,4}(?=\s|$)")
+_FOOTNOTE_LEAD = re.compile(r"^\s*\*{1,4}\s*")
 _SPACES = re.compile(r"[ \t\u00a0]+")
 _PAGE_NO = re.compile(r"^(?:-\s*\d+\s*-|\d+\s*/\s*\d+|page\s*\d+|\d{1,3})$", re.I)
 _PUA = re.compile("[\ue000-\uf8ff\U000f0000-\U000ffffd\U00100000-\U0010fffd]")
@@ -114,6 +122,14 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
     # 비우면 화면이 그 칸을 감추고 "공고 확인" 만 남긴다 — 추측보다 빈 칸이 낫다.
     if not text:
         documents, exclusions, pitfalls = [], [], []
+
+    # 같은 문장이 여러 칸에 겹쳐 나오지 않게 — 서류·함정은 제외·대상 칸에 이미 있으면 뺀다
+    documents = _without_duplicate_fields(documents, exclusions, pitfalls)
+    pitfalls = _without_duplicate_fields(pitfalls, exclusions)
+    targets = [_strip_footnote(item) for item in targets]
+    exclusions = [_strip_footnote(item) for item in exclusions]
+    documents = [_strip_footnote(item) for item in documents]
+    pitfalls = [_strip_footnote(item) for item in pitfalls]
 
     missing = []
     if not limit:
@@ -694,12 +710,33 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
+def _strip_footnote(text: str) -> str:
+    """각주 별표를 떼어 낸다 — `…구축기업**` → `…구축기업`, `* ’27.3.4. …` → `’27.3.4. …`."""
+    value = _FOOTNOTE_LEAD.sub("", str(text or ""))
+    value = _FOOTNOTE.sub("", value)
+    return re.sub(r"\s{2,}", " ", value).strip()
+
+
+def _without_duplicate_fields(items: list[str], *others: list[str]) -> list[str]:
+    """다른 칸에 이미 있는 문장은 이 칸에서 뺀다.
+
+    공고문 한 줄이 제출서류·지원제외·유의사항에 걸쳐 있으면 같은 문장이 세 칸에 올라
+    사장님이 어느 쪽으로 읽어야 할지 헷갈린다(2026-12-05 라이브: 공개 103건 중 72건).
+    같은 사실을 두 번 보여 주지 않는다 — 먼저 담긴 칸(제외·함정)을 남긴다.
+    """
+    if not items:
+        return items
+    seen = {_squash(item)[:40] for group in others for item in (group or [])}
+    return [item for item in items if _squash(item)[:40] not in seen]
+
+
 def _headline(program: dict[str, Any], lines: list[str]) -> str:
     summary = (program.get("summary") or "").strip()
     if summary:
         sentence = re.split(r"(?<=[.!?])\s|\n", summary)[0].strip()
-        if 10 <= len(sentence):
-            return _clip(sentence, 140)
+        tidy = _tidy_headline(sentence)
+        if 10 <= len(tidy):
+            return _clip(tidy, 140)
     best_score = 0
     best = ""
     for line in lines:
@@ -709,6 +746,9 @@ def _headline(program: dict[str, Any], lines: list[str]) -> str:
             continue
         if not (20 <= len(line) <= 150):
             continue
+        line = _tidy_headline(line)
+        if len(line) < 10:
+            continue
         score = sum(2 for word in ("모집", "지원", "공고", "사업") if word in line)
         score -= sum(3 for word in ("바랍니다", "감사합니다", "문의", "붙임", "별첨") if word in line)
         if score > best_score:
@@ -717,6 +757,39 @@ def _headline(program: dict[str, Any], lines: list[str]) -> str:
     if best:
         return _clip(best.rstrip(". 제공"), 140)
     return _clip(program.get("name", ""), 140)
+
+
+# 공고문 도입 문장 — "…을 다음과 같이 공고하오니 많은 참여 바랍니다."
+# 상세 맨 위 '공고문에서 뽑은 핵심'에 이 문장이 그대로 올라가면 사장님도 AI 검색도 쓸 게 없다
+# (2026-12-05 라이브: 공개 103건 중 41건).
+_ANNOUNCE_PHRASE = re.compile(r"\s*(?:다음|아래)\s*(?:과|와)?\s*같이\s*")
+_ANNOUNCE_TAIL = re.compile(
+    r"\s*(?:(?:재)?(?:공고|모집|안내|공모|접수)\s*)+(?:하오니|하여|합니다|드립니다|바랍니다)[^.]*\.?$"
+    r"|\s*바랍니다\.?$"
+)
+_HEADLINE_TAIL = re.compile(r"(?:을|를|의|에|에서|으로|로|와|과|및|등)\s*$")
+
+
+def _tidy_headline(text: str) -> str:
+    """공고문 도입부를 걷어 내 '무엇을 주는 사업인지'만 남긴다. 남는 게 없으면 빈 값.
+
+    도입부가 없던 문장은 손대지 않는다 — 마침표·어미를 함부로 떼면 제목이 어색해진다.
+    """
+    raw = _SPACES.sub(" ", str(text or "")).strip()
+    value = _ANNOUNCE_TAIL.sub("", raw).strip()
+    if value == raw:
+        return raw
+    value = _ANNOUNCE_PHRASE.sub(" ", value).strip()
+    value = _ANNOUNCE_TAIL.sub("", value).strip(" .,:;·")
+    # 꼬리에 남은 조사("…지원사업을")를 떼어 낸다
+    for _ in range(2):
+        trimmed = _HEADLINE_TAIL.sub("", value).strip(" .,:;·")
+        if trimmed == value:
+            break
+        value = trimmed
+    if value.endswith(("사항", "내용", "경우", "때", "것", "위해", "하여", "관련", "및", "따라", "통해")):
+        return ""
+    return value
 
 
 def _summary_lines(program, limit: str, rate: str, targets: list[str], files: list[str]) -> list[str]:

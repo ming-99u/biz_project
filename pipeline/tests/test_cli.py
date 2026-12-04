@@ -299,7 +299,8 @@ class CollectClosedTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("이미 마감된 공고 1건 제외", printed)
         self.assertNotIn("P", enriched, "마감된 공고에는 첨부를 받지 않는다")
-        self.assertEqual([row["source_id"] for row in rows], ["T", "N", "X"])
+        # 순서는 오늘 날짜 기준 우선순위(신규 → 마감임박 → 조회수)라 날짜에 따라 달라진다 — 내용만 본다
+        self.assertEqual(sorted(row["source_id"] for row in rows), ["N", "T", "X"])
 
     def test_include_closed_keeps_everything(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -309,7 +310,8 @@ class CollectClosedTest(unittest.TestCase):
         self.assertNotIn("제외", printed)
         self.assertIn("P", enriched, "--include-closed 면 마감 공고도 수집·첨부 대상에 남는다")
         # 그래도 공개 스냅샷에는 마감 공고가 들어가지 않는다(split_for_publish 의 기존 기준 그대로)
-        self.assertEqual([row["source_id"] for row in rows], ["T", "N", "X"])
+        # 순서는 오늘 날짜 기준 우선순위(신규 → 마감임박 → 조회수)라 날짜에 따라 달라진다 — 내용만 본다
+        self.assertEqual(sorted(row["source_id"] for row in rows), ["N", "T", "X"])
 
 
 class CliRoundTripTest(unittest.TestCase):
