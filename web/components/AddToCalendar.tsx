@@ -55,10 +55,10 @@ export default function AddToCalendar({
       </p>
       <div className="mt-2.5 flex flex-wrap gap-2">
         <a href={googleCalendarUrl(event)} target="_blank" rel="noopener noreferrer" className="btn btn-primary h-9 px-3 text-[13px]">
-          Google 캘린더에 추가
+          구글 캘린더
         </a>
         <button type="button" onClick={download} className="btn btn-ghost h-9 px-3 text-[13px]">
-          {saved ? "캘린더 파일 저장됨" : "캘린더 파일(.ics)로 저장"}
+          {saved ? "애플 캘린더(.ics) 저장됨" : "애플 캘린더"}
         </button>
       </div>
     </section>
