@@ -11,6 +11,15 @@
 | `apply-refined.yml` | 스냅샷을 Supabase `biz_programs` 에 적재하고 해설 반영(`refined_at`) | 수집이 끝나면 자동 · 매일 08:10 KST |
 | `cloudflare-deploy.yml` | R2 버킷 준비 → 빌드·배포 → Worker 비밀값 넣기 | `web/**` 가 바뀌면 · 손으로 |
 
+## 하루 한 번만 수집한다 (2026-12-06)
+
+수집 명령(`collect`)은 **오늘(KST) 이미 정상 수집한 출처를 건너뜁니다.** 수동 실행 뒤 예약 크론이 또 돌아
+기업마당 API 하루 한도를 두 번 쓰던 일을 막습니다. 수집 이력은 첨부 캐시 폴더
+(`pipeline/tmp/attachments/.collect-state.json` — `actions/cache` 가 실행 사이에 보존)에 남고,
+날짜는 UTC 로 적힌 값을 KST 로 바꿔 비교합니다. 실패만 한 출처는 막지 않고 다시 받습니다.
+정말 한 번 더 받으려면 `collect --force`.
+워크플로 파일은 고칠 필요가 없습니다 — 가드는 코드(`pipeline/src/biz_data/collect_guard.py`) 안에 있습니다.
+
 ## 넣어야 하는 값 (저장소 Settings → Secrets and variables → Actions)
 
 ### Secrets
