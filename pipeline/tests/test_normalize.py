@@ -169,5 +169,16 @@ class TidyNoticeTest(unittest.TestCase):
         self.assertEqual(n.tidy_notice(None), "")
 
 
+class TidyListMarkTest(unittest.TestCase):
+    """리스트 항목의 머리 기호 — HWP 표에서 `—`·`*` 로 시작하는 줄이 서류 칸에 그대로 남았다(2026-12-06)."""
+
+    def test_strips_dash_and_asterisk_marks(self):
+        items = n.tidy_list(["— 우수연구개발 혁신제품 기술의 혁신성 평가 신청서", "* 사업자등록증 사본", "- 매출증빙"])
+        self.assertEqual(
+            items,
+            ["우수연구개발 혁신제품 기술의 혁신성 평가 신청서", "사업자등록증 사본", "매출증빙"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
