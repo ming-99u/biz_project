@@ -29,6 +29,13 @@ KST = ZoneInfo("Asia/Seoul")
 # 하루에 새로 공개(DB 에 insert)하는 공고 수 상한 — 대량 발행 대신 매일 조금씩 쌓는다(2026-12-02)
 DAILY_NEW_LIMIT = 30
 
+# 상한을 넘어 다음 날로 미룬 공고를 대기열에서 며칠까지 이어 들고 갈지 — 이 보관이 없으면
+# 수집이 대기열 파일을 오늘 후보로 갈아 끼우면서 이월분이 증발한다(2026-12-05).
+CARRY_LIMIT = 150
+
+# 접수 기간이 없고 원문 수정일이 이만큼 지난 공고는 '오래된 변경공고'로 보고 새로 공개하지 않는다
+STALE_NOTICE_DAYS = 60
+
 QUEUE_FIELDS = (
     "id",
     "source",
@@ -121,6 +128,37 @@ def is_expired_end(apply_end: str | None, *, today: dt.date | None = None) -> bo
     return end_date < (today or today_kst())
 
 
+def notice_date(row: dict[str, Any]) -> dt.date | None:
+    """원문 수정일(updated_at) 우선, 없으면 등록일(extra.registered_at) — YYYY-MM-DD 로 읽는다."""
+    candidates = [row.get("updated_at")]
+    extra = row.get("extra")
+    if isinstance(extra, dict):
+        candidates.append(extra.get("registered_at"))
+    for value in candidates:
+        text = str(value or "").strip()[:10].replace(".", "-").replace("/", "-").replace(" ", "")
+        if len(text) != 10:
+            continue
+        try:
+            return dt.date.fromisoformat(text)
+        except ValueError:
+            continue
+    return None
+
+
+def is_stale_notice(row: dict[str, Any], *, today: dt.date | None = None, days: int = STALE_NOTICE_DAYS) -> bool:
+    """접수 기간이 없는데 원문 수정일이 오래된 공고인가 — 게시 60일을 넘긴 변경공고(2026-12-05).
+
+    접수 기간이 적혀 있으면 날짜로 판단하므로 여기서 보지 않는다. 날짜를 모르는 공고(원문 수정일 없음)도
+    보류하지 않는다 — 근거 없이 내리지 않는다는 규칙(CLAUDE.md 4항)과 같은 이유다.
+    """
+    if str(row.get("apply_end") or "").strip() or str(row.get("apply_start") or "").strip():
+        return False
+    day = notice_date(row)
+    if day is None:
+        return False
+    return (today or today_kst()) - day > dt.timedelta(days=days)
+
+
 def filter_closed(
     programs: Iterable[NormalizedProgram], *, today: dt.date | None = None
 ) -> tuple[list[NormalizedProgram], int]:
@@ -140,6 +178,44 @@ def filter_closed(
             continue
         alive.append(program)
     return alive, closed
+
+
+def carry_over_pending(
+    collected: Iterable[dict[str, Any]],
+    previous: Iterable[dict[str, Any]],
+    *,
+    previously_public: Iterable[str] = (),
+    today: dt.date | None = None,
+    limit: int = CARRY_LIMIT,
+) -> list[dict[str, Any]]:
+    """어제 공개 스냅샷에 있었는데 오늘 수집 목록에는 없는 공고를 대기열에 이어 둔다.
+
+    왜 필요한가: 하루 신규 상한(DAILY_NEW_LIMIT)을 넘어 미뤄진 공고는 DB 에 들어가지 않은 채
+    `web/data/queue.json` 에만 남는데, 다음 날 수집이 그 파일을 **오늘 후보로 통째로 갈아 끼워**
+    이월분이 사라졌다(2026-12-05 실측: 어제 발행분 110건 중 71건 404). 이 함수가 그 구멍을 막는다.
+
+    기준 — ① 어제 공개 목록(`previously_public`)에 있던 것 ② 오늘 다시 수집되지 않은 것
+    ③ 아직 마감 전 ④ 검증(quality) 통과 해설 ⑤ 게시 60일을 넘긴 '오래된 변경공고'가 아닌 것.
+    돌려주는 값: 대기열에 이어 둘 행(최대 limit건, 마감 임박 → 조회수 순).
+    """
+    day = today or today_kst()
+    seen = {str(row.get("id") or "") for row in collected if row.get("id")}
+    public = {str(item) for item in previously_public if item}
+    picked: list[dict[str, Any]] = []
+    for row in previous:
+        program_id = str(row.get("id") or "")
+        if not program_id or program_id in seen or program_id not in public:
+            continue
+        if str(row.get("status") or "").lower() == "closed" or is_expired(row, day):
+            continue
+        if is_stale_notice(row, today=day):
+            continue
+        if not quality.publishable(row.get("guide")):
+            continue
+        seen.add(program_id)
+        picked.append(dict(row))
+    picked.sort(key=lambda item: (str(item.get("apply_end") or "9999-12-31"), -int(item.get("views") or 0)))
+    return picked[:limit] if limit else picked
 
 
 def row_to_program(row: dict[str, Any]) -> NormalizedProgram:
@@ -266,13 +342,22 @@ def split_for_publish(
     돌려주는 값: (공개할 행, 대기열에 둘 행)
     """
     keep = {str(item) for item in previously_public if item}
+    day = today or today_kst()
     public: list[dict[str, Any]] = []
     pending: list[dict[str, Any]] = []
     for row in rows:
+        program_id = str(row.get("id") or "")
         # 마감일이 지난 공고는 어제 공개됐더라도 다시 공개하지 않는다(2026-12-02)
-        if is_expired(row, today):
+        if is_expired(row, day):
             pending.append(row)
-        elif quality.publishable(row.get("guide")) or str(row.get("id") or "") in keep:
+        elif program_id in keep:
+            # 어제 공개된 글은 그대로 — 갑자기 사라지지 않게
+            public.append(row)
+        elif is_stale_notice(row, today=day):
+            # 접수 기간이 없는데 원문 수정일이 60일을 넘은 공고는 새로 올리지 않는다(2026-12-05)
+            # (10월에 올라온 변경공고가 '신규'로 공개돼 목록을 채우던 문제)
+            pending.append(row)
+        elif quality.publishable(row.get("guide")):
             public.append(row)
         else:
             pending.append(row)
@@ -293,7 +378,15 @@ def carry_over_attachments(
     restored = 0
     for program in programs:
         old = by_id.get(program.id)
-        if not old or not (old.get("attachment_text") or "").strip():
+        if not old:
+            continue
+        # 첨부를 3번 실패해 영구 보류한 공고는 그 표시도 이어 받는다 — 매일 다시 받지 않게
+        old_extra = old.get("extra")
+        if isinstance(old_extra, dict):
+            for key in ("attach_fail", "attach_skip"):
+                if old_extra.get(key):
+                    program.extra[key] = old_extra[key]
+        if not (old.get("attachment_text") or "").strip():
             continue
         if (old.get("attachments") or []) != [dict(item) for item in (program.attachments or [])]:
             continue

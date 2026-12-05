@@ -105,6 +105,32 @@ class EnrichTest(unittest.TestCase):
         stats = enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
         self.assertEqual(stats.skipped, 1)
 
+    def test_scan_pdf_held_after_three_failures(self):
+        """스캔 PDF 처럼 글자를 못 뽑는 공고는 3번 실패하면 다음부터 받지 않는다(2026-12-05)."""
+        item = program("A")
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            extract.return_value = attachments.Extraction(
+                text="", method="pypdf", warnings=["PDF 텍스트가 거의 없습니다 — 스캔 이미지 PDF일 수 있습니다."]
+            )
+            for attempt in range(1, enrich.SCAN_RETRY_LIMIT + 1):
+                stats = enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+                self.assertEqual(stats.failed, 1, f"{attempt}회차는 아직 시도한다")
+                self.assertEqual(item.extra.get("attach_fail"), attempt)
+        self.assertTrue(item.extra.get("attach_skip"), "3회 실패 뒤에는 영구 보류")
+        downloads_before = self.fetch.call_count
+        stats = enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertEqual(stats.skipped, 1)
+        self.assertEqual(self.fetch.call_count, downloads_before, "보류한 공고는 다시 받지 않는다")
+
+    def test_download_failure_does_not_reach_the_hold(self):
+        """링크 만료처럼 다시 시도할 값이 있는 실패는 횟수에 넣지 않는다."""
+        self.fetch.side_effect = attachments.AttachmentError("HTTP 404 — https://example.test/a.hwp")
+        item = program("A")
+        for _ in range(enrich.SCAN_RETRY_LIMIT + 2):
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertNotIn("attach_fail", item.extra)
+        self.assertFalse(item.extra.get("attach_skip"))
+
 
 class DownloadGuardTest(unittest.TestCase):
     def test_rejects_non_http(self):

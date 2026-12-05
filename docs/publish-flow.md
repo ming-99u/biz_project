@@ -9,8 +9,8 @@
 07:40  collect.yml      기업마당 수집 → 첨부(HWPX/HWP/PDF) 텍스트 → 2차 가공(규칙) → 검증(quality.py)
                         ├─ 이미 마감된 공고는 수집 직후 제외 (첨부·limit 자리·대기열을 쓰지 않음)
                         ├─ web/data/programs.json  ← 검증 통과분만 (공개 스냅샷, 마감 지난 공고는 뺌)
-                        └─ web/data/queue.json     ← 검증 전 수집분 (마감된 공고는 이미 뺀 뒤)
-08:10  apply-refined.yml 마감 지난 공고 내림(status=closed) → 대기열에서 해설을 만들고 biz_programs 에 반영
+                        └─ web/data/queue.json     ← 검증 전 수집분 + 어제 이월분(아래 3항)
+08:10  apply-refined.yml 마감 지난 공고 내림(status=closed) → 대기열(programs.json + queue.json)에서 해설을 만들고 biz_programs 에 반영
        (collect 가 끝나면 workflow_run 으로 이어서 돈다)     ← 새 공고는 하루 30건까지(넘치면 다음 날)
        └─ 새·갱신 공고 URL 을 IndexNow(api.indexnow.org)로 전송 — Bing·ChatGPT Search 색인 촉진
 이어서  cloudflare-deploy.yml  web/** 이 바뀌면 배포
@@ -28,6 +28,29 @@
 - 끄려면 `apply-refined --no-indexnow`. 손으로 보낼 때는 `python -m biz_data apply-refined --in refined.json --dry-run`
   으로 반영 대상을 먼저 확인한다(드라이런은 전송하지 않는다).
 
+## 하루 상한을 넘어 미룬 공고는 다음 날에도 남는다 (2026-12-05)
+
+`apply-refined` 는 하루에 새 공고를 30건까지만 공개한다. 넘친 공고는 그날 DB 에 들어가지 않고
+`web/data/queue.json` 에만 남는데, 다음 날 `collect` 가 그 파일을 **오늘 후보 120건으로 갈아 끼우면서**
+이월분이 사라졌다(2026-12-05 실측: 어제 발행분 110건 중 71건이 404).
+
+그래서 두 곳을 바꿨다.
+
+1. `collect` 가 지난 공개 스냅샷에 있었는데 오늘 다시 수집되지 않은 공고 중
+   **아직 마감 전이고 검증을 통과한 해설이 있는 것**을 대기열에 이어 다시 넣는다(`pipeline.carry_over_pending`).
+   - 공개 스냅샷(`programs.json`)에는 넣지 않는다 — 아직 DB 에 들어가지 않은 글이다.
+   - 게시 60일이 지난 '기간 없는 변경공고'는 이어 받지 않고, 새로 공개하지도 않는다(`is_stale_notice`).
+2. `export-pending` 은 `--in` 으로 받은 파일 옆에 **`queue.json` 이 있으면 함께 읽는다**
+   (`cli.cmd_export_pending`). 워크플로가 넘기는 `programs.json` 만 읽으면 이월분이 공개되지 않으므로,
+   대기열 파일을 자동으로 합쳐 상한 안에 들어오는 만큼 차례로 공개한다.
+
+## 첨부를 3번 실패한 공고는 다시 받지 않는다 (2026-12-05)
+
+스캔 이미지 PDF 처럼 글자를 못 뽑는 첨부는 매일 같은 파일을 다시 받아 시간·트래픽만 썼다.
+`enrich` 가 내려받은 파일에서 글자를 못 뽑은 횟수를 `extra.attach_fail` 에 세고,
+3회(`SCAN_RETRY_LIMIT`)에 닿으면 `extra.attach_skip` 을 달아 다음 수집부터 건너뛴다.
+링크 만료 같은 일시 실패는 세지 않는다(다시 시도할 값이 있다).
+
 ## 공개 조건 (`pipeline/src/biz_data/quality.py`)
 
 `guide.quality = {ok, problems, filled, attachment_chars, checked_at}` 로 남고, 아래를 모두 만족해야 `ok` 다.
@@ -37,6 +60,8 @@
 2. 제목(`headline`)이 8~140자로 있다.
 3. 한도·금리·대상·서류·함정·제외 중 **2가지 이상** 채워졌다.
 4. 규격 위반이 없다 — 길이 초과, HTML·마크다운 기호, `https` 아닌 서식 주소, 규격 밖 웹 후기(3인칭·전언).
+5. **화면에 나갈 발췌가 공고문 표·목차 덤프가 아니다** (2026-12-05) — 첫 12줄에 한 줄 800자 이상,
+   목차 점선(`····`), 페이지 표식(`- 1 -`), 파일명이 남아 있으면 공개하지 않는다(`quality.excerpt_problems`).
 
 공개하지 않은 공고는 `quality.problems` 로 이유가 남고, `collect` 로그에
 `· 보류 <공고명> — 첨부 본문을 읽지 못함(0자) …` 처럼 찍힌다.

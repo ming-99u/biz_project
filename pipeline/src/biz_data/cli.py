@@ -181,8 +181,11 @@ def cmd_collect(args: argparse.Namespace) -> int:
 
     # 공개 스냅샷·DB 에는 검증을 통과한 것만 넣는다(어제 공개된 공고는 그대로 유지).
     # 전부는 대기열 파일로 넘겨 2차 가공·검증 단계가 마저 채운다.
-    public, pending = pipeline.split_for_publish(
-        rows, previously_public=pipeline.public_ids(_previous_rows(args.out)), today=today
+    public, pending = pipeline.split_for_publish(rows, previously_public=pipeline.public_ids(previous_public), today=today)
+    # 어제 공개 목록에 있었는데 오늘 다시 수집되지 않은 공고(하루 상한을 넘어 이월된 분)를 대기열에 이어 둔다.
+    # 이게 없으면 오늘 대기열이 어제 이월분을 덮어써 미공개 공고가 증발한다(2026-12-05).
+    carried = pipeline.carry_over_pending(
+        rows, previous, previously_public=pipeline.public_ids(previous_public), today=today
     )
     if args.out:
         _write(Path(args.out), public)
@@ -190,8 +193,12 @@ def cmd_collect(args: argparse.Namespace) -> int:
     else:
         print(json.dumps(public, ensure_ascii=False, indent=2))
     if args.queue_out:
-        _write(Path(args.queue_out), rows)
-        print(f"대기열 {len(rows)}건(공개 {len(public)} · 보류 {len(pending)}) → {args.queue_out}", flush=True)
+        queue_rows = rows + carried
+        _write(Path(args.queue_out), queue_rows)
+        print(
+            f"대기열 {len(queue_rows)}건(오늘 {len(rows)} · 이어 받은 이월 {len(carried)}) → {args.queue_out}",
+            flush=True,
+        )
         for row in pending[:5]:
             print(f"  · 보류 {str(row.get('name') or row.get('id'))[:40]} — {quality.pending_reason(row.get('guide'))}", flush=True)
     counts: dict[str, int] = {}
@@ -234,6 +241,16 @@ def cmd_export_pending(args: argparse.Namespace) -> int:
     if args.input:
         rows = pipeline.load_rows(args.input)
         source = args.input
+        # 같은 폴더에 대기열 파일(queue.json)이 있으면 함께 읽는다 — 하루 30건 상한을 넘어
+        # 다음 날로 미룬 공고는 여기에만 남아 있고, 공개 스냅샷(programs.json)에는 없다(2026-12-05).
+        # (워크플로는 지금도 programs.json 을 넘기므로 여기서 합치지 않으면 이월분이 영영 공개되지 않는다)
+        queue_path = Path(args.input).with_name("queue.json")
+        if queue_path.exists() and queue_path.resolve() != Path(args.input).resolve():
+            seen = {str(row.get("id")) for row in rows if row.get("id")}
+            extra = [row for row in pipeline.load_rows(queue_path) if str(row.get("id")) not in seen]
+            if extra:
+                rows = rows + extra
+                source = f"{args.input} + queue.json(이월 {len(extra)}건)"
     else:
         db = Supabase.from_env()
         if db is None:
@@ -249,6 +266,8 @@ def cmd_export_pending(args: argparse.Namespace) -> int:
     )
     pipeline.write_rows(args.out, items, queue=True)
     print(f"대기열 {len(items)}건 ({source}) → {args.out}")
+    if args.limit and len(items) >= args.limit and len(rows) > args.limit:
+        print(f"  --limit {args.limit} 에 걸려 남은 {len(rows) - len(items)}건은 다음 실행으로 미룹니다")
     return 0
 
 

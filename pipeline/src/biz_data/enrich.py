@@ -30,6 +30,11 @@ from .models import MAX_ATTACHMENT_CHARS, NormalizedProgram
 
 USER_AGENT = attachments.USER_AGENT
 
+# 첨부를 내려받았는데도 글자를 못 뽑는 공고(스캔 이미지 PDF 등)를 몇 번까지 다시 시도할지.
+# 이만큼 실패하면 `extra.attach_skip` 을 달아 다음 수집부터 건너뛴다 — 매일 같은 파일을 받아
+# 첨부 예산(시간·트래픽)을 쓰지 않게(2026-12-05).
+SCAN_RETRY_LIMIT = 3
+
 
 @dataclass
 class AttachConfig:
@@ -82,6 +87,10 @@ def enrich(
         if only_missing and (program.attachment_text or "").strip():
             stats.skipped += 1
             continue
+        # 스캔 이미지 PDF 처럼 글자를 못 뽑는 공고는 여러 번 실패한 뒤에는 받지 않는다
+        if program.extra.get("attach_skip"):
+            stats.skipped += 1
+            continue
         if limit and stats.tried >= limit:
             stats.skipped += 1
             continue
@@ -110,7 +119,18 @@ def enrich(
             stats.chars += len(joined)
         else:
             stats.failed += 1
+            # 내려받기는 됐는데 글자를 못 뽑은 경우만 센다 — 링크 만료·일시 오류는 다시 시도할 값이 있다
+            if metas and all(meta.get("bytes") for meta in metas):
+                _note_extraction_failure(program)
     return stats
+
+
+def _note_extraction_failure(program: NormalizedProgram) -> None:
+    """글자를 못 뽑은 횟수를 program.extra 에 쌓고, 한도에 닿으면 영구 보류로 표시한다."""
+    failures = int(program.extra.get("attach_fail") or 0) + 1
+    program.extra["attach_fail"] = failures
+    if failures >= SCAN_RETRY_LIMIT:
+        program.extra["attach_skip"] = True
 
 
 def _one(program: NormalizedProgram, attachment: dict[str, str], config: AttachConfig) -> dict:

@@ -176,6 +176,87 @@ class FilterClosedTest(unittest.TestCase):
             self.assertFalse(pipeline.is_expired_end(value, today=dt.date(2026, 12, 4)), str(value))
 
 
+class CarryOverTest(unittest.TestCase):
+    """어제 상한을 넘어 미뤄진 공고가 오늘 수집의 대기열 갈아 끼우기에 사라지지 않게(2026-12-05)."""
+
+    def refined(self, source_id: str, **overrides):
+        return pipeline.refine_items([row(source_id, **overrides)])[0]
+
+    def test_deferred_row_survives_tomorrow(self):
+        deferred = self.refined("D", apply_start=None, apply_end=None, updated_at="2026-11-20")
+        today_rows = [self.refined("N")]
+        carried = pipeline.carry_over_pending(
+            today_rows, [deferred], previously_public=["bizinfo:D"], today=dt.date(2026, 12, 5)
+        )
+        self.assertEqual([item["source_id"] for item in carried], ["D"])
+
+    def test_skips_today_collected(self):
+        collected = self.refined("A")
+        carried = pipeline.carry_over_pending(
+            [collected], [collected], previously_public=["bizinfo:A"], today=dt.date(2026, 12, 5)
+        )
+        self.assertEqual(carried, [])
+
+    def test_skips_expired_and_unpublished(self):
+        expired = self.refined("E", apply_end="2026-12-01")
+        never_public = self.refined("U")
+        carried = pipeline.carry_over_pending(
+            [], [expired, never_public], previously_public=["bizinfo:E"], today=dt.date(2026, 12, 5)
+        )
+        self.assertEqual(carried, [])
+
+    def test_skips_unpublishable_guide(self):
+        thin = row("T", attachment_text="")
+        carried = pipeline.carry_over_pending(
+            [], [thin], previously_public=["bizinfo:T"], today=dt.date(2026, 12, 5)
+        )
+        self.assertEqual(carried, [])
+
+    def test_skips_notice_past_sixty_days_without_period(self):
+        old = self.refined("O", apply_start=None, apply_end=None, updated_at="2026-10-01")
+        fresh = self.refined("F", apply_start=None, apply_end=None, updated_at="2026-12-01")
+        carried = pipeline.carry_over_pending(
+            [], [old, fresh], previously_public=["bizinfo:O", "bizinfo:F"], today=dt.date(2026, 12, 5)
+        )
+        self.assertEqual([item["source_id"] for item in carried], ["F"])
+
+    def test_limit_keeps_earliest_deadline_first(self):
+        rows = [
+            self.refined("late", apply_end="2026-12-30"),
+            self.refined("early", apply_end="2026-12-10"),
+        ]
+        carried = pipeline.carry_over_pending(
+            [],
+            rows,
+            previously_public=["bizinfo:late", "bizinfo:early"],
+            today=dt.date(2026, 12, 5),
+            limit=1,
+        )
+        self.assertEqual([item["source_id"] for item in carried], ["early"])
+
+    def test_stale_notice_is_held_from_new_publication(self):
+        old = self.refined("O", apply_start=None, apply_end=None, updated_at="2026-09-15")
+        public, pending = pipeline.split_for_publish([old], today=dt.date(2026, 12, 5))
+        self.assertEqual(public, [])
+        self.assertEqual(len(pending), 1)
+
+    def test_stale_notice_already_public_stays(self):
+        """이미 공개한 글은 갑자기 내리지 않는다 — 새 공개만 보류한다."""
+        old = self.refined("O", apply_start=None, apply_end=None, updated_at="2026-09-15")
+        public, pending = pipeline.split_for_publish(
+            [old], previously_public=["bizinfo:O"], today=dt.date(2026, 12, 5)
+        )
+        self.assertEqual([item["source_id"] for item in public], ["O"])
+        self.assertEqual(pending, [])
+
+    def test_notice_date_reads_updated_at_and_registered_at(self):
+        self.assertEqual(pipeline.notice_date({"updated_at": "2026-11-20 10:00:00"}), dt.date(2026, 11, 20))
+        self.assertEqual(
+            pipeline.notice_date({"updated_at": "", "extra": {"registered_at": "2026.10.02"}}), dt.date(2026, 10, 2)
+        )
+        self.assertIsNone(pipeline.notice_date({}))
+
+
 class FakeDb:
     """하루 신규 상한을 세는 데 필요한 만큼만 흔내 낸 Supabase."""
 

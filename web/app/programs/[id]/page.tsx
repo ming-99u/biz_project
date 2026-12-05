@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProgram, getPrograms, periodText, statusOf, daysLeft, isExpired, STATUS_LABEL, guideOf, excerpt, reviewsOf } from "@/lib/programs";
+import { getProgram, getPrograms, periodText, statusOf, statusBadgeClass, daysLeft, isExpired, STATUS_LABEL, guideOf, excerpt, reviewsOf } from "@/lib/programs";
 import { formsOf, downloadPath } from "@/lib/forms";
 import AdGate from "@/components/AdGate";
 import RelatedForms from "@/components/RelatedForms";
@@ -13,6 +13,7 @@ import CompareLinks from "@/components/CompareLinks";
 import CrossSiteHint from "@/components/CrossSiteHint";
 import TrustBox from "@/components/TrustBox";
 import { pickRelated } from "@/lib/related";
+import { limitAmount } from "@/lib/limit-amount";
 import { SITE_URL } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
 import { SITE_NAME } from "@/lib/site";
@@ -21,14 +22,31 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-/** 빌드 시 커밋된 스냅샷으로 상세 페이지를 미리 만든다(색인·속도). 없는 id 는 요청 때 만든다. */
+/**
+ * 한 번에 미리 그리는 상세 페이지 수 — 지금 공개+마감 전체(150건 남짓)를 덮을 만큼 크게 둔다.
+ * (빌드 시간은 페이지당 수십 ms 수준이다. 넘치면 그 글만 요청 때 그린다.)
+ */
+const STATIC_PARAM_LIMIT = 1000;
+
+/** 배열이 아닌 값(옛 DB 행·문자열)이 와도 화면이 깨지지 않게 — 렌더 예외가 500 이 되던 자리를 막는다 */
+function list<T>(value: T[] | null | undefined): T[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/**
+ * 빌드 시 커밋된 스냅샷(또는 DB)으로 상세 페이지를 미리 만든다(색인·속도).
+ *
+ * 2026-12-05: 상한을 120건에서 **전체**로 넓혔다. 120건 밖의 공고(마감 14건 + 모집 중 밖)는 요청이 올 때
+ * Worker 에서 그렸는데, 그 경로에서 간헐적으로 500(Internal Server Error)이 나왔다.
+ * 지금 공개·마감된 글은 모두 빌드 때 그리고, 그 뒤 새로 공개된 글만 요청 때 그린다(dynamicParams).
+ */
 export async function generateStaticParams() {
   const programs = await getPrograms();
-  // 지금 신청 가능한 공고를 먼저 미리 만든다 — 마감 글까지 120칸을 나눠 쓰면 모집 중 공고가 밀린다.
-  // 마감 글은 주소로 들어올 때 한 번 그린다(noindex, lib/program-filter.ts 의 isExpired).
+  // 지금 신청 가능한 공고를 먼저 미리 만든다 — 마감 글까지 같은 상한을 나눠 쓰면 모집 중 공고가 밀린다.
   const live = programs.filter((program) => !isExpired(program));
   const closed = programs.filter((program) => isExpired(program));
-  return [...live, ...closed].slice(0, 120).map((program) => ({ id: program.id }));
+  // 넘치는 만큼은 요청 때 그린다(noindex, lib/program-filter.ts 의 isExpired).
+  return [...live, ...closed].slice(0, STATIC_PARAM_LIMIT).map((program) => ({ id: program.id }));
 }
 
 export const dynamicParams = true;
@@ -78,7 +96,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const left = daysLeft(program.apply_end);
   const guide = guideOf(program);
   const reviews = reviewsOf(guide);
-  const forms = formsOf(guide, program.attachments ?? []);
+  const limit = limitAmount(filled(guide?.limit_text, program.limit_text));
+  const forms = formsOf(guide, list(program.attachments));
   // 첨부 목록의 링크도 전용 다운로드 페이지를 거치게 한다 — 기업마당 파일 주소로 바로 내보내지 않는다(2026-12-02)
   const formIndexOfUrl = new Map(forms.map((form, index) => [form.url, index]));
   const quotes = excerpt(program, 4);
@@ -86,7 +105,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: program.category,
     region: program.region,
-    keywords: [program.subcategory, program.category, ...(program.hashtags ?? [])].filter(Boolean) as string[],
+    keywords: [program.subcategory, program.category, ...list(program.hashtags)].filter(Boolean) as string[],
     excludeId: program.id,
     limit: 3,
   });
@@ -110,6 +129,28 @@ export default async function ProgramDetailPage({ params }: PageProps) {
         provider: { "@type": "GovernmentOrganization", name: program.provider || "대한민국 정부" },
         areaServed: program.region,
         serviceType: program.category || "지원사업",
+        // 지원 한도·신청 마감을 구조화한다(2026-12-05) — 검색·AI 가 "얼마를·언제까지"를 바로 꺼내 쓸 수 있게.
+        // 한도는 공고문에서 읽은 문구가 있을 때만 넣는다(추측값 금지, CLAUDE.md 4항).
+        ...(limit
+          ? {
+              offers: {
+                "@type": "Offer",
+                category: "지원금",
+                priceCurrency: "KRW",
+                ...(program.apply_end ? { availabilityEnds: `${program.apply_end}T23:59:59+09:00` } : {}),
+                availabilityStarts: program.apply_start ? `${program.apply_start}T00:00:00+09:00` : undefined,
+                url: program.url || `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
+                priceSpecification: {
+                  "@type": "MonetaryAmount",
+                  currency: "KRW",
+                  maxValue: limit.value,
+                  description: limit.text,
+                },
+              },
+            }
+          : program.apply_end
+            ? { offers: { "@type": "Offer", category: "지원금", availabilityEnds: `${program.apply_end}T23:59:59+09:00` } }
+            : {}),
       },
     ],
   };
@@ -141,7 +182,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <ul className="mt-2.5 space-y-1.5">
               {related.map((item) => (
                 <li key={item.id} className="flex flex-wrap items-baseline gap-1.5 text-[13.5px] leading-snug">
-                  <span className={`badge text-[11.5px] ${statusOf(item) === "soon" ? "badge-danger" : statusOf(item) === "open" ? "badge-ok" : "badge-muted"}`}>
+                  <span className={`badge text-[11.5px] ${statusBadgeClass(statusOf(item))}`}>
                     {STATUS_LABEL[statusOf(item)]}
                     {statusOf(item) === "soon" && daysLeft(item.apply_end) !== null ? ` D-${daysLeft(item.apply_end)}` : ""}
                   </span>
@@ -163,7 +204,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
 
       <header className="mt-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`badge ${status === "soon" ? "badge-danger" : status === "open" ? "badge-ok" : "badge-muted"}`}>
+          <span className={`badge ${statusBadgeClass(status)}`}>
             {STATUS_LABEL[status]}
             {status === "soon" && left !== null ? ` D-${left}` : ""}
           </span>
@@ -279,7 +320,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <CompareLinks category={program.category} />
           </div>
 
-          {guide && (guide.limit_text || guide.rate_text || guide.targets?.length) ? (
+          {guide && (guide.limit_text || guide.rate_text || list(guide.targets).length) ? (
             <section className="mt-6">
               <div className="section-head">
                 <h2>공고문에서 뽑은 핵심</h2>
@@ -295,9 +336,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
                   <dd className="text-[14px] font-extrabold">{guide.rate_text || "공고 확인"}</dd>
                 </div>
               </div>
-              {guide.targets && guide.targets.length > 0 ? (
+              {list(guide.targets).length > 0 ? (
                 <ul className="mt-3 space-y-1.5">
-                  {guide.targets.slice(0, 4).map((target) => (
+                  {list(guide.targets).slice(0, 4).map((target) => (
                     <li key={target} className="flex gap-1.5 text-[13.5px] leading-relaxed text-[var(--text-muted)]">
                       <span aria-hidden="true" className="text-[var(--text-subtle)]">·</span>
                       <span>{target}</span>
@@ -313,11 +354,11 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
-          {guide?.documents && guide.documents.length > 0 ? (
+          {list(guide?.documents).length > 0 ? (
             <section className="mt-6">
               <h2 className="text-[16px] font-extrabold">서류 체크리스트</h2>
               <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                {guide.documents.map((document) => (
+                {list(guide?.documents).map((document) => (
                   <li key={document} className="flex items-start gap-2 rounded-[12px] border border-[var(--border)] px-3 py-2 text-[13px] leading-snug">
                     <span aria-hidden="true" className="mt-[1px] text-[12px] text-[var(--accent-dark)]">□</span>
                     <span>{document}</span>
@@ -328,11 +369,11 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
-          {guide?.pitfalls && guide.pitfalls.length > 0 ? (
+          {list(guide?.pitfalls).length > 0 ? (
             <section className="mt-6">
               <h2 className="text-[16px] font-extrabold">놓치면 안 되는 조건</h2>
               <ol className="mt-2 space-y-2">
-                {guide.pitfalls.slice(0, 3).map((pitfall, index) => (
+                {list(guide?.pitfalls).slice(0, 3).map((pitfall, index) => (
                   <li key={pitfall} className="flex gap-2.5 rounded-[14px] border border-[var(--border)] p-3">
                     <span className="mt-[1px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[11.5px] font-extrabold text-[var(--accent-dark)]">
                       {index + 1}
@@ -344,11 +385,11 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
-          {guide?.exclusions && guide.exclusions.length > 0 ? (
+          {list(guide?.exclusions).length > 0 ? (
             <section className="mt-6">
               <h2 className="text-[16px] font-extrabold">지원 제외 대상</h2>
               <ul className="mt-2 space-y-1.5">
-                {guide.exclusions.slice(0, 6).map((exclusion) => (
+                {list(guide?.exclusions).slice(0, 6).map((exclusion) => (
                   <li key={exclusion} className="flex gap-1.5 text-[13.5px] leading-relaxed text-[var(--text-muted)]">
                     <span aria-hidden="true" className="text-[var(--text-subtle)]">–</span>
                     <span>{exclusion}</span>
@@ -358,7 +399,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
-          {quotes.length > 0 ? (
+          {quotes.length >= 2 ? (
             <section className="mt-6">
               <details className="card border border-[var(--border)] p-4">
                 <summary className="cursor-pointer text-[15px] font-extrabold">공고문 발췌 보기</summary>
@@ -405,11 +446,11 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           {/* 둘째 광고 — 본문 중간 */}
           <AdGate surface="in-article" slot="post-mid" />
 
-          {program.attachments.length > 0 ? (
+          {list(program.attachments).length > 0 ? (
             <section className="mt-6">
               <h2 className="text-[16px] font-extrabold">공고문 첨부</h2>
               <ul className="mt-2 space-y-1.5">
-                {program.attachments.map((file) => {
+                {list(program.attachments).map((file) => {
                   const index = formIndexOfUrl.get(file.url);
                   return (
                     <li key={file.name}>
@@ -437,11 +478,11 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
-          {program.hashtags.length > 0 ? (
+          {list(program.hashtags).length > 0 ? (
             <section className="mt-6">
               <h2 className="text-[15px] font-extrabold">키워드</h2>
               <ul className="mt-2 flex flex-wrap gap-1.5">
-                {program.hashtags.slice(0, 20).map((tag) => (
+                {list(program.hashtags).slice(0, 20).map((tag) => (
                   <li key={tag}>
                     <Link href={`/programs?q=${encodeURIComponent(tag)}`} className="chip h-7 text-[12px]">
                       #{tag}

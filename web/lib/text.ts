@@ -27,3 +27,47 @@ export function cleanNoticeText(value: string | null | undefined): string {
     .replace(/ ([,.·)])/g, "$1")
     .trim();
 }
+
+// ── 해설 리스트(제외 대상·제출서류·대상) 정리 (2026-12-05) ────────────────
+//
+// HWP·PDF 표를 글자로 풀면 머리 기호(`ž ㅇ ○ ◦ ❍ □ ￭ ‣`)가 붙은 조각이 서류·제외 항목으로 들어온다.
+// 그대로 두면 “□ ž 출발국이 한국이아닌해외국가간…” 처럼 체크리스트가 원문 표가 돼 버린다.
+
+/** 항목 머리의 표 기호 — `ž`(PDF 글꼴 깨짐), `ㅇ`(HWP 최다 표기)까지 */
+const LIST_MARK = /^(?:ž|ㅇ|○|◦|❍|□|￭|‣|·|∙|•|▶|▷|❏|◇|◆|■|◈|◎|●|※|☞|[①-⑳]|[가-하][.)]|\d{1,2}\))[\s:：]*/;
+/** 원문의 번호 매김 — 화면에서 다시 매기므로 뺀다 */
+const LIST_NUMBER = /^\d{1,2}[.)]\s*/;
+/** 띄어쓰기 없이 붙은 긴 한글 — 표 열이 붙어 버린 조각 (`민간에이전트를통해참가할경우`) */
+const STUCK_HANGUL = /[가-힣]{14,}/;
+
+/** 화면에 보여 줄 만한 항목인가 — 너무 길거나(다른 칸 문장이 통째로) 붙여쓴 덩어리는 뺀다 */
+export function usableListItem(value: string): boolean {
+  const text = value.trim();
+  if (text.length < 2 || text.length > 160) return false;
+  if (STUCK_HANGUL.test(text)) return false;
+  return true;
+}
+
+/**
+ * 해설 리스트 하나를 정리한다 — `ž` 로 이어진 여러 항목은 나누고, 머리 기호·번호를 다듬는다.
+ * 번호가 1·2·3·5 처럼 건너뛰거나 사라져도 화면에서는 1부터 다시 매긴다(`numbered`).
+ */
+export function cleanGuideList(
+  values: string[] | null | undefined,
+  options: { limit?: number; numbered?: boolean } = {},
+): string[] {
+  const items: string[] = [];
+  for (const value of Array.isArray(values) ? values : []) {
+    // `ž` 는 나열 구분자로 찍히는 경우가 많다 — 한 항목 안의 여러 조건을 나눠 살린다
+    for (const piece of String(value ?? "").split(/ž/)) {
+      let text = cleanNoticeText(piece);
+      for (let guard = 0; guard < 3; guard += 1) text = text.replace(LIST_MARK, "").trim();
+      text = text.replace(LIST_NUMBER, "").replace(/\s*…$/, "").trim();
+      if (!usableListItem(text)) continue;
+      if (items.includes(text)) continue;
+      items.push(text);
+    }
+  }
+  const capped = options.limit ? items.slice(0, options.limit) : items;
+  return options.numbered ? capped.map((text, index) => `${index + 1}. ${text}`) : capped;
+}
