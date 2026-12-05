@@ -1,4 +1,5 @@
-import { getPrograms, statusOf, periodText, todayKst } from "@/lib/programs";
+import { getPrograms, statusOf, periodText, todayKst, STATUS_LABEL, type Program } from "@/lib/programs";
+import { limitAmount } from "@/lib/limit-amount";
 import { FUNDS } from "@/lib/funds";
 import { COMPARE_SLUGS } from "@/lib/compare";
 import { INDEXNOW_KEY } from "@/lib/indexnow";
@@ -14,9 +15,31 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, plainTextForLlms } from "@/lib/s
 // 배포 때 만든 안내문을 그대로 — 시간 갱신(ISR) 없음(docs/isr-cache.md)
 export const revalidate = false;
 
+/**
+ * 에이전트가 바로 인용할 수 있는 공고 10건 — 이름·마감·한도·주소(2026-12-05).
+ * 목록 전체만 주면 "지금 뭐가 열려 있나"를 모른다. 마감이 가까운 순으로 앞에 놓는다.
+ */
+function topOpen(programs: Program[], today: string, limit = 10): string[] {
+  const live = programs.filter((program) => statusOf(program, today) !== "closed");
+  const sorted = [...live].sort((a, b) => {
+    const ea = a.apply_end ?? "9999-12-31";
+    const eb = b.apply_end ?? "9999-12-31";
+    if (ea !== eb) return ea.localeCompare(eb);
+    return (b.views ?? 0) - (a.views ?? 0);
+  });
+  return sorted.slice(0, limit).map((program) => {
+    const name = program.name.replace(/\[/g, "(").replace(/\]/g, ")");
+    const amount = limitAmount(program.limit_text || program.guide?.limit_text || "");
+    const deadline = program.apply_end ? `${program.apply_end} 마감` : "상시 접수(예산 소진 시 마감)";
+    const status = STATUS_LABEL[statusOf(program, today)] ?? "";
+    return `- [${name}](${SITE_URL}/programs/${encodeURIComponent(program.id)}): ${deadline} · 한도 ${amount?.text ?? "공고 확인"} · ${program.region} · ${program.category} · ${status}`;
+  });
+}
+
 export async function GET() {
   const programs = await getPrograms().catch(() => []);
-  const open = programs.filter((p) => statusOf(p, todayKst()) !== "closed");
+  const today = todayKst();
+  const open = programs.filter((p) => statusOf(p, today) !== "closed");
   const lines: string[] = [
     `# ${SITE_NAME}`,
     "",
@@ -63,6 +86,11 @@ export async function GET() {
     "",
     "상황별 비교 글 — 표와 숫자가 HTML 로 렌더링되어 있습니다.",
     ...COMPARE_SLUGS.map((slug) => `- [${SITE_URL}/compare/${slug}](${SITE_URL}/compare/${slug})`),
+    "",
+    "## 지금 신청 가능한 공고 (마감 임박 상위 10건)",
+    "",
+    "이 글을 쓰는 시점(배포 시점)의 목록입니다. 마감일·한도는 공고 원문과 상세 페이지에서 다시 확인하세요.",
+    ...topOpen(open, today),
     "",
     "## 지원사업 공고",
     "",

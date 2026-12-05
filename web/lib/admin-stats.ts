@@ -13,6 +13,8 @@ import { statusOf, todayKst, type Program } from "./programs";
 export interface AdminProgramRow {
   id: string;
   name: string | null;
+  /** 이름과 함께 '상시 모집' 판정에 쓰는 사업개요 — 없으면 null */
+  summary?: string | null;
   category: string | null;
   apply_start: string | null;
   apply_end: string | null;
@@ -29,6 +31,8 @@ export interface ProgramStats {
   open: number;
   soon: number;
   closed: number;
+  /** 이름·본문에 '상시 모집'처럼 적힌 공고 — 날짜 없이 늘 접수 중 */
+  always: number;
   unknown: number;
   /** 첨부 파일이 1개 이상 달린 공고 */
   withAttachment: number;
@@ -49,6 +53,7 @@ export function summarizePrograms(rows: AdminProgramRow[], today = todayKst()): 
     open: 0,
     soon: 0,
     closed: 0,
+    always: 0,
     unknown: 0,
     withAttachment: 0,
     withGuide: 0,
@@ -57,7 +62,10 @@ export function summarizePrograms(rows: AdminProgramRow[], today = todayKst()): 
   };
   for (const row of rows) {
     stats.total += 1;
-    const state = statusOf({ apply_start: row.apply_start, apply_end: row.apply_end } as unknown as Program, today);
+    const state = statusOf(
+      { apply_start: row.apply_start, apply_end: row.apply_end, name: row.name ?? "", summary: row.summary ?? "" } as unknown as Program,
+      today,
+    );
     stats[state] += 1;
     if (Array.isArray(row.attachments) && row.attachments.length > 0) stats.withAttachment += 1;
     if (row.refined_at || row.attachment_summary) stats.withGuide += 1;

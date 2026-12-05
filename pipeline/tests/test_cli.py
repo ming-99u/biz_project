@@ -261,6 +261,84 @@ class CollectNewFirstTest(unittest.TestCase):
         self.assertEqual(cli.DEFAULT_LIMIT, 300)
 
 
+class CollectCarryOverTest(unittest.TestCase):
+    """오늘 수집에 없는 어제 공개분(상한 초과로 이월된 글)은 대기열 파일에 이어 남는다(2026-12-05)."""
+
+    class FakeSource:
+        def __init__(self, specs):
+            self.specs = specs
+
+        def collect(self, **kwargs):
+            out = []
+            for source_id, end in self.specs:
+                program = NormalizedProvider()
+                program.source_id = source_id
+                program.apply_end = end
+                out.append(program)
+            return out
+
+    def _run(self, specs, previous_public, previous_queue):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            out = base / "programs.json"
+            queue = base / "queue.json"
+            if previous_public:
+                out.write_text(json.dumps(previous_public, ensure_ascii=False), encoding="utf-8")
+            if previous_queue:
+                queue.write_text(json.dumps({"version": 1, "items": previous_queue}, ensure_ascii=False), encoding="utf-8")
+
+            def fake_enrich(programs, **_kwargs):
+                for program in programs:
+                    program.attachment_text = "[공고문.hwp]\n" + NOTICE
+                return enrich.EnrichStats(tried=len(programs), ok=len(programs))
+
+            buffer = io.StringIO()
+            with (
+                mock.patch("biz_data.cli.adapter", return_value=self.FakeSource(specs)),
+                mock.patch("biz_data.cli.enrich.enrich", side_effect=fake_enrich),
+                contextlib.redirect_stdout(buffer),
+            ):
+                code = cli.main(
+                    [
+                        "collect",
+                        "--source",
+                        "bizinfo",
+                        "--out",
+                        str(out),
+                        "--queue-out",
+                        str(queue),
+                    ]
+                )
+            written = json.loads(queue.read_text(encoding="utf-8")) if queue.exists() else []
+            if isinstance(written, dict):
+                written = written.get("items") or []
+            return code, buffer.getvalue(), [item["source_id"] for item in written]
+
+    def test_deferred_item_is_written_back_to_the_queue(self):
+        source = row("YESTERDAY")
+        source.update(
+            {
+                "apply_start": None,
+                "apply_end": None,
+                "updated_at": "2026-11-20",
+                "attachment_text": "[공고문.hwp]\n" + NOTICE,
+            }
+        )
+        deferred = pipeline.refine_items([source])[0]
+        code, printed, queued = self._run([("TODAY", "2026-12-20")], [deferred], [deferred])
+        self.assertEqual(code, 0)
+        self.assertIn("이어 받은 이월 1", printed)
+        self.assertEqual(sorted(queued), ["TODAY", "YESTERDAY"], "오늘 수집분 + 어제 이월분")
+
+    def test_item_collected_again_is_not_duplicated(self):
+        source = row("SAME")
+        source.update({"attachment_text": "[공고문.hwp]\n" + NOTICE})
+        same = pipeline.refine_items([source])[0]
+        code, _printed, queued = self._run([("SAME", "2026-12-20")], [same], [same])
+        self.assertEqual(code, 0)
+        self.assertEqual(queued, ["SAME"])
+
+
 class CollectClosedTest(unittest.TestCase):
     """이미 마감된 공고는 collect 단계에서 뺀다 — 첨부·limit 자리·대기열을 쓰지 않게(2026-12-04)."""
 
@@ -340,6 +418,24 @@ class CliRoundTripTest(unittest.TestCase):
             self.assertEqual(rows[0]["limit_text"], "5,000만원")
             self.assertIn("guide", rows[0])
             self.assertNotIn("guide", rows[1], "대기열에 없던 공고는 그대로")
+
+    def test_export_pending_reads_queue_alongside_snapshot(self):
+        """공개 스냅샷 옆의 queue.json(이월분)도 함께 읽는다 — 하루 상한 초과분이 사라지지 않게(2026-12-05)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            snapshot = base / "programs.json"
+            snapshot.write_text(json.dumps([row("A")], ensure_ascii=False), encoding="utf-8")
+            queue = base / "queue.json"
+            queue.write_text(
+                json.dumps({"version": 1, "count": 2, "items": [row("A"), row("B")]}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(cli.main(["export-pending", "--in", str(snapshot), "--out", str(base / "pending.json")]), 0)
+            pending = json.loads((base / "pending.json").read_text(encoding="utf-8"))
+            self.assertEqual(sorted(item["source_id"] for item in pending["items"]), ["A", "B"])
+            self.assertIn("queue.json", out.getvalue())
 
     def test_refine_keep_guide_keeps_existing(self):
         with tempfile.TemporaryDirectory() as tmp:

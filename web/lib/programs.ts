@@ -8,7 +8,7 @@
  */
 import seed from "@/data/programs.json";
 import { DEFAULT_SORT, isOffTopic, sortPrograms, todayKst } from "./program-filter";
-import { cleanNoticeText } from "./text";
+import { cleanNoticeText, cleanGuideList } from "./text";
 import { PUBLIC_REVALIDATE } from "./supabase";
 
 export interface ProgramGuideSection {
@@ -206,7 +206,7 @@ export async function getPrograms(): Promise<Program[]> {
   return sortPrograms(cleaned, DEFAULT_SORT);
 }
 
-/** 요약·대상·한도 같은 화면 글칸만 다듬는다 — 이름·주소·기간은 건드리지 않는다 */
+/** 요약·대상·한도·리스트 칸만 다듬는다 — 이름·주소·기간은 건드리지 않는다 */
 function cleanProgramText(program: Program): Program {
   const guide = program.guide;
   return {
@@ -215,6 +215,10 @@ function cleanProgramText(program: Program): Program {
     target: cleanNoticeText(program.target),
     limit_text: program.limit_text ? cleanNoticeText(program.limit_text) : program.limit_text,
     attachment_summary: program.attachment_summary ? cleanNoticeText(program.attachment_summary) : program.attachment_summary,
+    // 해설 리스트도 공고문 표의 머리 기호·빠진 번호를 다듬어 보여 준다(2026-12-05)
+    documents: program.documents ? cleanGuideList(program.documents, { limit: 12, numbered: true }) : program.documents,
+    exclusions: program.exclusions ? cleanGuideList(program.exclusions, { limit: 8 }) : program.exclusions,
+    pitfalls: program.pitfalls ? cleanGuideList(program.pitfalls, { limit: 3 }) : program.pitfalls,
     ...(guide
       ? {
           guide: {
@@ -222,6 +226,10 @@ function cleanProgramText(program: Program): Program {
             limit_text: guide.limit_text ? cleanNoticeText(guide.limit_text) : guide.limit_text,
             attachment_summary: guide.attachment_summary ? cleanNoticeText(guide.attachment_summary) : guide.attachment_summary,
             guide_text: guide.guide_text ? cleanNoticeText(guide.guide_text) : guide.guide_text,
+            targets: cleanGuideList(guide.targets, { limit: 6 }),
+            documents: cleanGuideList(guide.documents, { limit: 12, numbered: true }),
+            exclusions: cleanGuideList(guide.exclusions, { limit: 8 }),
+            pitfalls: cleanGuideList(guide.pitfalls, { limit: 3 }),
           },
         }
       : {}),
@@ -275,24 +283,40 @@ export function reviewsOf(guide: ProgramGuide | null | undefined): ProgramReview
 
 /** 첨부에서 뽑은 발췌 — 문단 단위로 잘라 화면에 보여 준다 */
 export function excerpt(program: Program, limit = 3): string[] {
-  const text = (program.attachment_text || "").replace(/^\[[^\]]+\]\s*$/gm, "").trim();
+  const text = (program.attachment_text || "").trim();
   if (!text) return [];
+  const title = (program.name || "").replace(/\s+/g, "").slice(0, 40);
   const lines = text
     .split(/\n+/)
     .map((line) => line.trim())
-    .filter((line) => line.length >= 12 && !/^[|\s\-–—]+$/.test(line));
+    // 파일명 머리 — `[공고문.hwp]`, `[[지방특화] 2026년 ....pdf]` 처럼 대괄호가 두 겹인 것까지 뺀다
+    .filter((line) => !FILE_HEAD.test(line))
+    // 표 행 조각·가로줄만 있는 줄은 문장이 아니라 표다 — 문장처럼 보이지 않게 뺀다
+    .filter((line) => !line.includes("|") && !/^[\s\-–—]+$/.test(line))
+    // 20자 미만 짧은 조각은 제목·머리말 쓰레기일 때가 많다
+    .filter((line) => line.length >= 20)
+    // 제목과 같은 줄·제목으로 시작하는 머리말은 본문이 아니다
+    .filter((line) => {
+      const compact = line.replace(/\s+/g, "");
+      if (!title) return true;
+      return !(compact === title || (compact.startsWith(title) && compact.length <= title.length + 12));
+    });
   return lines.slice(0, limit);
 }
+
+/** 파일명 머리 한 줄 — 대괄호 1~2겹 · 확장자 포함 */
+const FILE_HEAD = /^\[{1,2}[^\n]{0,100}\.(hwp|hwpx|pdf|docx?|xlsx?|pptx?)\]{1,2}$/i;
 
 export async function getProgram(id: string): Promise<Program | undefined> {
   // 상세는 첨부 본문까지 필요하다 — 한 건만 따로 가져와 목록 조회를 가볍게 유지한다
   if (SUPABASE_URL && SUPABASE_KEY) {
     const byId = await dbGet(new URLSearchParams({ select: "*", id: `eq.${id}`, limit: "1" }));
-    if (byId?.length) return byId[0];
+    if (byId?.length) return cleanProgramText(byId[0]);
     const bySource = await dbGet(new URLSearchParams({ select: "*", source_id: `eq.${id}`, limit: "1" }));
-    if (bySource?.length) return bySource[0];
+    if (bySource?.length) return cleanProgramText(bySource[0]);
   }
-  return SEED.find((p) => p.id === id || p.source_id === id);
+  const seedRow = SEED.find((p) => p.id === id || p.source_id === id);
+  return seedRow ? cleanProgramText(seedRow) : undefined;
 }
 
 // 목록의 거르기·표시 규칙은 lib/program-filter.ts 에 있다 — 서버와 브라우저가 같은 규칙을 쓴다.
@@ -303,12 +327,14 @@ export {
   daysLeft,
   facets,
   filterPrograms,
+  isAlwaysOpen,
   isExpired,
   parseSort,
   periodText,
   sortPrograms,
+  statusBadgeClass,
   statusOf,
   STATUS_LABEL,
   todayKst,
 } from "./program-filter";
-export type { FilterableProgram, ProgramFilter, ProgramSort } from "./program-filter";
+export type { FilterableProgram, ProgramFilter, ProgramSort, ProgramStatus } from "./program-filter";

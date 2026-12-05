@@ -16,6 +16,7 @@ import {
   isExpired,
   periodText,
   sortPrograms,
+  statusBadgeClass,
   statusOf,
   todayKst,
   STATUS_LABEL,
@@ -31,8 +32,8 @@ export interface OpenHubItem extends FilterableProgram {
   hasDocuments: boolean;
 }
 
-function badgeClass(status: string): string {
-  return status === "soon" ? "badge-danger" : status === "open" ? "badge-ok" : "badge-muted";
+function badgeClass(status: ReturnType<typeof statusOf>): string {
+  return statusBadgeClass(status);
 }
 
 function Card({ program, day }: { program: OpenHubItem; day: string }) {
@@ -141,8 +142,10 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
     const live = items.filter((program) => !isExpired(program, day));
     const soon = sortPrograms(live.filter((program) => statusOf(program, day) === "soon"), "deadline");
     const open = sortPrograms(live.filter((program) => statusOf(program, day) === "open"), "deadline");
-    const always = sortPrograms(live.filter((program) => statusOf(program, day) === "unknown"), "deadline");
-    return { soon, open, always, total: live.length };
+    // '상시 접수'(이름·본문에 상시 모집·상시 공고)와 '기간 확인'(기간 표기가 아예 없음)을 나눈다 (2026-12-05)
+    const always = sortPrograms(live.filter((program) => statusOf(program, day) === "always"), "deadline");
+    const unknown = sortPrograms(live.filter((program) => statusOf(program, day) === "unknown"), "deadline");
+    return { soon, open, always, unknown, total: live.length };
   }, [items, day]);
 
   return (
@@ -150,7 +153,8 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
       <p className="mt-3 text-[13px] text-[var(--text-muted)]">
         지금 신청할 수 있는 공고 <strong className="figure-inline">{groups.total}</strong>건
         {" · "}마감임박 <strong className="figure-inline">{groups.soon.length}</strong>건
-        {" · "}상시·기간 확인 <strong className="figure-inline">{groups.always.length}</strong>건
+        {" · "}상시 접수 <strong className="figure-inline">{groups.always.length}</strong>건
+        {" · "}기간 확인 <strong className="figure-inline">{groups.unknown.length}</strong>건
       </p>
 
       <Group
@@ -173,9 +177,18 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
       />
       <Group
         id="open-always"
-        title="상시·기간 확인"
-        hint="상시 접수이거나 공고문의 기간 표기가 분명하지 않은 공고입니다. 원문에서 접수 여부를 확인하세요."
+        title="상시 접수"
+        hint="공고문에 '상시 모집'처럼 적혀 있어 때를 가리지 않고 신청할 수 있는 공고입니다. 예산이 소진되면 먼저 마감되니 원문에서 한 번 더 확인하세요."
         rows={groups.always}
+        day={day}
+        moreHref="/programs?status=always"
+        moreLabel="상시 접수 공고 전체 →"
+      />
+      <Group
+        id="open-unknown"
+        title="기간 확인"
+        hint="공고문의 기간 표기가 분명하지 않은 공고입니다. 원문에서 접수 여부를 확인하세요."
+        rows={groups.unknown}
         day={day}
         moreHref="/programs?status=unknown"
         moreLabel="전체 보기 →"

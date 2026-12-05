@@ -7,7 +7,7 @@
  *  - 공고 상세·서식 페이지에서 자금 상품(계산기)으로 되돌아오는 길을 만든다
  *
  * 규칙 (biz_project · home_project 공통)
- *  - 후보: 지금 신청 가능한 공고만(`open`·`soon`·상시=`unknown`). 마감·마감 지난 공고는 제외.
+ *  - 후보: 지금 신청 가능한 공고만(`open`·`soon`·상시=`always`/`unknown`). 마감·마감 지난 공고는 제외.
  *  - 점수
  *      1) 같은 지역(시·도) 일치 +3 · 후보가 전국 공통 사업이면 +1
  *      2) 같은 분야(카테고리) 일치 +2
@@ -73,7 +73,7 @@ function isNationwide(region: string | null | undefined): boolean {
 export function isOpenCandidate(program: Program, today = todayKst()): boolean {
   if (isExpired(program, today)) return false;
   const status = statusOf(program, today);
-  return status === "open" || status === "soon" || status === "unknown";
+  return status === "open" || status === "soon" || status === "always" || status === "unknown";
 }
 
 /** 동점 정렬 — 마감 임박(날짜 있는 것 먼저, 가까운 순) → 인기(조회수) → 최신 */

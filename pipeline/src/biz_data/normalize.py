@@ -111,6 +111,61 @@ def tidy_notice(value: object) -> str:
     return "\n".join(line for line in fallback if line).strip()
 
 
+# ── 해설 리스트(제외 대상·서류·대상) 정리 ──────────────────────
+# HWP·PDF 표를 글자로 풀면 머리 기호(`ž ㅇ ○ ◦ ❍ □ ￭ ‣`)가 붙은 조각이나 한 항목에 여러 조건이
+# `ž` 로 이어진 덩어리가 서류·제외 줄로 들어온다(2026-12-05). 여기서 나누고 다듬는다.
+_LIST_MARK = re.compile(r"^(?:ž|ㅇ|○|◦|❍|□|￭|‣|·|∙|•|▶|▷|❏|◇|◆|■|◈|◎|●|※|☞|[①-⑳]|[가-하][.)]|\d{1,2}\))[\s:：]*")
+_LIST_NUMBER = re.compile(r"^\d{1,2}[.)]\s*")
+# 띄어쓰기 없이 붙은 긴 한글 — 표 열이 붙어 버린 조각(`민간에이전트를통해참가할경우`)
+_STUCK_HANGUL = re.compile(r"[가-힣]{14,}")
+LIST_ITEM_MAX = 160
+
+
+def tidy_list_item(value: object, *, limit: int = LIST_ITEM_MAX) -> str:
+    """리스트 한 항목 정리 — 머리 기호·원문 번호·끝 목차 점선을 떼고 글꼴 깨짐을 걷어 낸다."""
+    text = str(value or "").replace("\u00a0", " ")
+    text = _DOT_VARIANTS.sub("·", text)
+    text = _INLINE_NOTE.sub(" ", text)
+    text = re.sub(r"[ \t]{2,}", " ", text).strip()
+    for _ in range(3):
+        trimmed = _LIST_MARK.sub("", text).strip()
+        if trimmed == text:
+            break
+        text = trimmed
+    text = _LIST_NUMBER.sub("", text).strip()
+    text = re.sub(r"[\s]*(?:[…\.]{2,}|[·ㆍ]{3,})\s*$", "", text).strip()
+    if len(text) > limit:
+        text = text[: limit - 1].rstrip() + "…"
+    return text
+
+
+def usable_list_item(text: str, *, min_chars: int = 2) -> bool:
+    """화면에 보여 줄 만한 항목인가 — 너무 짧거나 길고, 붙여쓴 덩어리는 뺀다."""
+    stripped = text.strip()
+    if len(stripped) < min_chars or len(stripped) > LIST_ITEM_MAX:
+        return False
+    return not _STUCK_HANGUL.search(stripped)
+
+
+def tidy_list(values: object, *, limit: int = LIST_ITEM_MAX, max_items: int = 0) -> list[str]:
+    """리스트 전체 정리 — `ž` 로 이어진 항목은 나누고, 중복·쓸모없는 조각은 버린다.
+
+    원문 서류 번호(1·2·3·5 처럼 건너뛰기도 한다)는 떼어 낸다 — 화면(web/lib/text.ts)이 1부터 다시 매긴다.
+    """
+    if not isinstance(values, (list, tuple)):
+        return []
+    out: list[str] = []
+    for value in values:
+        for piece in str(value or "").split("ž"):
+            text = tidy_list_item(piece, limit=limit)
+            if not usable_list_item(text):
+                continue
+            if text in out:
+                continue
+            out.append(text)
+    return out[:max_items] if max_items else out
+
+
 def ymd(value: object) -> str | None:
     """'2026-11-25' / '2026.11.25' / '2026/11/25 10:00' → '2026-11-25'."""
     if not value:

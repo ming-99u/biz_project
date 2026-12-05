@@ -27,7 +27,7 @@ import {
   FormPageUrl,
   OtherFormsSection,
 } from "@/components/FormDownloadParts";
-import { excerpt, getProgram, getPrograms, guideOf, isExpired, periodText, Program, statusOf, STATUS_LABEL } from "@/lib/programs";
+import { excerpt, getProgram, getPrograms, guideOf, isExpired, periodText, Program, statusOf, statusBadgeClass, STATUS_LABEL } from "@/lib/programs";
 import { pickRelated } from "@/lib/related";
 import { FUNDS_CHECKED, metaDescription, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -148,7 +148,7 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="badge badge-accent">서식 다운로드</span>
             {program.category ? <span className="badge badge-muted">{program.category}</span> : null}
-            <span className={`badge ${status === "soon" ? "badge-danger" : status === "open" ? "badge-ok" : "badge-muted"}`}>
+            <span className={`badge ${statusBadgeClass(status)}`}>
               {STATUS_LABEL[status]}
             </span>
             <FormKindBadge forms={forms} />
@@ -237,17 +237,20 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
           </section>
         ) : null}
 
-        {quotes.length > 0 ? (
+        {quotes.length >= 2 ? (
           <section className="card border border-[var(--border)] p-5">
-            <h2 className="text-[16px] font-extrabold">공고문에 적힌 내용</h2>
-            <div className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
-              {quotes.map((quote) => (
-                <p key={quote.slice(0, 40)}>{quote}</p>
-              ))}
-            </div>
-            <p className="mt-2 text-[12px] text-[var(--text-subtle)]">
-              첨부 공고문에서 뽑은 일부입니다. 전문은 위 버튼으로 내려받는 파일에서 확인하세요.
-            </p>
+            {/* 발췌는 접어 둔다 — 펼친 채로 두면 파일명·제목 한 줄이 본문처럼 보인다(2026-12-05) */}
+            <details>
+              <summary className="cursor-pointer text-[16px] font-extrabold">공고문에 적힌 내용</summary>
+              <div className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
+                {quotes.map((quote) => (
+                  <p key={quote.slice(0, 40)}>{quote}</p>
+                ))}
+              </div>
+              <p className="mt-2 text-[12px] text-[var(--text-subtle)]">
+                첨부 공고문에서 뽑은 일부입니다. 전문은 위 버튼으로 내려받는 파일에서 확인하세요.
+              </p>
+            </details>
           </section>
         ) : null}
 

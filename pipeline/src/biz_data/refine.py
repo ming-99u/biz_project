@@ -25,7 +25,7 @@ import re
 from typing import Any, Iterable
 
 from . import quality, reviews as review_rules
-from .normalize import parse_forms
+from .normalize import parse_forms, tidy_list
 
 GUIDE_VERSION = 1
 
@@ -126,10 +126,12 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
     # 같은 문장이 여러 칸에 겹쳐 나오지 않게 — 서류·함정은 제외·대상 칸에 이미 있으면 뺀다
     documents = _without_duplicate_fields(documents, exclusions, pitfalls)
     pitfalls = _without_duplicate_fields(pitfalls, exclusions)
-    targets = [_strip_footnote(item) for item in targets]
-    exclusions = [_strip_footnote(item) for item in exclusions]
-    documents = [_strip_footnote(item) for item in documents]
-    pitfalls = [_strip_footnote(item) for item in pitfalls]
+    # 해설 리스트도 원문 기호·`ž` 덩어리·빠진 번호를 다듬는다(2026-12-05) —
+    # 화면의 체크리스트가 공고문 표 모양을 그대로 물려받지 않게.
+    targets = tidy_list([_strip_footnote(item) for item in targets], limit=150)
+    exclusions = tidy_list([_strip_footnote(item) for item in exclusions], limit=150)
+    documents = tidy_list([_strip_footnote(item) for item in documents], limit=90)
+    pitfalls = tidy_list([_strip_footnote(item) for item in pitfalls], limit=160, max_items=3)
 
     missing = []
     if not limit:
@@ -194,7 +196,7 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         # 규격에 못 미친 후기는 싣지 않았음을 남긴다 — 조용히 사라지면 다시 채울 수 없다
         guide["review_errors"] = review_errors
     # 공개 여부 판정 — 수집 직후 바로 공개하지 않고 이 검증을 통과한 것만 사이트에 올린다
-    return quality.annotate(guide, attachment_chars=len(text))
+    return quality.annotate(guide, attachment_chars=len(text), attachment_text=text)
 
 
 def _raw_reviews(program: dict[str, Any]) -> Any:

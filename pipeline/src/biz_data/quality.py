@@ -52,6 +52,52 @@ _EMPHASIS = re.compile(r"\*\*[^\s*][^*\n]*\*\*")
 _BULLET = re.compile(r"^\s*\*\*\s", re.MULTILINE)
 _SPACES = re.compile(r"\s+")
 
+# ── 표시 본문(발췌) 답프 가드 (2026-12-05) ─────────────────────
+# HWP·PDF 를 글자로 풀면 표·목차가 그대로 줄로 남는다. 상세의 '공고문 발췌'·`/download` 의
+# '공고문에 적힌 내용'에 그런 답프가 나가면 읽을 수 없고 AI 인용에도 그대로 쓰인다.
+# 공개 전에 걸러 내기 위해 화면이 실제로 보여 줄 첫 줄들을 같은 규칙으로 검사한다.
+EXCERPT_CHECK_LINES = 12
+EXCERPT_LINE_MAX = 800
+# 대괄호가 두 겹이고 안에 또 대괄호가 있는 이름(`[[지방특화] …pdf]`)까지 — 끝이 확장자+대괄호인 줄만
+_EXCERPT_FILE_HEAD = re.compile(r"^\[{1,2}[^\n]{0,100}\.(?:hwp|hwpx|pdf|docx?|xlsx?|pptx?)\]{1,2}$", re.I)
+_EXCERPT_FILE_TAIL = re.compile(r"\.(?:hwp|hwpx|pdf|docx?|xlsx?|pptx?)\]{0,2}\s*$", re.I)
+_TOC_DOTS = re.compile(r"[·ㆍ]{3,}")
+_PAGE_MARK = re.compile(r"^\s*[-–—]?\s*\d{1,4}\s*[-–—]\s*$")
+
+
+def display_lines(text: object, limit: int = EXCERPT_CHECK_LINES) -> list[str]:
+    """화면(web/lib/programs.ts excerpt)이 보여 줄 앞줄 — 파일명 머리·짧은 조각·표 가로줄은 뺀다."""
+    out: list[str] = []
+    for raw in str(text or "").splitlines():
+        line = raw.strip()
+        if not line or _EXCERPT_FILE_HEAD.match(line):
+            continue
+        if len(line) < 20 or line.startswith("|"):
+            continue
+        if re.fullmatch(r"[|\s\-–—]+", line):
+            continue
+        out.append(line)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def excerpt_problems(text: object) -> list[str]:
+    """발췌로 보여 줄 첫 줄들에 답프·목차·페이지 표식·파일명이 남았나."""
+    lines = display_lines(text)
+    if not lines:
+        return []
+    problems: list[str] = []
+    if any(len(line) >= EXCERPT_LINE_MAX for line in lines):
+        problems.append("공고문 발췌에 문단이 나뉘지 않은 답프가 있음(한 줄 800자 이상)")
+    if any(_TOC_DOTS.search(line) for line in lines):
+        problems.append("공고문 발췌에 목차 점선(····)이 남아 있음")
+    if any(_PAGE_MARK.match(line) for line in lines):
+        problems.append("공고문 발췌에 페이지 표식(- 1 -)이 남아 있음")
+    if any(_EXCERPT_FILE_TAIL.search(line) for line in lines):
+        problems.append("공고문 발췌 첫머리에 파일명이 남아 있음")
+    return problems
+
 
 def _text(value: Any) -> str:
     return _SPACES.sub(" ", str(value or "")).strip()
@@ -72,6 +118,7 @@ def check(
     guide: dict[str, Any] | None,
     *,
     attachment_chars: int | None = None,
+    attachment_text: str | None = None,
     checked_at: dt.datetime | None = None,
 ) -> dict[str, Any]:
     """해설 하나를 공개 기준으로 본다 — 고치지 않고 판정만 돌려준다."""
@@ -79,6 +126,8 @@ def check(
     filled = 0
     guide = guide if isinstance(guide, dict) else {}
     chars = int(attachment_chars if attachment_chars is not None else guide.get("attachment_chars") or 0)
+    # 화면에 나갈 발췌(첫 줄들)에 공고문 표·목차 답프가 있으면 공개하지 않는다
+    problems.extend(excerpt_problems(attachment_text))
 
     headline = _text(guide.get("headline"))
     if not headline:
@@ -169,9 +218,14 @@ def publishable(guide: dict[str, Any] | None) -> bool:
     return bool(isinstance(quality, dict) and quality.get("ok"))
 
 
-def annotate(guide: dict[str, Any], *, attachment_chars: int | None = None) -> dict[str, Any]:
+def annotate(
+    guide: dict[str, Any],
+    *,
+    attachment_chars: int | None = None,
+    attachment_text: str | None = None,
+) -> dict[str, Any]:
     """guide 에 quality 를 붙여 돌려준다(같은 dict 를 고친다)."""
-    guide["quality"] = check(guide, attachment_chars=attachment_chars)
+    guide["quality"] = check(guide, attachment_chars=attachment_chars, attachment_text=attachment_text)
     return guide
 
 

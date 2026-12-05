@@ -40,24 +40,50 @@ export function daysLeft(end: string | null, today = todayKst()): number | null 
 }
 
 export function statusOf(
-  program: Pick<FilterableProgram, "apply_start" | "apply_end">,
+  program: Pick<FilterableProgram, "apply_start" | "apply_end"> &
+    Partial<Pick<FilterableProgram, "name" | "summary">> & { apply_method?: string | null },
   today = todayKst(),
-): "open" | "soon" | "closed" | "unknown" {
+): ProgramStatus {
   const left = daysLeft(program.apply_end, today);
   if (left === null) {
-    if (!program.apply_start) return "unknown";
-    return "open";
+    if (program.apply_start) return "open";
+    return isAlwaysOpen(program) ? "always" : "unknown";
   }
   if (left < 0) return "closed";
   return left <= 7 ? "soon" : "open";
 }
 
+/**
+ * '상시 접수' 공고인가 — 날짜 없이 이름·본문에 `상시 모집`·`상시 접수` 처럼 적힌 경우(2026-12-05).
+ *
+ * `상시` 두 글자만 보면 `상시근로자 5인 미만`·`상시고용` 같은 조건 문구까지 걸려 엉뚱한 공고가 상시가 된다.
+ * 그래서 뒤에 모집·공고·접수·신청·지원이 붙은 말만 본다.
+ */
+export function isAlwaysOpen(
+  program: Partial<Pick<FilterableProgram, "name" | "summary">> & { apply_method?: string | null },
+): boolean {
+  return ALWAYS_OPEN.test(`${program.name ?? ""} ${program.summary ?? ""} ${program.apply_method ?? ""}`);
+}
+
+/** 배지 색 — 상시 접수도 접수 중과 같은 색으로 본다 */
+export function statusBadgeClass(status: ProgramStatus): string {
+  if (status === "soon") return "badge-danger";
+  return status === "open" || status === "always" ? "badge-ok" : "badge-muted";
+}
+
 export const STATUS_LABEL: Record<string, string> = {
   open: "접수중",
   soon: "마감임박",
+  always: "상시 접수",
   closed: "마감",
   unknown: "기간 확인",
 };
+
+/** 공고 상태 — 목록·상세·추천이 같은 값을 쓴다 */
+export type ProgramStatus = "open" | "soon" | "always" | "closed" | "unknown";
+
+// `상시 모집`·`상시 공고`·`상시 접수` 만 — `상시근로자`·`상시고용` 은 제외
+const ALWAYS_OPEN = /상시\s*(?:모집|공고|접수|신청|지원)/;
 
 /** 남은 날 표시 — '오늘 마감' · 'D-3' */
 export function daysLeftLabel(left: number | null): string {

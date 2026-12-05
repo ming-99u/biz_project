@@ -1,0 +1,85 @@
+// 첨부 파싱 원문 노출 정리 (2026-12-05) — 발췌·해설 리스트·상시 접수 판정.
+// 근거: documents/audit-2026-12-05/design.md 2·3장(비즈모아).
+const assert = require("node:assert/strict");
+const { load } = require("./_load.cjs");
+
+const programs = load("programs");
+const text = load("text");
+const filter = load("program-filter");
+
+// ── 발췌: 파일명 머리·표 행·제목 중복·짧은 줄을 뺀다 ─────────────
+function withText(attachment_text, name = "2026년 김제시 수출사다리 지원사업 공고") {
+  return {
+    id: "bizinfo:PBLN_1",
+    name,
+    attachment_text,
+    summary: "",
+    target: "",
+    apply_start: null,
+    apply_end: "2026-12-31",
+    status: "open",
+    views: 0,
+    updated_at: null,
+    hashtags: [],
+    category: "경영",
+    region: "전국",
+    provider: "",
+    agency: "",
+    contact: "",
+    url: "",
+  };
+}
+
+const dump = [
+  "[[지방특화] 2026년 김제시 수출사다리 지원사업.pdf]",
+  "2026년 김제시 수출사다리 지원사업 공고",
+  "짧은 줄",
+  "수출물류비 | 지원가능 | 500만원",
+  "김제시 중소기업의 해외시장 진출을 위해 참가기업을 모집합니다.",
+  "지원 한도는 기업당 연간 500만원이며 자부담 20% 가 있습니다.",
+].join("\n");
+const quotes = programs.excerpt(withText(dump), 4);
+assert.ok(!quotes.some((q) => q.includes(".pdf")), "대괄호 두 겹 파일명은 발췌에서 빠진다");
+assert.ok(!quotes.some((q) => q === "2026년 김제시 수출사다리 지원사업 공고"), "제목과 같은 줄은 빠진다");
+assert.ok(!quotes.some((q) => q.includes("|")), "표 행은 문장이 아니라 뺀다");
+assert.ok(!quotes.some((q) => q.length < 20), "20자 미만 조각은 뺀다");
+assert.equal(quotes.length, 2, "남는 문장 두 줄");
+
+// 남는 줄이 1개면 섹션을 숨긴다
+assert.equal(programs.excerpt(withText("[[공고문]_2027년 마이데이터.pdf]\n아주 짧은 한 줄만 남습니다."), 4).length, 0);
+
+// ── 해설 리스트: ž 로 나뉜 항목·머리 기호·빠진 번호 ───────────────
+const exclusions = text.cleanGuideList([
+  "ž 출발국이 한국이아닌해외국가간(해외→해외)운송일 경우 ž 운임청구서(INVOICE)상세내역이확인되지않는경우",
+  "ㅇ 지원제외대상",
+  "❍ 예산 소진 시 조기 마감",
+]);
+assert.deepEqual(
+  exclusions,
+  ["출발국이 한국이아닌해외국가간(해외→해외)운송일 경우", "운임청구서(INVOICE)상세내역이확인되지않는경우", "지원제외대상", "예산 소진 시 조기 마감"],
+  "ž 로 이어진 조건은 나누고 머리 기호는 뗀다",
+);
+
+const documents = text.cleanGuideList(
+  ["1. 참가신청서", "2. 개인정보 동의서", "3. 사업자등록증", "5. 통장사본"],
+  { numbered: true },
+);
+assert.deepEqual(documents, ["1. 참가신청서", "2. 개인정보 동의서", "3. 사업자등록증", "4. 통장사본"], "빠진 번호를 다시 매긴다");
+
+assert.ok(!text.usableListItem("민간에이전트를통해참가할경우발생하는수수료"), "붙여쓴 덩어리는 화면에서 뺀다");
+assert.ok(text.usableListItem("사업자등록증 사본 1부"));
+
+// ── 상시 접수 판정 ───────────────────────────────────────────
+const alwaysOpen = { name: "2026년 바이오글로벌 기업지원사업 상시 공고", summary: "", apply_start: null, apply_end: null };
+assert.equal(filter.statusOf(alwaysOpen, "2026-12-05"), "always");
+assert.equal(filter.STATUS_LABEL.always, "상시 접수");
+assert.equal(filter.statusBadgeClass("always"), "badge-ok", "상시 접수도 접수 중과 같은 색");
+// 상시근로자·상시고용 문구는 상시 접수가 아니다
+assert.equal(
+  filter.statusOf({ name: "소상공인 지원", summary: "상시근로자 5인 미만 사업장", apply_start: null, apply_end: null }, "2026-12-05"),
+  "unknown",
+);
+// 기간이 적혀 있으면 날짜가 이긴다
+assert.equal(filter.statusOf({ name: "상시 모집 공고", apply_start: null, apply_end: "2026-12-20" }, "2026-12-05"), "open");
+
+console.log("excerpt-clean.test 통과");

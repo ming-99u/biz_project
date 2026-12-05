@@ -25,6 +25,7 @@ import {
   parseSort,
   periodText,
   sortPrograms,
+  statusBadgeClass,
   statusOf,
   todayKst,
   SORT_OPTIONS,
@@ -53,9 +54,8 @@ export interface ProgramCardItem extends FilterableProgram {
 function statusBadge(program: ProgramCardItem, today: string) {
   const status = statusOf(program, today);
   const left = daysLeft(program.apply_end, today);
-  const cls = status === "soon" ? "badge-danger" : status === "open" ? "badge-ok" : "badge-muted";
   return (
-    <span className={`badge ${cls}`}>
+    <span className={`badge ${statusBadgeClass(status)}`}>
       {STATUS_LABEL[status]}
       {status === "soon" && left !== null ? ` D-${left}` : ""}
     </span>
@@ -216,6 +216,7 @@ export default function ProgramsBrowser({
             { value: undefined, label: "전체" },
             { value: "open", label: "접수중" },
             { value: "soon", label: "마감임박" },
+            { value: "always", label: "상시 접수" },
             { value: "closed", label: "마감" },
           ].map((item) => (
             <Link
