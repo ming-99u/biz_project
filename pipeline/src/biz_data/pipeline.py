@@ -448,6 +448,10 @@ def refined_payload(row: dict[str, Any]) -> dict[str, Any]:
         "exclusions": list(row.get("exclusions") or []),
         "documents": list(row.get("documents") or []),
         "pitfalls": list(row.get("pitfalls") or []),
+        # 공고문에서 읽은 신청기간 — 비어 있으면 SQL 함수가 기존 값을 그대로 둔다(coalesce)
+        "apply_start": row.get("apply_start") or "",
+        "apply_end": row.get("apply_end") or "",
+        "status": row.get("status") or "",
         "guide": guide,
     }
 
@@ -510,6 +514,8 @@ def apply_refined(
             remaining = max_new
 
     for row in rows:
+        # 목록 상한을 넘긴 해설은 공고를 버리지 않고 상한까지 잘라서 공개한다(2026-12-06)
+        quality.fit_row(row)
         # 검증을 통과하지 못한 해설은 DB 에 쓰지 않는다 — DB 가 공개 원본이므로 여기서 막으면 공개도 막힌다
         if not quality.publishable(row.get("guide")):
             counts["rejected"] += 1

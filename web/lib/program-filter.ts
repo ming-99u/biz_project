@@ -40,12 +40,15 @@ export function daysLeft(end: string | null, today = todayKst()): number | null 
 }
 
 export function statusOf(
-  program: Pick<FilterableProgram, "apply_start" | "apply_end"> &
+  program: Pick<FilterableProgram, "apply_start" | "apply_end" | "status"> &
     Partial<Pick<FilterableProgram, "name" | "summary">> & { apply_method?: string | null },
   today = todayKst(),
 ): ProgramStatus {
   const left = daysLeft(program.apply_end, today);
   if (left === null) {
+    // 파이프라인이 공고문의 "자금 소진 시까지"를 읽어 status='always' 로 넣은 공고(2026-12-06).
+    // 시작일만 있으면 '접수 중'이 되는데, 끝이 없는 상시 접수는 그렇게 부르는 편이 정확하다.
+    if ((program.status ?? "").toLowerCase() === "always") return "always";
     if (program.apply_start) return "open";
     return isAlwaysOpen(program) ? "always" : "unknown";
   }

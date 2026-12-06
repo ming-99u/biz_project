@@ -385,3 +385,36 @@ class FileTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TrimmedPublishTest(unittest.TestCase):
+    """목록 상한을 넘긴 해설은 반영 단계에서 잘라서 공개한다(2026-12-06)."""
+
+    def test_over_cap_lists_are_trimmed_not_rejected(self):
+        item = pipeline.refine_items([row("TRIM")])[0]
+        guide = item["guide"]
+        guide["documents"] = [f"제출서류 {i}" for i in range(13)]
+        guide["exclusions"] = [f"제외 조건 {i}" for i in range(11)]
+        base = {key: value for key, value in guide.items() if key != "quality"}
+        guide["quality"] = pipeline.quality.check(base, attachment_chars=guide.get("attachment_chars"))
+        self.assertFalse(guide["quality"]["ok"])
+        counts = pipeline.apply_refined([item], None, dry_run=True)
+        self.assertEqual(counts["rejected"], 0)
+        self.assertEqual(counts["uploaded"], 1)
+        self.assertEqual(len(item["guide"]["documents"]), 12)
+        self.assertEqual(len(item["guide"]["exclusions"]), 8)
+
+    def test_refined_payload_carries_attachment_period(self):
+        item = {
+            "id": "bizinfo:PBLN_PERIOD",
+            "content_hash": "h",
+            "attachment_hash": "a",
+            "apply_start": "2026-10-21",
+            "apply_end": "",
+            "status": "always",
+            "guide": {},
+        }
+        payload = pipeline.refined_payload(item)
+        self.assertEqual(payload["apply_start"], "2026-10-21")
+        self.assertEqual(payload["apply_end"], "")
+        self.assertEqual(payload["status"], "always")

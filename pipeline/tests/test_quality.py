@@ -174,3 +174,49 @@ class PublishGateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FitListsTest(unittest.TestCase):
+    """목록 상한 초과는 공고를 버리지 않고 잘라서 공개한다(2026-12-06).
+
+    전에는 제외 11개·서류 13개처럼 살짝 넘기면 공고 전체가 rejected 돼
+    마감 당일 공고(128168 김제 수출사다리)가 사이트에서 사라졌다.
+    """
+
+    def guide(self, documents=13, exclusions=10):
+        return {
+            "headline": "2026년 소상공인 수출 지원사업 참여기업 모집",
+            "limit_text": "기업당 최대 1,000만원",
+            "rate_text": "",
+            "targets": ["관내 중소기업"],
+            "exclusions": [f"제외 조건 {i}" for i in range(exclusions)],
+            "documents": [f"제출서류 {i}" for i in range(documents)],
+            "pitfalls": ["예산 소진 시 조기 마감"],
+            "attachment_chars": 5000,
+        }
+
+    def test_annotate_trims_lists_before_check(self):
+        guide = quality.annotate(self.guide())
+        self.assertEqual(len(guide["documents"]), 12)
+        self.assertEqual(len(guide["exclusions"]), 8)
+        self.assertTrue(guide["quality"]["ok"], guide["quality"]["problems"])
+
+    def test_fit_row_clears_only_list_problems(self):
+        guide = self.guide()
+        guide["quality"] = quality.check(guide)
+        self.assertFalse(guide["quality"]["ok"])
+        row = {"id": "bizinfo:PBLN_1", "guide": guide, "documents": guide["documents"]}
+        notes = quality.fit_row(row)
+        self.assertTrue(notes)
+        self.assertEqual(len(row["documents"]), 12)
+        self.assertTrue(row["guide"]["quality"]["ok"])
+        self.assertTrue(quality.publishable(row["guide"]))
+
+    def test_fit_row_keeps_other_problems(self):
+        guide = self.guide()
+        guide["headline"] = ""  # 다른 규격 위반은 그대로 남는다
+        guide["quality"] = quality.check(guide)
+        row = {"id": "bizinfo:PBLN_2", "guide": guide}
+        quality.fit_row(row)
+        self.assertFalse(row["guide"]["quality"]["ok"])
+        self.assertTrue(any("headline" in item for item in row["guide"]["quality"]["problems"]))

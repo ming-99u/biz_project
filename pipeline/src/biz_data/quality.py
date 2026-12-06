@@ -212,6 +212,62 @@ def check(
     }
 
 
+# 목록 상한을 넘은 가이드를 '보류' 대신 '잘라서' 공개한다 (2026-12-06).
+# 전에는 제외 11개·서류 13개처럼 상한을 살짝 넘기면 공고 자체가 rejected 돼
+# 마감 당일 공고(128168 김제 수출사다리)가 사이트에서 사라졌다. 화면은 어차피 8·12개만
+# 보여 주므로, 넘는 항목은 잘라 내고 공개하는 편이 사장님에게 낫다.
+_LIST_PROBLEM = re.compile(r"^(targets|exclusions|documents|pitfalls) (?:가 \d+개|항목이 \d+자)")
+
+
+def fit_lists(guide: dict[str, Any] | None, limits: dict[str, tuple[int, int]] | None = None) -> list[str]:
+    """목록 칸을 상한(개수·글자수)까지 잘라 guide 를 고친다. 자른 내역을 돌려준다."""
+    if not isinstance(guide, dict):
+        return []
+    limits = limits or LIST_LIMITS
+    notes: list[str] = []
+    for key, (max_n, each) in limits.items():
+        value = guide.get(key)
+        if not isinstance(value, list):
+            continue
+        trimmed: list[str] = []
+        for item in value:
+            text = _text(item)
+            if not text:
+                continue
+            if len(text) > each:
+                text = text[: each - 1].rstrip(" ,·-—") + "…"
+            trimmed.append(text)
+        if len(trimmed) > max_n:
+            notes.append(f"{key} {len(trimmed)}개 → {max_n}개")
+            trimmed = trimmed[:max_n]
+        elif trimmed != value:
+            notes.append(f"{key} 항목 {len(trimmed)}개 다듬음")
+        guide[key] = trimmed
+    return notes
+
+
+def fit_row(row: dict[str, Any]) -> list[str]:
+    """반영 직전 행의 해설 목록을 상한까지 자르고, 상한 때문에 붙은 문제를 지운다.
+
+    에이전트가 손으로 쓴 refined 파일은 `build_guide` 를 거치지 않아 목록이 상한을 넘을 수 있다.
+    그때 공고 전체를 버리지 않고 잘라서 공개한다. 다른 문제(헤드라인·첨부·마크업)는 그대로 둔다.
+    """
+    guide = row.get("guide")
+    notes = fit_lists(guide)
+    if not notes:
+        return []
+    for key in ("targets", "exclusions", "documents", "pitfalls"):
+        if isinstance(guide.get(key), list):
+            row[key] = guide[key]
+    stamp = guide.get("quality")
+    if isinstance(stamp, dict):
+        problems = [item for item in stamp.get("problems") or [] if not _LIST_PROBLEM.match(str(item))]
+        stamp["problems"] = problems
+        stamp["ok"] = not problems
+        stamp["trimmed"] = notes
+    return notes
+
+
 def publishable(guide: dict[str, Any] | None) -> bool:
     """이 해설을 공개해도 되는가. 검증 기록이 없으면 공개하지 않는다(먼저 검증한다)."""
     quality = (guide or {}).get("quality") if isinstance(guide, dict) else None
@@ -225,6 +281,8 @@ def annotate(
     attachment_text: str | None = None,
 ) -> dict[str, Any]:
     """guide 에 quality 를 붙여 돌려준다(같은 dict 를 고친다)."""
+    # 상한을 넘는 목록은 검사 전에 상한까지 자른다 — 넘었다고 공고를 통째로 버리지 않는다
+    fit_lists(guide)
     guide["quality"] = check(guide, attachment_chars=attachment_chars, attachment_text=attachment_text)
     return guide
 

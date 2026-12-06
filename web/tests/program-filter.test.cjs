@@ -93,3 +93,12 @@ assert.deepEqual(
 );
 
 console.log("program-filter.test 통과");
+
+// ── 공고문에서 읽은 '상시 접수'(status=always) — 시작일만 있어도 '접수 중'이 아니라 '상시 접수'(2026-12-06)
+assert.equal(
+  filter.statusOf({ apply_start: "2026-10-21", apply_end: null, status: "always" }, TODAY),
+  "always",
+  "자금 소진 시까지 공고는 상시 접수로 보여 준다",
+);
+assert.equal(filter.statusOf({ apply_start: "2026-10-21", apply_end: null, status: "unknown" }, TODAY), "open");
+console.log("program-filter: always status ok");

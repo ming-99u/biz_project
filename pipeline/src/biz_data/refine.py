@@ -81,6 +81,16 @@ _NUMBER = r"(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)"
 _LIMIT_RE = re.compile(r"(?:최대|한도|지원금액|지원규모|지원한도|이내|까지)?[^.\n0-9]{0,12}(" + _NUMBER + r")\s*(조|억|천만|백만|만|천)?\s*(원)?")
 _RATE = re.compile(r"(?:연|연리|금리)\s*(?::|은|는)?\s*(\d+(?:\.\d+)?)\s*%\s*(?:p|%p)?\s*(고정|변동|이내|대|수준)?")
 
+# 한도와 '전체 자금 규모'를 가르는 말 — 2026-12-06 라이브: 전남광주 청년기업 인증 공고의
+# "중소기업육성자금 4,000억 원 운용"(전체 운용 규모)을 기업당 한도로 올려 "지원 금액 4,000억원"
+# 이라고 표시했다. 실제 기업당 한도는 같은 공고의 "융자한도 상향: 시설 20억·운영 6억" 이다.
+_PER_UNIT = re.compile(
+    r"업체당|기업당|개사당|업소당|점포당|사업장당|팀당|건당|인당|명당|1\s*개사|1\s*개\s*기업|기업\s*별|업체\s*별"
+)
+_TOTAL_SCALE = re.compile(
+    r"총\s*사업비|총\s*사업\s*규모|총\s*규모|총\s*액|조\s*성|운\s*용|융자\s*규\s*모|융자\s*금\s*액|지원\s*규\s*모|자금\s*규\s*모|사업\s*규\s*모|예산(?:\s*규\s*모)?"
+)
+
 _PHONE = re.compile(r"\d{2,4}\s?[-–~]\s?\d{3,4}\s?[-–~]\s?\d{4}")
 _SIGNATURE = re.compile(
     r"(?:이사장|장관|청장|원장|본부장|지사장|센터장|단장|팀장|과장|사무관|주무관|담당관|시장|군수|구청장)\s*$"
@@ -115,6 +125,9 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
     targets = _without_exclusions(targets, exclusions)
     documents = _pick_documents(sections, lines)
     pitfalls = _pick_pitfalls(sections, lines)
+    # 신청기간 — 기업마당 API(reqstBeginEndDe)가 변경·수시·융자계획 공고에서 비어 오는 날이 많다.
+    # 공고문의 `신청기간/접수기간/모집기간` 줄과 "자금 소진 시까지·상시" 문구를 읽어 채운다.
+    period = _pick_period(program, lines, evidence)
 
     # 첨부 본문 없이 공고 요약(사업개요·지원대상·신청방법)만 있을 때는 서류·제외·함정을 뽑지 않는다.
     # 요약의 '지원 대상' 줄이 '사업자등록증…' 같은 낱말 때문에 제출서류로, '중소 제조업체' 때문에
@@ -182,6 +195,15 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         "guide_text": guide_text,
         "sections": sections_out,
         "evidence": evidence[:3],
+        # 신청기간은 API 값이 있으면 그대로 두고, 비어 있을 때만 공고문에서 읽은 값을 쓴다.
+        "apply_start": str(program.get("apply_start") or period.get("start") or "")[:10],
+        "apply_end": str(program.get("apply_end") or period.get("end") or "")[:10],
+        "apply_status": (
+            "always"
+            if period.get("always") and not (program.get("apply_end") or period.get("end"))
+            else ""
+        ),
+        "apply_note": period.get("note") or "",
         "missing": missing,
         "source": "attachment" if best else ("attachment-other" if text else ("notice" if notice_text else "none")),
         "attachment_chars": len(text),
@@ -218,7 +240,7 @@ def _reviews_checked(program: dict[str, Any]) -> str:
 
 def columns_from_guide(guide: dict[str, Any]) -> dict[str, Any]:
     """guide → biz_programs 의 개별 컬럼(2차 가공 반영용)."""
-    return {
+    columns: dict[str, Any] = {
         "attachment_summary": guide.get("attachment_summary", ""),
         "limit_text": guide.get("limit_text", ""),
         "rate_text": guide.get("rate_text", ""),
@@ -227,6 +249,13 @@ def columns_from_guide(guide: dict[str, Any]) -> dict[str, Any]:
         "pitfalls": guide.get("pitfalls", []),
         "guide": guide,
     }
+    # 공고문에서 읽은 신청기간 — 비어 있으면 DB 값(API)을 덮지 않도록 아예 넣지 않는다.
+    for key in ("apply_start", "apply_end"):
+        if guide.get(key):
+            columns[key] = guide[key]
+    if guide.get("apply_status"):
+        columns["status"] = guide["apply_status"]
+    return columns
 
 
 # ── 첨부 묶음·줄 나누기 ─────────────────────────────────────
@@ -422,7 +451,7 @@ def _pick_limit(sections, lines: list[str], evidence: list[str]) -> str:
     order = 0
     for line, label in candidates:
         order += 1
-        if not re.search(r"최대|한도|지원금|지원액|지원규모|보조금|보조사업|융자|대출|보증|사업비", line):
+        if not re.search(r"최대|한도|지원금|지원액|지원규모|보조금|보조사업|융자|대출|보증|사업비|이내", line):
             continue
         if re.search(r"요율|%|개월", line) and not re.search(r"최대|한도", line):
             continue
@@ -433,22 +462,23 @@ def _pick_limit(sections, lines: list[str], evidence: list[str]) -> str:
             value = _amount_won(match.group(1), match.group(2), match.group(3))
             if value <= 0 or value >= 10**12:  # 1조원 넘는 '한 건 한도'는 오독으로 본다
                 continue
+            # 금액 앞뒤 가까운 말로 '기업당 한도'인지 '전체 자금 규모'인지 가른다.
+            # "…육성자금 4,000억 원 운용"은 총 운용 규모이므로 기업당 한도로 쓰지 않는다(2026-12-06).
+            window = line[max(0, match.start() - 28):match.end() + 10]
+            per_unit = bool(_PER_UNIT.search(window))
+            total_scale = bool(_TOTAL_SCALE.search(window))
+            if total_scale and not per_unit:
+                continue
             amount = _format_won(value)
-            # 업체당·한도 같은 '한 건 기준' 표현을 총 규모보다 우선한다
             score = 0
             if "한도" in line:
-                score += 4
-            if re.search(r"업체당|기업당|개사당|업소당|팀당|건당|1개사|1개 기업|기업 별|기업별", line):
                 score += 3
-            if "최대" in line or "이내" in line:
+            if per_unit:
+                score += 5
+            if "최대" in window or "이내" in window:
                 score += 1
-            if "규모" in line and "한도" not in line:
-                score -= 4
-            if re.search(r"총\s*사업비|총\s*규모|조성|운용", line) and score == 0:
-                score -= 2
             if best is None or (score, -order) > (best[0], -best[1]):
                 best = (score, order, f"{label} {amount}".strip(), line)
-            break
     if best is None:
         return ""
     evidence.append(_clip(best[3], 120))
@@ -501,9 +531,113 @@ def _pick_rate(lines: list[str], evidence: list[str]) -> str:
     return ""
 
 
+# ── 신청기간 ────────────────────────────────────────────────
+# 기업마당 API(`reqstBeginEndDe`)가 변경·수시·융자계획 공고에서 비어 오는 날이 많다.
+# 공고문의 `신청기간/접수기간/모집기간` 줄과 "자금 소진 시까지" 문구를 읽어 채운다 — 2026-12-06
+# 라이브 `/open` 187건 중 75건이 '기간 확인'이었다(공고문 23건에 기간이 적혀 있었음).
+_PERIOD_LABEL = re.compile(
+    r"^(?:\(\s*)?(?P<label>신청\s*[·ㆍ]\s*접수|신청|접수|모집|공모)\s*기간\s*\)?\s*[:：]?\s*(?P<body>.+)$"
+)
+# 2026. 12. 1. / ‘26. 10. 23. / 2026-12-01 / 2026년 12월 1일
+_FULL_DATE = re.compile(
+    r"(?:(?P<y4>20\d{2})|(?P<y2>[‘'’]?\s?(?P<y2d>\d{2})))\s*[.\-/년]\s*(?P<m>\d{1,2})\s*[.\-/월]\s*(?P<d>\d{1,2})\s*일?"
+)
+# 년도 없는 12. 24. — 앞 날짜의 해를 빌린다
+_MONTH_DAY = re.compile(r"(?<![\d.])(?P<m>\d{1,2})\s*[.]\s*(?P<d>\d{1,2})(?!\s*\.?\s*\d)")
+_RANGE_MARK = re.compile(r"~|～|〜")
+_ALWAYS_PHRASE = re.compile(r"소진\s*시|상시|연중|수시|예산\s*소진|충원\s*시|모집\s*완료|마감\s*시|조기\s*마감")
+
+
+def _pick_period(program: dict[str, Any], lines: list[str], evidence: list[str]) -> dict[str, Any]:
+    """공고문에서 신청기간을 읽는다. API 에 시작·마감이 다 있으면 빈 dict(API 값을 그대로 둔다)."""
+    if program.get("apply_start") and program.get("apply_end"):
+        return {}
+    found: list[tuple[int, dict[str, Any], str]] = []
+    for line in lines:
+        stripped = _BULLET.sub("", line).strip()
+        match = _PERIOD_LABEL.match(stripped)
+        if not match:
+            continue
+        parsed = _parse_period(match.group("body")[:140])
+        if not parsed:
+            continue
+        score = (2 if parsed.get("start") else 0) + (2 if parsed.get("end") else 0) + (1 if parsed.get("always") else 0)
+        found.append((score, parsed, line))
+    if not found:
+        return {}
+    best = max(found, key=lambda item: (item[0], -len(item[2])))
+    if not (best[1].get("start") or best[1].get("end")):
+        return {}
+    evidence.append(_clip(best[2], 120))
+    return dict(best[1])
+
+
+def _parse_period(body: str) -> dict[str, Any]:
+    """'‘26. 10. 23.(금) ~ 12. 24.(목) (연중 수시)' → start/end/always."""
+    text = _SPACES.sub(" ", str(body or "")).strip()
+    always = bool(_ALWAYS_PHRASE.search(text))
+    today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+    tokens: list[tuple[int, dt.date, bool]] = []  # (위치, 날짜, 연도가 명시됐는가)
+    masked = list(text)
+    for match in _FULL_DATE.finditer(text):
+        year = int(match.group("y4")) if match.group("y4") else 2000 + int(match.group("y2d"))
+        try:
+            value = dt.date(year, int(match.group("m")), int(match.group("d")))
+        except ValueError:
+            continue
+        if not (2015 <= value.year <= 2040):
+            continue
+        tokens.append((match.start(), value, True))
+        for index in range(match.start(), match.end()):
+            masked[index] = " "
+    remainder = "".join(masked)
+    year_hint = next((item[1].year for item in tokens), today.year)
+    for match in _MONTH_DAY.finditer(remainder):
+        try:
+            value = dt.date(year_hint, int(match.group("m")), int(match.group("d")))
+        except ValueError:
+            continue
+        tokens.append((match.start(), value, False))
+    tokens.sort(key=lambda item: item[0])
+    if not tokens:
+        return {}
+    result: dict[str, Any] = {}
+    if len(tokens) >= 2:
+        start, end = tokens[0][1], tokens[-1][1]
+        if end < start:
+            if not tokens[-1][2]:
+                try:
+                    end = end.replace(year=end.year + 1)
+                except ValueError:
+                    return {}
+            else:
+                return {}
+        result["start"] = start.isoformat()
+        result["end"] = end.isoformat()
+    else:
+        position, value, _ = tokens[0]
+        before = text[:position]
+        # '~ 2026. 12. 31.' 처럼 날짜 앞에 범위 기호만 있으면 마감일
+        if _RANGE_MARK.search(before):
+            result["end"] = value.isoformat()
+        else:
+            result["start"] = value.isoformat()
+    if always and not result.get("end"):
+        result["always"] = True
+        if "소진" in text:
+            result["note"] = "예산 소진 시까지"
+        elif "충원" in text:
+            result["note"] = "모집 인원 충원 시까지"
+        elif "상시" in text:
+            result["note"] = "상시 접수"
+        elif "수시" in text or "연중" in text:
+            result["note"] = "연중 수시"
+    return result
+
+
 def _pick_targets(sections, lines: list[str]) -> list[str]:
     def clean(line: str) -> str:
-        return _clean_target_text(_drop_row_label(line))
+        return _clean_target_text(_strip_target_label(_drop_row_label(line)))
 
     out = [clean(line) for line in _section_lines(sections, "자격") if _is_target_line(line)]
     if not out:
@@ -514,6 +648,28 @@ def _pick_targets(sections, lines: list[str]) -> list[str]:
     # "소상공인시장진흥공단 이사장", "소상공인기본법｣"(2026-12-03 라이브 확인)
     out = [item for item in out if item and not _is_target_fragment(item)]
     return [_clip(item, 150) for item in _dedupe(out)[:6]]
+
+
+# 지원 대상 줄 앞에 붙은 라벨 — "사 업 명 : …", "지원자격 : …", "지원 대상․상품 : ｢ 소상공인기본법｣".
+# 2026-12-06 라이브: 공개 105건 중 24건의 지원 대상 첫 줄이 값이 아니라 라벨 조각이었다.
+_TARGET_LABEL = re.compile(
+    r"^\s*(?:사\s*업\s*명|지\s*원\s*대\s*상(?:\s*[·ㆍㆍ․]\s*[가-하]{1,4})?|지원\s*자격|신청\s*자격|신청\s*대상|지원\s*대상자|대\s*상|자\s*격)\s*[:：]\s*(.*)$"
+)
+
+
+def _strip_target_label(text: str) -> str:
+    """'지원 대상 : …' 라벨을 떼고 값만 남긴다. 값이 라벨 조각뿐이면 빈 문자열."""
+    value = str(text or "").strip()
+    match = _TARGET_LABEL.match(value)
+    if not match:
+        return value
+    rest = re.sub(r"^[\s｢「\[]+", "", match.group(1)).strip()
+    # 값이 없는 라벨("사 업 명 :")이나 괄호 속 법령 이름만 남은 조각은 버린다
+    if len(rest) < 6:
+        return ""
+    if re.fullmatch(r"[「｢『【\[][^」｣』\])】]{2,60}[」｣』】\]]", rest):
+        return ""
+    return rest
 
 
 def _clean_target_text(text: str) -> str:
@@ -621,9 +777,33 @@ def _is_not_exclusion(text: str, keyword: tuple[str, ...]) -> bool:
 
 
 def _pick_documents(sections, lines: list[str]) -> list[str]:
-    out = [line for line in _section_lines(sections, "서류") if _is_document_name(line)]
+    # `(제출서류)` 라벨이 붙은 줄을 가장 먼저 믿는다 — 공고문이 실제 서류를 나열한 자리다.
+    # 2026-12-06 라이브: 4차 온라인 홍보 공고의 `◦ (제출서류) 사업자등록증명원, …` 줄은 빠지고
+    # 유의사항("제출 방식 · 허위 기재 시 취소 · 미제출 시 제외 · 중복지원 제한")이 체크리스트를 채웠다.
+    out: list[str] = []
+    for line in _bullets(lines):
+        if not _DOC_LABEL.search(line):
+            continue
+        body = _DOC_LABEL.split(line, maxsplit=1)[-1]
+        parts = [part.strip(" .·") for part in re.split(r"[,、]", body)]
+        names = [
+            part
+            for part in parts
+            if len(part) >= 3 and _is_document_name(part) and not _DOC_CAUTION.search(part)
+        ]
+        if len(names) >= 2:
+            out.extend(names)
+        elif _is_document_name(line) and not _DOC_CAUTION.search(line):
+            out.append(line)
+    for line in _section_lines(sections, "서류"):
+        if _DOC_CAUTION.search(line):
+            continue
+        if _is_document_name(line) and len(line) <= 110:
+            out.append(line)
     if not out:
         for line in _bullets(lines):
+            if _DOC_CAUTION.search(line):
+                continue
             if _is_document_name(line) and 4 <= len(line) <= 90 and not _looks_like_schedule(line):
                 out.append(line)
     cleaned = []
@@ -641,6 +821,11 @@ _DOCUMENT_WORDS = (
     "서약서", "증빙", "납세", "보험", "등기", "사업자등록", "견적서", "확인서", "신고서",
     "정산서", "이력서", "소개서", "보고서", "서류",
 )
+# 서류가 아니라 유의사항·제출 방식인 줄 — 체크리스트에 올리면 신청서가 없는 것처럼 보인다(2026-12-06).
+_DOC_CAUTION = re.compile(
+    r"허위|미\s*제출|미비|중복\s*지원|제출\s*방식|제출\s*방법|반환하지|불이익|취소|탈락|유의사항|주의사항|제한됩니다|접수\s*반려"
+)
+_DOC_LABEL = re.compile(r"\(?\s*제출\s*서류\s*\)?\s*[:：]")
 
 
 def _is_document_name(text: str) -> bool:
