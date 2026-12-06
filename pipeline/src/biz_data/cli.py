@@ -148,7 +148,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
     previous_public = _previous_rows(args.out)
     previous = previous_public + _previous_rows(args.queue_out)
     known_ids = pipeline.public_ids(previous_public)
-    programs.sort(key=lambda p: _collection_priority(p, known_ids, pipeline.today_kst()))
+    programs.sort(key=lambda p: _collection_priority(p, known_ids, today))  # --today 를 주면 그 날짜 기준
     fresh = sum(1 for program in programs if program.id not in known_ids)
     print(f"수집 후보 {len(programs)}건 (신규·미공개 {fresh}건) — 신규 우선 → 마감임박 → 조회수", flush=True)
     if args.limit:

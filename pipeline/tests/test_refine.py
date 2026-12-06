@@ -364,3 +364,113 @@ class MarksAndDuplicatesTest(unittest.TestCase):
             )
         )
         self.assertEqual(guide["headline"], "2027년 벼 곡물건조기 지원사업 신청 공고")
+
+
+class TotalScaleLimitTest(unittest.TestCase):
+    """한도는 '기업당' 금액이어야 한다 — 전체 융자 규모를 한도로 올리면 사장님이 판단을 망친다(2026-12-06)."""
+
+    def test_total_pool_is_not_per_company_limit(self):
+        notice = (
+            "3. 인증기업 혜택\n"
+            "○ (자금) 융자금 한도 상향 및 이자지원 우대 * 중 소 기 업 육 성 자 금 4,000억 원 운 용\n"
+            "- 융자한도 상향 : 시설자금(15 → 20억 원), 운영자금(3 → 6억 원)\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "20억원")
+        self.assertNotIn("4,000억", guide["limit_text"])
+
+    def test_per_company_amount_beats_loan_pool(self):
+        notice = (
+            "지원내용\n"
+            "□ 융자금액 : 74억원\n"
+            "□ 추천한도 : 매출 규모에 따라 차등\n"
+            "ㅇ 일반업체 : 3억원 이내\n"
+            "ㅇ 우대업체 : 5억원 이내\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "3억원")
+
+    def test_per_company_limit_with_pool_in_same_line(self):
+        notice = "지원내용\n○ (융자한도) 대출 잔액과 신규 대출을 합산하여 기업당 60억원 이내에서 운용\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "60억원")
+
+
+class ApplyPeriodTest(unittest.TestCase):
+    """기업마당 API 기간이 빈 공고는 공고문의 신청기간 줄에서 읽는다(2026-12-06)."""
+
+    def test_reads_range_from_attachment_when_api_is_empty(self):
+        notice = "○ (신청기간) ‘26. 10. 23.(금) ~ 12. 24.(목) (연중 수시)\n○ (접수처) 전남광주통합특별시 중소기업과\n"
+        guide = refine.build_guide(
+            program(apply_start="", apply_end="", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["apply_start"], "2026-10-23")
+        self.assertEqual(guide["apply_end"], "2026-12-24")
+        self.assertEqual(guide["apply_status"], "")
+
+    def test_budget_until_exhausted_becomes_always_open(self):
+        notice = "□ 신청기간 : 2026. 10. 21.(수) ~ 자금 소진 시까지\n"
+        guide = refine.build_guide(
+            program(apply_start="", apply_end="", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["apply_start"], "2026-10-21")
+        self.assertEqual(guide["apply_end"], "")
+        self.assertEqual(guide["apply_status"], "always")
+        self.assertIn("소진", guide["apply_note"])
+
+    def test_api_dates_win_over_attachment(self):
+        guide = refine.build_guide(
+            program(attachment_text="[공고문.hwp]\n○ (신청기간) 2020. 1. 1. ~ 2020. 1. 31.\n")
+        )
+        self.assertEqual(guide["apply_start"], "2026-12-01")
+        self.assertEqual(guide["apply_end"], "2026-12-20")
+        self.assertEqual(guide["apply_status"], "")
+
+    def test_columns_and_payload_carry_period(self):
+        notice = "□ 신청기간 : 2026. 10. 21.(수) ~ 자금 소진 시까지\n"
+        item = {
+            "id": "bizinfo:PBLN_PERIOD",
+            "name": "김천시 중소기업운전자금 공고",
+            "apply_start": "",
+            "apply_end": "",
+            "status": "unknown",
+            "content_hash": "h",
+            "attachment_hash": "a",
+            "attachment_text": f"[공고문.hwp]\n{notice}\n지원내용\n○ 업체당 최대 3억원 이내\n",
+        }
+        guide = refine.build_guide(item)
+        columns = refine.columns_from_guide(guide)
+        self.assertEqual(columns["apply_start"], "2026-10-21")
+        self.assertEqual(columns["status"], "always")
+
+
+class LabelAndDocumentNoiseTest(unittest.TestCase):
+    """지원 대상 라벨 조각·서류 칸 유의사항 혼입 정리(2026-12-06)."""
+
+    def test_target_label_fragment_is_dropped(self):
+        notice = (
+            "지원대상\n"
+            "○ 지원 대상․상품 : ｢ 소상공인기본법｣\n"
+            "○ 소상공인기본법 제2조에 따른 소상공인 및 소상공인 상품을 취급하는 사업자\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        joined = " ".join(guide["targets"])
+        self.assertNotIn("사 업 명", joined)
+        self.assertNotIn("｢", joined)
+        self.assertIn("소상공인 상품을 취급하는 사업자", joined)
+
+    def test_documents_drop_cautions_and_use_submission_label(self):
+        notice = (
+            "제출서류\n"
+            "○ (제출서류) 사업자등록증명원, 소상공인확인서, 납세증명서\n"
+            "유의사항\n"
+            "○ 제출 서류의 내용을 허위로 기재한 경우 선정 취소\n"
+            "○ 제출 서류 미제출 또는 미비 시 심사 대상에서 제외\n"
+            "○ 제출 방식 : 판판대로 홈페이지에서 온라인 제출\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        joined = " ".join(guide["documents"])
+        self.assertIn("사업자등록증명원", joined)
+        self.assertIn("소상공인확인서", joined)
+        for noise in ("허위", "미제출", "제출 방식"):
+            self.assertNotIn(noise, joined)
