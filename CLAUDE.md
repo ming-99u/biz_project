@@ -54,6 +54,7 @@
 | `refine.py` | 한도·금리·제외·서류·함정 TOP3·해설(규칙 기반, `missing` 표시) |
 | `reviews.py` | 웹 후기 규격(1인칭·1후기=1글·700자·headline 50자)·후기 게시판 글 맞추기(`docs/refine-rules.md` 7항) |
 | `pipeline.py` | `collect` → `export-pending` → `refine` → `merge-refined` / `apply-refined` |
+| `collect_guard.py` | 하루 한 번만 수집 — 오늘(KST) 이미 정상 수집한 출처는 건너뛴다(상태: 첨부 캐시 폴더 `.collect-state.json`, `--force` 로 넘김) |
 | `supabase.py` | RPC 2개 + 대기열 뷰 읽기(service_role 전용) |
 
 ## 자주 쓰는 명령

@@ -96,6 +96,7 @@ class CollectTest(unittest.TestCase):
                     code = cli.main(
                         [
                             "collect",
+                            "--force",
                             "--source",
                             "bizinfo",
                             "--out",
@@ -153,6 +154,7 @@ class CollectOrderTest(unittest.TestCase):
                         code = cli.main(
                             [
                                 "collect",
+                                "--force",
                                 "--source",
                                 "bizinfo",
                                 "--out",
@@ -219,6 +221,7 @@ class CollectNewFirstTest(unittest.TestCase):
                 code = cli.main(
                     [
                         "collect",
+                        "--force",
                         "--source",
                         "bizinfo",
                         "--out",
@@ -301,6 +304,7 @@ class CollectCarryOverTest(unittest.TestCase):
                 code = cli.main(
                     [
                         "collect",
+                        "--force",
                         "--source",
                         "bizinfo",
                         "--out",
@@ -366,7 +370,7 @@ class CollectClosedTest(unittest.TestCase):
             contextlib.redirect_stdout(buffer),
         ):
             code = cli.main(
-                ["collect", "--source", "bizinfo", "--out", str(out), "--attachments", "5", "--queue-out", "", "--today", "2026-12-04", *extra]
+                ["collect", "--force", "--source", "bizinfo", "--out", str(out), "--attachments", "5", "--queue-out", "", "--today", "2026-12-04", *extra]
             )
         return code, enriched, buffer.getvalue(), json.loads(out.read_text(encoding="utf-8"))
 

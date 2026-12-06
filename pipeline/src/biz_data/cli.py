@@ -2,6 +2,11 @@
 
   python -m biz_data collect --source bizinfo --pages 10 --limit 300 --attachments 120 --out ../web/data/programs.json
   python -m biz_data collect --include-closed                     # 마감된 공고까지(기본은 신청 끝난 공고 제외)
+
+**같은 날 두 번 수집하지 않는다** — 오늘(KST) 이미 정상 수집한 출처는 건너뛴다. 수집 이력은 첨부 캐시 폴더의
+`.collect-state.json` 에 남기고(워크플로가 actions/cache 로 폴더를 보존한다) 날짜는 KST 로 비교한다.
+수동 실행 뒤 예약 크론이 또 돌아 기업마당 하루 한도를 두 번 쓰던 일을 막는다(2026-12-06).
+정말 한 번 더 받으려면 `--force`. 워크플로 파일은 고칠 필요가 없다 — 가드는 코드(collect) 안에 있다.
   python -m biz_data enrich --in ../web/data/programs.json --out ../web/data/programs.json --limit 40
   python -m biz_data extract downloads/공고문.hwp            # 첨부 텍스트 확인
   python -m biz_data fetch-attachment <url> --name 공고문.hwp  # 받아서 텍스트까지
@@ -49,6 +54,7 @@ from pathlib import Path
 from . import (
     attachments,
     calc_rules,
+    collect_guard,
     enrich,
     indexnow,
     pipeline,
@@ -115,16 +121,35 @@ def _attach_config(args: argparse.Namespace) -> enrich.AttachConfig:
 
 # ── 수집 ────────────────────────────────────────────────────
 def cmd_collect(args: argparse.Namespace) -> int:
+    today = dt.date.fromisoformat(args.today) if getattr(args, "today", None) else pipeline.today_kst()
+    # 하루 한 번만 수집한다 — 오늘(KST) 이미 정상 수집한 출처는 API 를 다시 두드리지 않는다.
+    # (수동 실행 뒤 예약 크론이 또 돌아 기업마당 하루 한도를 두 번 쓰던 일, 2026-12-06)
+    state_file = collect_guard.state_path(getattr(args, "cache_dir", None), getattr(args, "state", None))
+    state = collect_guard.load(state_file)
+    if not args.force and collect_guard.already_collected_today(state, args.source, today):
+        done = (state.get("sources") or {}).get(args.source, {}).get("last_success")
+        print(
+            f"= {args.source} 는 오늘({today}) 이미 수집을 마쳤습니다({str(done)[:16]}) — 건너뜁니다. "
+            "정말로 한 번 더 받으려면 --force 로 실행하세요.",
+            flush=True,
+        )
+        return 0
+
     source = adapter(args.source)
     attach_config = _attach_config(args)
-    if args.source == "bizinfo":
-        programs = source.collect(pages=args.pages, category=args.category)
-    else:
-        programs = source.collect(pages=args.pages)
+    try:
+        if args.source == "bizinfo":
+            programs = source.collect(pages=args.pages, category=args.category)
+        else:
+            programs = source.collect(pages=args.pages)
+    except Exception as error:  # 실패는 기록해 두고 그대로 올린다 — 다음 실행이 다시 받는다
+        collect_guard.save(
+            state_file, collect_guard.mark(state, args.source, ok=False, error=f"{type(error).__name__}: {error}")
+        )
+        raise
 
     # 이미 마감된 공고는 여기서 뺀다 — 어차피 공개되지 않는 글이 첨부 다운로드·limit 자리·대기열을 쓰지 않게.
     # (기업마당 응답에 마감 공고가 섞여 들어온다, 2026-12-04)
-    today = dt.date.fromisoformat(args.today) if getattr(args, "today", None) else pipeline.today_kst()
     if not args.include_closed:
         programs, closed = pipeline.filter_closed(programs, today=today)
         if closed:
@@ -148,6 +173,8 @@ def cmd_collect(args: argparse.Namespace) -> int:
     previous_public = _previous_rows(args.out)
     previous = previous_public + _previous_rows(args.queue_out)
     known_ids = pipeline.public_ids(previous_public)
+    # 정렬도 같은 기준일을 쓴다 — `--today` 로 날짜를 고정했는데 여기서 실제 오늘을 쓰면
+    # 그 날짜에 아직 접수 중인 공고가 '마감'으로 뒤로 밀려 첨부·목록 자리에서 빠진다(2026-12-06 테스트).
     programs.sort(key=lambda p: _collection_priority(p, known_ids, today))  # --today 를 주면 그 날짜 기준
     fresh = sum(1 for program in programs if program.id not in known_ids)
     print(f"수집 후보 {len(programs)}건 (신규·미공개 {fresh}건) — 신규 우선 → 마감임박 → 조회수", flush=True)
@@ -207,6 +234,8 @@ def cmd_collect(args: argparse.Namespace) -> int:
     print("공개 상태:", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     with_text = sum(1 for row in public if row.get("attachment_text"))
     print(f"공개분 첨부 본문: {with_text}/{len(public)}건 · 보류 {len(pending)}건")
+    # 오늘 수집을 마쳤다고 남긴다 — 같은 날 두 번째 실행은 --force 없이 건너뛴다
+    collect_guard.save(state_file, collect_guard.mark(state, args.source, ok=True, count=len(rows)))
     return 0
 
 
@@ -534,6 +563,16 @@ def main(argv: list[str] | None = None) -> int:
 
     collect = sub.add_parser("collect", help="공고를 받아 JSON 으로 저장(첨부 본문 포함)")
     collect.add_argument("--source", default="bizinfo", choices=["bizinfo", "kstartup"])
+    collect.add_argument(
+        "--force",
+        action="store_true",
+        help="오늘(KST) 이미 수집했어도 한 번 더 받는다 (기본은 하루 한 번만)",
+    )
+    collect.add_argument(
+        "--state",
+        default=None,
+        help="수집 이력 파일 (기본: 첨부 캐시 폴더의 .collect-state.json)",
+    )
     collect.add_argument("--pages", type=int, default=DEFAULT_PAGES, help=f"받을 페이지 수 (한 페이지 100건, 기본 {DEFAULT_PAGES})")
     collect.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help=f"저장할 최대 건수(기본 {DEFAULT_LIMIT}, 0=전부)")
     collect.add_argument("--category", default=None, help="기업마당 분야 코드(01 금융, 06 창업, 07 경영 …)")

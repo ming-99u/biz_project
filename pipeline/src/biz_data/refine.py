@@ -923,7 +923,13 @@ def _headline(program: dict[str, Any], lines: list[str]) -> str:
         sentence = re.split(r"(?<=[.!?])\s|\n", summary)[0].strip()
         tidy = _tidy_headline(sentence)
         if 10 <= len(tidy):
-            return _clip(tidy, 140)
+            if not _is_run_on(tidy):
+                return _clip(tidy, 140)
+            # 도입부가 붙은 문장은 제목으로 쓸 수 없다 — 공고 이름(원문 제목)이 그 자리를 맡는다.
+            # 본문 줄에서 다시 찾으면 표·서식 이름 같은 조각이 뽑혀 더 나빠진다(2026-12-06).
+            name = str(program.get("name") or "").strip()
+            if 10 <= len(name):
+                return _clip(name, 140)
     best_score = 0
     best = ""
     for line in lines:
@@ -934,7 +940,7 @@ def _headline(program: dict[str, Any], lines: list[str]) -> str:
         if not (20 <= len(line) <= 150):
             continue
         line = _tidy_headline(line)
-        if len(line) < 10:
+        if len(line) < 10 or _is_run_on(line):
             continue
         score = sum(2 for word in ("모집", "지원", "공고", "사업") if word in line)
         score -= sum(3 for word in ("바랍니다", "감사합니다", "문의", "붙임", "별첨") if word in line)
@@ -955,6 +961,21 @@ _ANNOUNCE_TAIL = re.compile(
     r"|\s*바랍니다\.?$"
 )
 _HEADLINE_TAIL = re.compile(r"(?:을|를|의|에|에서|으로|로|와|과|및|등)\s*$")
+
+# 공고문 도입부가 남은 문장 — 제목으로 쓰면 "… 모집하고자 다음과 같이 공고(3차)합니다." 가
+# 상세 맨 위에 그대로 올라간다(2026-12-06 라이브: 공개 105건 중 5건). 이런 문장은 버리고 공고 이름을 쓴다.
+# "…을 지원합니다" 처럼 사업을 한 줄로 말하는 문장은 막지 않는다 — 그건 제목으로 읽힌다.
+_RUN_ON = re.compile(
+    r"(?:다음|아래)\s*(?:과|와)?\s*같이"  # …을 다음과 같이 공고
+    r"|(?:공고|모집|안내|공모|접수)\s*(?:\([^)]{1,12}\))?\s*(?:합니다|하오니|드립니다)"  # …을 공고(3차)합니다
+    r"|(?:공고|모집|안내|공모|접수)\s*하고자"  # …을 모집하고자
+    r"|모집하고자|도모(?:하기|하고자)|바랍니다|주시기\s*바랍니다"
+)
+
+
+def _is_run_on(text: str) -> bool:
+    """공고문 도입부가 붙은 문장인가 — 제목으로 쓰면 "…바랍니다" 로 끝나 읽을 수 없다."""
+    return bool(_RUN_ON.search(str(text or "")))
 
 
 def _tidy_headline(text: str) -> str:

@@ -365,6 +365,36 @@ class MarksAndDuplicatesTest(unittest.TestCase):
         )
         self.assertEqual(guide["headline"], "2027년 벼 곡물건조기 지원사업 신청 공고")
 
+    def test_headline_falls_back_to_name_when_sentence_keeps_announcement_frame(self):
+        """`…공고(3차)합니다.`·`…다음과 같이` 처럼 도입부가 남은 문장은 제목으로 쓰지 않는다.
+
+        본문 줄에서 다시 찾으면 표·서식 이름 조각이 뽑혔다(2026-12-06 라이브).
+        """
+        for summary in (
+            "「2026년 우리동네 맑은공기 패키지 지원사업」 참여 사업자를 모집하고자 다음과 같이 공고(3차)합니다.",
+            "제주관광공사에서 다음과 같이 < 2026 그린 MICE 인센티브 지원 > 추가 모집을 진행합니다.",
+        ):
+            guide = refine.build_guide(
+                program(
+                    name="[경남] 김해시 2026년 3차 우리동네 맑은공기 패키지 지원사업 참여 사업자 모집 공고",
+                    summary=summary,
+                    attachment_text="○ 지원내용 : 시설 설치비\n○ 지원한도 : 1,000만원\n○ 제출서류 : 신청서 1부",
+                    attachment_meta=[],
+                )
+            )
+            self.assertEqual(guide["headline"], "[경남] 김해시 2026년 3차 우리동네 맑은공기 패키지 지원사업 참여 사업자 모집 공고")
+
+    def test_headline_keeps_short_statement_sentence(self):
+        """사업을 한 줄로 말하는 문장(`…을 지원합니다`)은 도입부가 아니므로 그대로 둔다."""
+        guide = refine.build_guide(
+            program(
+                name="다른 이름의 공고",
+                summary="소상공인 시설 교체 비용을 지원합니다.",
+                attachment_text="",
+                attachment_meta=[],
+            )
+        )
+        self.assertEqual(guide["headline"], "소상공인 시설 교체 비용을 지원합니다.")
 
 class TotalScaleLimitTest(unittest.TestCase):
     """한도는 '기업당' 금액이어야 한다 — 전체 융자 규모를 한도로 올리면 사장님이 판단을 망친다(2026-12-06)."""
