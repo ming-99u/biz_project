@@ -1,11 +1,12 @@
 name: 매일 공고 수집
 
-# 매일 07:40 KST(22:40 UTC 전날) 기업마당 공고를 받고, **공고문 첨부 텍스트**까지 뽑아 2차 가공한다.
-# 2차 가공 검증(pipeline/quality.py)을 통과한 공고만 web/data/programs.json(공개)에 들어가고,
-# 수집한 전부는 web/data/queue.json(대기열)에 남는다 — 수집 직후 바로 공개하지 않는다(2026-12-01).
+# 매일 07:40 KST(22:40 UTC 전날) 기업마당 공고를 받고, **공고문 첨부 텍스트**까지 뽑아 2차 가공(규칙 — 초안)한다.
+# web/data/programs.json(공개)에는 이미 공개된 공고와 **AI 가 써서 공개된 공고**만 들어가고,
+# 수집한 전부는 web/data/queue.json(대기열)에 남는다 — 새 글은 AI 가 쓴 뒤에만 공개한다(docs/ai-refine.md).
 # 파일이 바뀌면 커밋·푸시 → cloudflare-deploy 가 이어서 배포한다.
 # 첨부는 공고당 2개·8MB·전체 15분 예산으로 제한한다(수집이 밀리지 않게). 지난번에 읽은 본문은 다시 받지 않는다.
 # 필요 시크릿: BIZINFO_API_KEY (기업마당). GOV_API_KEY 는 K-Startup 까지 받을 때.
+# SUPABASE_SERVICE_ROLE_KEY 가 있으면 공개 스냅샷을 DB 의 공개 상태에 맞춘다(없으면 그 단계만 건너뛴다).
 on:
   schedule:
     - cron: "40 22 * * *"
@@ -70,8 +71,8 @@ jobs:
           restore-keys: |
             biz-attachments-
 
-      # 공개 스냅샷(programs.json)에는 2차 가공 검증(quality)을 통과한 공고만 들어간다.
-      # 수집한 전부는 queue.json 으로 남겨 2차 가공·검증 단계가 마저 채운다(바로 공개하지 않는다 — 2026-12-01).
+      # 공개 스냅샷(programs.json)에는 어제 공개돼 있던 공고만 남는다 — 새 글은 규칙 해설만으로 들어가지 않는다.
+      # 수집한 전부는 queue.json 으로 남겨 DB 반영(apply-refined, 새 글은 비공개 pending)·AI 2차 가공이 이어 받는다.
       - name: 수집·정리 (첨부 본문 + 2차 가공 + 검증)
         if: steps.check.outputs.ready == 'true'
         env:
@@ -90,6 +91,23 @@ jobs:
             --cache-dir tmp/attachments \
             --out ../web/data/programs.json \
             --queue-out ../web/data/queue.json
+
+      # 공개 스냅샷을 DB 의 공개 상태에 맞춘다 — AI 가 써서 공개된 글을 넣고, DB 가 숨긴(pending·skipped) 글은 뺀다.
+      # 새 글이 programs.json 에 들어오는 길은 여기뿐이다(ai_refine.snapshot — docs/ai-refine.md).
+      # 키가 없거나 실패하면 건너뛴다 — 그때 스냅샷에는 어제 공개분만 남으므로 새 글이 새지 않는다.
+      - name: 공개 스냅샷 맞추기 (AI 가 써서 공개된 글)
+        if: steps.check.outputs.ready == 'true'
+        env:
+          PYTHONPATH: src
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::notice::SUPABASE_SERVICE_ROLE_KEY 가 없어 공개 스냅샷 맞추기를 건너뜁니다."
+            exit 0
+          fi
+          python -m biz_data ai-snapshot --snapshot ../web/data/programs.json --queue ../web/data/queue.json \
+            || echo "::warning::공개 스냅샷을 DB 에 맞추지 못했습니다 — 어제 공개분만 남깁니다(새 글은 들어가지 않습니다)."
 
       - name: 바뀐 것이 있으면 커밋
         if: steps.check.outputs.ready == 'true'

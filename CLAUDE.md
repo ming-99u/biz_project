@@ -27,12 +27,18 @@
 ```
 기업마당 API ──collect(+첨부 다운로드)──> pipeline/src/biz_data ──> web/data/programs.json
                                                                       │
-                                                     refine(규칙) ────┤ guide·한도·금리·서류·함정
+                                                     refine(규칙) ────┤ guide·한도·금리·서류·함정 (AI 가 읽는 초안)
                                                                       │
                                        apply-refined(Secrets 있을 때) ─┴─> Supabase biz_programs ──> lib/programs.ts
-                                                                      └─> IndexNow (새·갱신 공고 URL, NEXT_PUBLIC_SITE_URL)
+                                         새 글은 status='pending'(비공개)   └─> IndexNow (공개된 글의 URL, NEXT_PUBLIC_SITE_URL)
+AI 2차 가공(ai_refine.py) ── 피클: ai-export → pipeline/queue 브랜치 → ai-apply / Claude: MCP refine_next → refine_save
+                          └─> 검사 통과한 글만 공개(status=공고 상태) ──> 다음 collect 의 ai-snapshot 이 programs.json 에 넣는다
 정책자금 금리표(분기 1회 수동) ──> web/data/calc-rules.json ──> biz_calc_rules ──> /funds · /me · /calculator · /compare
 ```
+
+**새 공고는 AI 가 쓴 뒤에만 공개한다**(`docs/ai-refine.md`). 고를 글·규칙·검사·공개 조건은 `ai_refine.py` 한 곳에만 둔다 —
+`cli.py`·`mcp_server.py`·워크플로에 판단을 넣지 않는다. `biz_programs` 를 읽는 화면 조회에는 `status=not.in.(pending,skipped)` 를
+꼭 건다(`web/lib/programs.ts` `VISIBLE_STATUS_FILTER`).
 
 ### 에이전트·검색 유입 (2026-12-02)
 
@@ -53,7 +59,9 @@
 | `enrich.py` | 공고당 파일 수·용량·시간 예산·캐시, 실패는 경고로 |
 | `refine.py` | 한도·금리·제외·서류·함정 TOP3·해설(규칙 기반, `missing` 표시) |
 | `reviews.py` | 웹 후기 규격(1인칭·1후기=1글·700자·headline 50자)·후기 게시판 글 맞추기(`docs/refine-rules.md` 7항) |
-| `pipeline.py` | `collect` → `export-pending` → `refine` → `merge-refined` / `apply-refined` |
+| `pipeline.py` | `collect` → `export-pending` → `refine` → `merge-refined` / `apply-refined` (새 글은 `pending`) |
+| `ai_refine.py` | AI 2차 가공 코어 — `queue`(가공할 글·규칙·초안) · `apply`(검사·반영·공개) · `snapshot`(공개 스냅샷 맞추기) |
+| `mcp_server.py` | MCP 도구 `refine_next`·`refine_save` — `ai_refine` 만 부른다 |
 | `collect_guard.py` | 하루 한 번만 수집 — 오늘(KST) 이미 정상 수집한 출처는 건너뛴다(상태: 첨부 캐시 폴더 `.collect-state.json`, `--force` 로 넘김) |
 | `supabase.py` | RPC 2개 + 대기열 뷰 읽기(service_role 전용) |
 

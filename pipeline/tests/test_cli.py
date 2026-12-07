@@ -91,6 +91,7 @@ class CollectTest(unittest.TestCase):
     def test_collect_writes_guide_and_short_text(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = pathlib.Path(tmp) / "programs.json"
+            queue = pathlib.Path(tmp) / "queue.json"
             with mock.patch("biz_data.cli.adapter", return_value=self.FakeSource()):
                 with contextlib.redirect_stdout(io.StringIO()):
                     code = cli.main(
@@ -104,11 +105,13 @@ class CollectTest(unittest.TestCase):
                             "--store-chars",
                             "60",
                             "--queue-out",
-                            "",
+                            str(queue),
                         ]
                     )
             self.assertEqual(code, 0)
-            rows = json.loads(out.read_text(encoding="utf-8"))
+            # 새 글은 규칙 해설만으로 공개 스냅샷에 들어가지 않는다 — AI 가 쓴 뒤에만 공개(대기열로 간다)
+            self.assertEqual(json.loads(out.read_text(encoding="utf-8")), [])
+            rows = json.loads(queue.read_text(encoding="utf-8"))
             self.assertEqual(len(rows), 1)
             row = rows[0]
             self.assertEqual(row["limit_text"], "5,000만원")
@@ -148,6 +151,7 @@ class CollectOrderTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             out = pathlib.Path(tmp) / "programs.json"
+            queue = pathlib.Path(tmp) / "queue.json"
             with mock.patch("biz_data.cli.adapter", return_value=self.FakeSource()):
                 with mock.patch("biz_data.cli.enrich.enrich", side_effect=fake_enrich):
                     with contextlib.redirect_stdout(io.StringIO()):
@@ -164,14 +168,14 @@ class CollectOrderTest(unittest.TestCase):
                                 "--attachments",
                                 "5",
                                 "--queue-out",
-                                "",
+                                str(queue),
                                 "--today",
                                 "2026-12-04",
                             ]
                         )
             self.assertEqual(code, 0)
             self.assertEqual(captured, ["B", "C"], "마감이 이른 순으로 남는 2건에만 첨부를 받는다")
-            rows = json.loads(out.read_text(encoding="utf-8"))
+            rows = json.loads(queue.read_text(encoding="utf-8"))
             self.assertEqual([row["source_id"] for row in rows], ["B", "C"])
             self.assertTrue(all(row["attachment_text"] for row in rows), "저장된 공고는 본문이 있어야 한다")
             self.assertEqual([row["limit_text"] for row in rows], ["5,000만원", "5,000만원"])
@@ -369,6 +373,10 @@ class CollectClosedTest(unittest.TestCase):
             mock.patch("biz_data.cli.enrich.enrich", side_effect=fake_enrich),
             contextlib.redirect_stdout(buffer),
         ):
+            # 이전 공개 스냅샷에 있던 글만 공개로 남는다(새 글은 AI 가 쓴 뒤에만 공개) — 전부 어제 공개됐던 글로 둔다
+            out.write_text(
+                json.dumps([{"id": f"bizinfo:{source_id}"} for source_id in "PTNX"]), encoding="utf-8"
+            )
             code = cli.main(
                 ["collect", "--force", "--source", "bizinfo", "--out", str(out), "--attachments", "5", "--queue-out", "", "--today", "2026-12-04", *extra]
             )

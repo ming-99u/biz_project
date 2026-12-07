@@ -31,6 +31,8 @@ pipeline/out/
 pipeline/tmp/
 # 로컬 collect 가 만드는 대기열 사본 — 저장소에 남기는 것은 web/data/queue.json 하나뿐
 pipeline/data/queue.json
+# 피클이 받아 온 AI 가공 대기열·결과(tools/queue/queue.sh) — 원본은 pipeline/queue 브랜치에 있다
+.queue/
 
 # OS
 .DS_Store

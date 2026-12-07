@@ -54,15 +54,19 @@ biz_project/
 │   ├── src/biz_data/enrich.py            첨부 내려받기 가드(용량·시간·캐시) + 추출
 │   ├── src/biz_data/refine.py            2차 가공 — 한도·금리·서류·제외·함정 TOP3·해설
 │   ├── src/biz_data/reviews.py           웹 후기 규격(1인칭·1후기=1글)·후기 게시판 글 맞추기
-│   ├── src/biz_data/pipeline.py          collect → export-pending → refine → apply-refined
+│   ├── src/biz_data/pipeline.py          collect → export-pending → refine → apply-refined (새 글은 비공개 pending)
+│   ├── src/biz_data/ai_refine.py         AI 2차 가공 — 피클(ai-export·ai-apply)·Claude(MCP) 공통, 통과한 글만 공개
+│   ├── src/biz_data/mcp_server.py        MCP 서버(refine_next·refine_save) — ai_refine 을 그대로 부른다
 │   ├── src/biz_data/supabase.py          Supabase REST(service_role 전용)
 │   ├── tools/verify_attachments.py       실데이터 추출 점검(기업마당 공고 번호로 바로)
 │   ├── sql/001_biz_schema.sql            공고·상품 스키마 — 전부 `biz_` 접두사(멱등)
 │   ├── sql/002_biz_community.sql         회원·게시판 스키마(멱등 · RLS · 댓글 수 트리거)
 │   ├── sql/003_biz_community_web_reviews.sql  웹 후기 글(source_type·source_key·'웹 후기' 라벨)
 │   ├── sql/004_biz_calc_rules.sql        계산기·금리표 기준값 표(biz_calc_rules — 분기 금리·소상공인 기준)
+│   ├── sql/006_biz_ai_gate.sql           공개 전(pending·skipped) 공고를 공개 읽기 정책에서도 뺀다
 │   └── tests/                            unittest 100여 개(네트워크·키 없이 돈다)
-└── docs/workflows/            ci · collect · apply-refined · cloudflare-deploy (웹에서 옮겨 올 파일)
+├── tools/queue/queue.sh       피클용 AI 가공 대기열 도구(pull·push·result — 키 없이 gh 만)
+└── docs/workflows/            ci · collect · apply-refined · ai-apply · cloudflare-deploy (웹에서 옮겨 올 파일)
 ```
 
 ## 데이터
@@ -95,7 +99,11 @@ biz_project/
 기업마당 API ─ collect(첨부 텍스트) ─→ web/data/programs.json ─ refine ─→ guide 컬럼
                                           │
                                           └─ apply-refined ─→ Supabase biz_upsert_program + biz_apply_refined(refined_at)
+                                               (새 글은 비공개 `pending` — 위 2차 가공은 AI 가 읽는 초안이다)
+AI 2차 가공: 피클(대기열 JSON)·Claude(MCP)가 같은 함수(ai_refine.py)로 해설을 쓰고, 검사를 통과한 글만 공개
 ```
+
+새 공고는 **AI 가 쓴 뒤에만 공개**됩니다 — 흐름·설정은 [docs/ai-refine.md](docs/ai-refine.md).
 
 ## 명령
 

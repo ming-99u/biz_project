@@ -3,6 +3,11 @@
 2026-12-01 사용자 결정: **비즈모아도 복지모아(gov_project)처럼 수집한 공고를 바로 사이트에 올리지 않는다.**
 공고문을 읽어 정리하고(2차 가공) 검증을 통과한 공고만 공개한다.
 
+> **2026-12-07 — 새 공고는 AI 가 쓴 뒤에만 공개한다.** 아래 규칙 가공·검증은 그대로 돌지만 그 결과는 **초안**이다.
+> 검증을 통과한 새 글은 DB 에 비공개(`status='pending'`)로 들어가고 공개 스냅샷(`programs.json`)에는 들어가지 않는다.
+> AI(피클·Claude)가 쓴 해설이 같은 검증을 통과하면 공개된다 — `docs/ai-refine.md`. 아래에서 "공개"라고 적힌 곳 중
+> **새 글**에 해당하는 부분은 "DB 에 pending 으로 넣는다"로 읽는다(이미 공개된 글의 유지·마감 규칙은 그대로다).
+
 ## 지금 돌아가는 순서 (워크플로 기준)
 
 ```
@@ -118,5 +123,6 @@ PYTHONPATH=src python -m biz_data apply-refined --in /tmp/pending.json --dry-run
 
 - `.github/workflows/collect.yml` 을 이 폴더의 사본으로 바꿔 올리기(에이전트 GitHub App 에 Workflows 쓰기 권한이 없다).
   `web/data/queue.json` 이 저장소에 함께 커밋되므로 `.gitignore` 는 건드리지 않는다(무시되지 않는 경로).
-- 2차 가공을 **AI로 다듬는 단계**는 아직 없다. 지금은 규칙 가공 + 검증까지이고, 대기열(`web/data/queue.json`)을
-  읽어 해설을 다시 쓰는 단계는 매일 아침 자동화(스케줄 작업)로 붙인다 — 그때 `apply-refined` 가 검증을 다시 본다.
+- 2차 가공을 **AI 가 쓰는 단계**는 2026-12-07 에 붙였다(`docs/ai-refine.md`). 피클은 `tools/queue/queue.sh`,
+  Claude 는 MCP(`python -m biz_data mcp`)로 같은 함수를 탄다. `.github/workflows/` 에 `ai-apply.yml` 을 올리고
+  `collect.yml`·`apply-refined.yml` 을 사본으로 바꿔야 돈다.

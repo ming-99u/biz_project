@@ -31,6 +31,12 @@
   python -m biz_data rules                      # DB 에 반영(멱등) — SUPABASE 키 필요
   python -m biz_data rules --merge --slug funds # DB 에 있는 값 위에 바뀐 칸만
 
+  AI 2차 가공(새 글은 AI 가 쓴 뒤에만 공개 — docs/ai-refine.md). MCP 도구와 같은 함수(ai_refine)를 탄다:
+  python -m biz_data ai-export --limit 20 --out pending_refine.json   # 가공할 글·규칙·초안 (= MCP refine_next)
+  python -m biz_data ai-apply --in refined_ready.json --dry-run       # 검사만 (= MCP refine_save)
+  python -m biz_data ai-snapshot                                      # 공개 스냅샷을 DB 의 공개 상태에 맞춘다
+  python -m biz_data mcp                                              # MCP 서버(stdio)
+
   스냅샷에 바로 해설까지 넣기(웹이 읽는 파일):
   python -m biz_data refine --in ../web/data/programs.json --out ../web/data/programs.json --flat
 
@@ -52,6 +58,7 @@ import sys
 from pathlib import Path
 
 from . import (
+    ai_refine,
     attachments,
     calc_rules,
     collect_guard,
@@ -194,10 +201,13 @@ def cmd_collect(args: argparse.Namespace) -> int:
         for warning in stats.warnings[:3]:
             print(f"  ! {warning}", flush=True)
 
+    # AI 가 쓴 해설은 규칙 해설로 덮어쓰지 않는다(공개 스냅샷에서도) — 원문이 바뀌면 AI 대기열(changed)이 다시 쓴다
+    ai_guides = {str(row.get("id")): row["guide"] for row in previous_public if pipeline.is_ai(row.get("guide"))}
     rows: list[dict] = []
     for program in programs:
-        guide = None if args.no_refine else refine.build_guide(program.to_dict())
-        if guide is not None:
+        guide = ai_guides.get(program.id)
+        if guide is None and not args.no_refine:
+            guide = refine.build_guide(program.to_dict())
             guide["attachment_hash"] = program.attachment_hash()
         row = pipeline.program_to_row(program, guide=guide)
         # 저장 길이를 줄인다 — 해설은 전문(최대 8천자)으로 계산하고 파일에는 발췌만 둔다
@@ -206,8 +216,8 @@ def cmd_collect(args: argparse.Namespace) -> int:
             row["attachment_text"] = text[: args.store_chars].rstrip() + "…"
         rows.append(row)
 
-    # 공개 스냅샷·DB 에는 검증을 통과한 것만 넣는다(어제 공개된 공고는 그대로 유지).
-    # 전부는 대기열 파일로 넘겨 2차 가공·검증 단계가 마저 채운다.
+    # 공개 스냅샷에는 어제 공개된 공고만 남긴다. 새 글은 대기열 파일로 넘겨 DB 에 비공개(pending)로 들어가고,
+    # AI 가 쓴 해설이 검사를 통과한 뒤 `ai-snapshot` 이 스냅샷에 넣는다(docs/ai-refine.md).
     public, pending = pipeline.split_for_publish(rows, previously_public=pipeline.public_ids(previous_public), today=today)
     # 어제 공개 목록에 있었는데 오늘 다시 수집되지 않은 공고(하루 상한을 넘어 이월된 분)를 대기열에 이어 둔다.
     # 이게 없으면 오늘 대기열이 어제 이월분을 덮어써 미공개 공고가 증발한다(2026-12-05).
@@ -362,6 +372,10 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
     )
     if counts.get("deferred"):
         print(f"  하루 신규 상한({args.max_new}건)을 넘어 다음 날로 미룬 {counts['deferred']}건 — 대기열에 그대로 남습니다")
+    if counts.get("inserted") and not args.dry_run:
+        print(f"  새 글 {counts['inserted']}건은 비공개(pending)로 들어갔습니다 — AI 가 쓴 해설이 검사를 통과하면 공개됩니다")
+    if counts.get("kept_ai"):
+        print(f"  AI 가 쓴 해설 {counts['kept_ai']}건은 규칙 해설로 덮어쓰지 않았습니다")
     if counts.get("posts_created") or counts.get("posts_updated") or counts.get("posts_hidden"):
         print(
             f"  후기 게시판 — 새 글 {counts['posts_created']} · 고침 {counts['posts_updated']} · "
@@ -388,6 +402,56 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
         else:
             print(f"  IndexNow 전송 — URL {result['urls']}건 (HTTP {result['status']})")
     return 0 if counts["errors"] == 0 else 1
+
+
+def cmd_ai_export(args: argparse.Namespace) -> int:
+    """피클 쪽 AI 2차 가공 대기열 — MCP refine_next 와 같은 함수(ai_refine.queue)."""
+    payload = ai_refine.queue(_require_db(), limit=args.limit)
+    _write(Path(args.out), payload)
+    print(f"AI 가공 대기 {payload['counts']} → {args.out}")
+    return 0
+
+
+def cmd_ai_apply(args: argparse.Namespace) -> int:
+    """피클이 쓴 결과 반영 — MCP refine_save 와 같은 함수(ai_refine.apply)."""
+    payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    report = ai_refine.apply(_require_db(), payload if isinstance(payload, dict) else {}, dry_run=args.dry_run)
+    if args.report:
+        _write(Path(args.report), report)
+    print(" ".join(f"{key}={value}" for key, value in report["counts"].items()))
+    for item in report["rejected"]:
+        print(f"  · 반려 {item['id']} — {' · '.join(item['problems'][:3])}")
+    for item in report["errors"]:
+        print(f"  ! 실패 {item['id']} — {item['error']}", file=sys.stderr)
+    return 0 if not report["errors"] else 1
+
+
+def cmd_ai_snapshot(args: argparse.Namespace) -> int:
+    """공개 스냅샷을 DB 의 공개 상태·AI 해설에 맞춘다 — 무엇을 넣고 뺄지는 ai_refine.snapshot 이 정한다."""
+    public = _previous_rows(args.snapshot)
+    rows, counts = ai_refine.snapshot(_require_db(), public, _previous_rows(args.queue))
+    if rows != public and not args.dry_run:
+        _write(Path(args.snapshot), rows)
+    mode = "드라이런 — " if args.dry_run else ""
+    print(
+        f"{mode}공개 스냅샷 {len(rows)}건 — AI 가 써서 공개된 글 {counts['added']}건 넣음 · "
+        f"해설 {counts['updated']}건 맞춤 · 비공개 글 {counts['removed']}건 뺌 → {args.snapshot}"
+    )
+    return 0
+
+
+def cmd_mcp(args: argparse.Namespace) -> int:
+    from . import mcp_server  # mcp 패키지는 이 명령에서만 필요하다
+
+    mcp_server.main()
+    return 0
+
+
+def _require_db() -> Supabase:
+    db = Supabase.from_env()
+    if db is None:
+        raise SupabaseError("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 없습니다.")
+    return db
 
 
 def cmd_tidy_notices(args: argparse.Namespace) -> int:
@@ -646,6 +710,25 @@ def main(argv: list[str] | None = None) -> int:
         help=f"하루(KST) 새로 공개할 공고 수 상한(기본 {pipeline.DAILY_NEW_LIMIT}, 0=상한 없음) — 기존 글 갱신은 상관없음",
     )
     apply_cmd.set_defaults(func=cmd_apply_refined)
+
+    ai_export = sub.add_parser("ai-export", help="AI 2차 가공 대기열 내보내기 (피클용 — MCP refine_next 와 같다)")
+    ai_export.add_argument("--out", default="pending_refine.json")
+    ai_export.add_argument("--limit", type=int, default=20)
+    ai_export.set_defaults(func=cmd_ai_export)
+
+    ai_apply = sub.add_parser("ai-apply", help="AI 가 쓴 결과 반영·공개 (피클용 — MCP refine_save 와 같다)")
+    ai_apply.add_argument("--in", dest="input", required=True)
+    ai_apply.add_argument("--report", default="")
+    ai_apply.add_argument("--dry-run", action="store_true")
+    ai_apply.set_defaults(func=cmd_ai_apply)
+
+    ai_snapshot = sub.add_parser("ai-snapshot", help="공개 스냅샷(programs.json)을 DB 의 공개 상태·AI 해설에 맞춘다")
+    ai_snapshot.add_argument("--snapshot", default="../web/data/programs.json")
+    ai_snapshot.add_argument("--queue", default="../web/data/queue.json", help="수집분 — AI 가 써서 공개된 글을 여기서 가져온다")
+    ai_snapshot.add_argument("--dry-run", action="store_true")
+    ai_snapshot.set_defaults(func=cmd_ai_snapshot)
+
+    sub.add_parser("mcp", help="MCP 서버(stdio) — Claude 가 AI 2차 가공을 할 때").set_defaults(func=cmd_mcp)
 
     expire_cmd = sub.add_parser("expire", help="마감일이 지난 공고를 내린다(status=closed)")
     expire_cmd.add_argument("--today", default=None, help="이 날짜(KST, YYYY-MM-DD)로 판단 — 기본은 오늘")
