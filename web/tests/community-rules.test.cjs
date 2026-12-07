@@ -28,7 +28,7 @@ assert.equal(rules.visibleFilter({ memberId: "x", isAdmin: true }), null, "운�
 assert.deepEqual(rules.visibleFilter({ memberId: "not-a-uuid" }), { notCategory: "suggestion" }, "모양이 아니면 비로그인과 같게");
 
 // ── 작성자 가리기 ────────────────────────────────────────────────
-assert.equal(rules.maskAuthor("강민구"), "강○○");
+assert.equal(rules.maskAuthor("홍길동"), "홍○○");
 assert.equal(rules.maskAuthor("김"), "김");
 assert.equal(rules.maskAuthor(""), "회원");
 assert.equal(rules.maskAuthor(null), "회원");

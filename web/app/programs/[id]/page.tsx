@@ -1,9 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProgram, getPrograms, periodText, statusOf, statusBadgeClass, daysLeft, isExpired, STATUS_LABEL, guideOf, excerpt, reviewsOf } from "@/lib/programs";
+import {
+  getProgram,
+  getPrograms,
+  periodText,
+  isExpired,
+  guideOf,
+  excerpt,
+  reviewsOf,
+  todayKst,
+} from "@/lib/programs";
 import { formsOf, downloadPath } from "@/lib/forms";
 import AdGate from "@/components/AdGate";
+import { DeadlineBadge, DeadlineFact, ExpiredNotice } from "@/components/Deadline";
+import RepayPreviewCard from "@/components/RepayPreviewCard";
+import { repayPreview } from "@/lib/repay-preview";
+import { loadCalcRules } from "@/lib/calc-config";
 import RelatedForms from "@/components/RelatedForms";
 import RelatedPrograms from "@/components/RelatedPrograms";
 import CommunityProgramReviews from "@/components/CommunityProgramReviews";
@@ -14,7 +27,7 @@ import CrossSiteHint from "@/components/CrossSiteHint";
 import TrustBox from "@/components/TrustBox";
 import { pickRelated } from "@/lib/related";
 import { limitAmount } from "@/lib/limit-amount";
-import { SITE_URL } from "@/lib/site";
+import { SITE_URL, metaDescription } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
 import { SITE_NAME } from "@/lib/site";
 
@@ -55,7 +68,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { id } = await params;
   const program = await getProgram(decodeURIComponent(id));
   if (!program) return { title: "공고를 찾을 수 없습니다" };
-  const description = (program.summary || program.target || program.name).slice(0, 150);
+  // 줄바꿈·마크다운 기호를 걷어내고 150자에서 자른다 — 검색 결과에 `…사업입니다.\n구미시 내 본사` 처럼
+  // 개행이 섞여 나오던 자리(2026-12-07 4개 사이트 통합 점검)
+  const description = metaDescription(program.summary || program.target || program.name, 150);
   return {
     title: program.name,
     description,
@@ -91,13 +106,36 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const program = await getProgram(decodeURIComponent(id));
   if (!program) notFound();
 
-  const status = statusOf(program);
   const closed = isExpired(program);
-  const left = daysLeft(program.apply_end);
+  // 마감 배지·마감 칸은 브라우저가 오늘 날짜로 다시 센다(components/Deadline.tsx) —
+  // 캐시된 화면에서 이미 끝난 공고가 'D-3' 로 남지 않게.
+  const today = todayKst();
   const guide = guideOf(program);
   const reviews = reviewsOf(guide);
   const limit = limitAmount(filled(guide?.limit_text, program.limit_text));
   const forms = formsOf(guide, list(program.attachments));
+  // 이 공고가 융자라면 첫 화면에서 월 상환액을 미리 보여 준다(보조금·바우처 공고에는 붙이지 않는다)
+  const calcRules = await loadCalcRules();
+  const preview = repayPreview(
+    {
+      name: program.name,
+      category: program.category,
+      summary: program.summary,
+      rateText: guide?.rate_text ?? program.rate_text,
+      limitText: program.limit_text,
+      guide,
+    },
+    calcRules.repay,
+    calcRules.funds.baseRate,
+  );
+  // 핵심 요약과 '공고문에서 뽑은 핵심'이 같은 문장을 두 번 보여 주지 않게 —
+  // 요약에 이미 나온 대상 문장은 아래 목록에서 뺀다(2026-12-07).
+  const keyTarget = (guide?.targets?.[0] || program.target || "").trim();
+  const squashed = (text: string) => text.replace(/[\s·∙.,·]/g, "").slice(0, 60);
+  const extraTargets = list(guide?.targets).filter((target) => squashed(target) !== squashed(keyTarget));
+  // '공고문에서 뽑은 핵심'의 한도·금리 카드는 핵심 요약과 **같은 값**이다(filled() 가 guide.limit_text 를 먼저 쓴다).
+  // 그래서 그 칸을 없애고, 요약에 없는 내용(대상 목록·정리 문장)만 남긴다 — 남는 게 없으면 구획을 접는다.
+  const hasKeyDetail = extraTargets.length > 0 || Boolean(guide?.guide_text);
   // 첨부 목록의 링크도 전용 다운로드 페이지를 거치게 한다 — 기업마당 파일 주소로 바로 내보내지 않는다(2026-12-02)
   const formIndexOfUrl = new Map(forms.map((form, index) => [form.url, index]));
   const quotes = excerpt(program, 4);
@@ -129,6 +167,10 @@ export default async function ProgramDetailPage({ params }: PageProps) {
         provider: { "@type": "GovernmentOrganization", name: program.provider || "대한민국 정부" },
         areaServed: program.region,
         serviceType: program.category || "지원사업",
+        // 원문 수정일·신청 마감을 구조화한다(2026-12-07) — 에이전트가 본문을 다시 읽지 않고
+        // "언제까지 받나 · 언제 갱신됐나"를 꺼내 쓸 수 있게. 마감일 당일까지 접수로 본다.
+        ...(program.updated_at ? { dateModified: program.updated_at.slice(0, 10) } : {}),
+        ...(program.apply_end ? { validThrough: `${program.apply_end}T23:59:59+09:00` } : {}),
         // 지원 한도·신청 마감을 구조화한다(2026-12-05) — 검색·AI 가 "얼마를·언제까지"를 바로 꺼내 쓸 수 있게.
         // 한도는 공고문에서 읽은 문구가 있을 때만 넣는다(추측값 금지, CLAUDE.md 4항).
         ...(limit
@@ -137,7 +179,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
                 "@type": "Offer",
                 category: "지원금",
                 priceCurrency: "KRW",
-                ...(program.apply_end ? { availabilityEnds: `${program.apply_end}T23:59:59+09:00` } : {}),
+                ...(program.apply_end ? { availabilityEnds: `${program.apply_end}T23:59:59+09:00`, validThrough: `${program.apply_end}T23:59:59+09:00` } : {}),
                 availabilityStarts: program.apply_start ? `${program.apply_start}T00:00:00+09:00` : undefined,
                 url: program.url || `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
                 priceSpecification: {
@@ -149,7 +191,14 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               },
             }
           : program.apply_end
-            ? { offers: { "@type": "Offer", category: "지원금", availabilityEnds: `${program.apply_end}T23:59:59+09:00` } }
+            ? {
+                offers: {
+                  "@type": "Offer",
+                  category: "지원금",
+                  availabilityEnds: `${program.apply_end}T23:59:59+09:00`,
+                  validThrough: `${program.apply_end}T23:59:59+09:00`,
+                },
+              }
             : {}),
       },
     ],
@@ -182,10 +231,13 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <ul className="mt-2.5 space-y-1.5">
               {related.map((item) => (
                 <li key={item.id} className="flex flex-wrap items-baseline gap-1.5 text-[13.5px] leading-snug">
-                  <span className={`badge text-[11.5px] ${statusBadgeClass(statusOf(item))}`}>
-                    {STATUS_LABEL[statusOf(item)]}
-                    {statusOf(item) === "soon" && daysLeft(item.apply_end) !== null ? ` D-${daysLeft(item.apply_end)}` : ""}
-                  </span>
+                  <DeadlineBadge
+                    applyStart={item.apply_start}
+                    applyEnd={item.apply_end}
+                    status={item.status}
+                    today={today}
+                    className="text-[11.5px]"
+                  />
                   <Link href={`/programs/${encodeURIComponent(item.id)}`} className="font-semibold text-[var(--accent-dark)] underline underline-offset-2">
                     {item.name}
                   </Link>
@@ -204,10 +256,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
 
       <header className="mt-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`badge ${statusBadgeClass(status)}`}>
-            {STATUS_LABEL[status]}
-            {status === "soon" && left !== null ? ` D-${left}` : ""}
-          </span>
+          <DeadlineBadge applyStart={program.apply_start} applyEnd={program.apply_end} status={program.status} today={today} />
           <span className="badge badge-muted">{program.category || "분야"}</span>
           {program.subcategory ? <span className="badge badge-muted">{program.subcategory}</span> : null}
           <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
@@ -218,6 +267,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           {program.agency ? ` · ${program.agency}` : ""}
         </p>
       </header>
+
+      {/* 배포 뒤에 마감된 공고 — 캐시된 배너가 없어도 브라우저에서 한 번 더 알린다 */}
+      <ExpiredNotice applyStart={program.apply_start} applyEnd={program.apply_end} status={program.status} today={today} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <div className="min-w-0">
@@ -244,11 +296,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <div className="stat-card">
                 <dt className="text-[12px] font-bold text-[var(--text-subtle)]">신청 마감</dt>
                 <dd className="text-[14px] font-extrabold leading-snug">
-                  {status === "closed"
-                    ? "마감"
-                    : status === "soon" && left !== null
-                      ? `${program.apply_end ?? "확인"} (D-${left})`
-                      : periodText(program)}
+                  <DeadlineFact applyStart={program.apply_start} applyEnd={program.apply_end} status={program.status} today={today} />
                 </dd>
               </div>
             </dl>
@@ -256,6 +304,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">금리 {guide.rate_text}</p>
             ) : null}
           </section>
+
+          {/* 융자 공고라면 첫 화면에서 월 상환액까지 — 계산기로 내려가지 않아도 감이 잡히게(2026-12-07) */}
+          {preview && !closed ? <RepayPreviewCard preview={preview} /> : null}
 
           {/*
             공식 원문·신청 바로가기 — '기업마당에서 원문 보기'가 오른쪽 칸에만 있어서 휴대폰(오른쪽 칸이
@@ -320,25 +371,16 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <CompareLinks category={program.category} />
           </div>
 
-          {guide && (guide.limit_text || guide.rate_text || list(guide.targets).length) ? (
+          {guide && hasKeyDetail ? (
             <section className="mt-6">
               <div className="section-head">
                 <h2>공고문에서 뽑은 핵심</h2>
                 <span className="text-[12px] text-[var(--text-subtle)]">첨부 공고문 자동 정리</span>
               </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                <div className="stat-card">
-                  <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 한도</dt>
-                  <dd className="text-[14px] font-extrabold">{filled(guide.limit_text, program.limit_text) || "공고 확인"}</dd>
-                </div>
-                <div className="stat-card">
-                  <dt className="text-[12px] font-bold text-[var(--text-subtle)]">금리</dt>
-                  <dd className="text-[14px] font-extrabold">{guide.rate_text || "공고 확인"}</dd>
-                </div>
-              </div>
-              {list(guide.targets).length > 0 ? (
-                <ul className="mt-3 space-y-1.5">
-                  {list(guide.targets).slice(0, 4).map((target) => (
+              {/* 한도·금리 카드는 위 핵심 요약과 같은 값이라 뺐다 — 남는 것(대상 목록·정리 문장)만 보여 준다(2026-12-07) */}
+              {extraTargets.length > 0 ? (
+                <ul className="mt-2 space-y-1.5">
+                  {extraTargets.slice(0, 4).map((target) => (
                     <li key={target} className="flex gap-1.5 text-[13.5px] leading-relaxed text-[var(--text-muted)]">
                       <span aria-hidden="true" className="text-[var(--text-subtle)]">·</span>
                       <span>{target}</span>
@@ -415,7 +457,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
-          {program.target ? (
+          {program.target && squashed(program.target) !== squashed(keyTarget) ? (
             <section className="mt-6">
               <h2 className="text-[16px] font-extrabold">지원 대상</h2>
               <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-[var(--text-muted)]">{program.target}</p>

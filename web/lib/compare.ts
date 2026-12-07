@@ -55,6 +55,10 @@ export interface CompareContext {
   generalLimitManwon: number;
   innovationRate: number;
   creditWeakRate: number;
+  /** 직접대출 대표 상품(혁신성장촉진자금) 금리 — 직접/대리 비교글(2026-12-07) */
+  directRate: number;
+  /** 대리대출 대표 상품(일반경영안정자금) 금리 — 직접/대리 비교글(2026-12-07) */
+  agencyRate: number;
   companyLimitWorking: string;
   graceYears: number;
   termYears: number;
@@ -75,6 +79,9 @@ export function compareContext(rules: CalcRules): CompareContext {
     generalLimitManwon: rules.repay.generalLimitManwon,
     innovationRate: byId.get("innovation-growth")?.rate ?? 4.52,
     creditWeakRate: byId.get("credit-weak")?.rate ?? 5.72,
+    // 직접대출·대리대출 대표 상품 — 18개 상품의 방식을 대표하는 두 줄(2026-12-07)
+    directRate: byId.get("innovation-growth")?.rate ?? 4.52,
+    agencyRate: byId.get("general-stability")?.rate ?? 4.72,
     companyLimitWorking: rules.funds.companyLimit.working,
     graceYears: rules.repay.standard.graceYears,
     termYears: rules.repay.standard.termYears,
@@ -113,9 +120,9 @@ function refinanceTable(ctx: CompareContext): CompareTable {
   };
 }
 
-/** 세 편의 글 — 숫자만 넘겨받아 만든다(테스트에서 같은 함수로 검증). */
+/** 네 편의 글 — 숫자만 넘겨받아 만든다(테스트에서 같은 함수로 검증). */
 export function compareGuides(ctx: CompareContext): CompareGuide[] {
-  return [refinanceGuide(ctx), stabilityGuide(ctx), growthGuide(ctx)];
+  return [refinanceGuide(ctx), stabilityGuide(ctx), growthGuide(ctx), channelGuide(ctx)];
 }
 
 function refinanceGuide(ctx: CompareContext): CompareGuide {
@@ -367,8 +374,140 @@ function growthGuide(ctx: CompareContext): CompareGuide {
   };
 }
 
+/**
+ * 직접대출 vs 대리대출 (2026-12-07 추가)
+ *
+ * 정책자금 18개 상품은 **돈이 나오는 곳**이 둘로 갈린다. 직접대출은 소진공이 직접 심사해 실행하고,
+ * 대리대출은 소진공이 추천하면 은행이 자체 심사로 실행한다. 금리 차이는 0.2%p 안팎이지만,
+ * 문턱·서류·한도에서 갈리므로 "어느 쪽이 내 상황에 맞나"가 더 중요하다.
+ */
+function channelGuide(ctx: CompareContext): CompareGuide {
+  const diff = Math.abs(ctx.agencyRate - ctx.directRate).toFixed(2);
+  return {
+    slug: "direct-vs-agency-loan",
+    eyebrow: "대출 방식 비교",
+    title: `직접대출 ${ctx.directRate}% vs 대리대출 ${ctx.agencyRate}% — 심사하는 곳도, 돈이 나오는 곳도 다릅니다`,
+    description: `소상공인 정책자금은 소진공이 직접 실행하는 직접대출(대표 혁신성장촉진자금 연 ${ctx.directRate}%)과 소진공 추천 뒤 은행이 실행하는 대리대출(대표 일반경영안정자금 연 ${ctx.agencyRate}%)로 나뉩니다. 대상·한도·준비물·신청 순서를 비교합니다.`,
+    left: "직접대출",
+    right: "대리대출",
+    summary: `금리는 직접대출이 ${diff}%p 낮지만 요건 증빙이 필요합니다. 문턱이 낮고 한도가 작은 쪽은 대리대출(일반경영안정자금)이에요.`,
+    rows: [
+      {
+        label: "대표 상품",
+        left: "혁신성장촉진자금·신용취약소상공인자금 등",
+        right: "일반경영안정자금·소공인특화자금·긴급경영안정자금 등",
+      },
+      {
+        label: "대상",
+        left: "수출·매출 신장·스마트공장 도입 같은 성장 요건을 증빙할 수 있는 소상공인",
+        right: "업력과 관계없이 「소상공인기본법」상 소상공인(상품별 요건은 따로)",
+      },
+      {
+        label: "금리",
+        left: `연 ${ctx.directRate}% 변동(대표 상품 기준)`,
+        right: `연 ${ctx.agencyRate}% 변동(일반경영안정자금 기준)`,
+      },
+      {
+        label: "한도",
+        left: "혁신형 운전 2억·시설 10억 / 일반형 운전 1억·시설 5억",
+        right: `연 ${Math.round(ctx.generalLimitManwon).toLocaleString("ko-KR")}만원(일반경영안정자금)`,
+      },
+      {
+        label: "돈이 나오는 곳",
+        left: "소상공인시장진흥공단이 직접 심사해 실행",
+        right: "소진공이 추천하면 은행이 자체 신용심사로 실행(보증서가 필요한 경우가 많다)",
+      },
+      {
+        label: "기간·상환",
+        left: `${ctx.termYears}년 이내(거치 ${ctx.graceYears}년 포함), 원금 ${ctx.splitPercent}%는 ${ctx.splitIntervalMonths}개월마다 분할`,
+        right: "공고·은행 약정에 따라 다름(대체로 같은 표준 구조)",
+      },
+      {
+        label: "준비물",
+        left: "사업자등록증, 매출·성장 요건 증빙(수출실적·스마트공장 구축 등)",
+        right: "사업자등록증, 매출 증빙, 납세증명서, 보증기관 서류",
+      },
+      {
+        label: "신청 창구",
+        left: "소상공인정책자금 온라인 접수(ols.semas.or.kr)",
+        right: "소진공 접수·추천 뒤 거래 은행 창구·앱",
+      },
+      {
+        label: "주의",
+        left: "요건 증빙이 없으면 신청 자체가 어렵다",
+        right: "추천을 받아도 은행 심사에서 한도가 줄거나 거절될 수 있다",
+      },
+    ],
+    sections: [
+      {
+        heading: "금리 차이는 작고, 문턱 차이는 큽니다",
+        paragraphs: [
+          `직접대출 대표 상품이 연 ${ctx.directRate}%, 대리대출 대표 상품이 연 ${ctx.agencyRate}%로 ${diff}%p 차이입니다. 5,000만원을 1년 빌린다면 이자 차이는 10만원 안팎이에요.`,
+          "대신 직접대출은 성장 요건을 증빙해야 합니다. 수출 실적, 2년 연속 매출 신장, 스마트공장 도입 같은 자료가 없으면 신청 자체가 어려워요. 준비물이 없다면 대리대출(일반경영안정자금)이 현실적입니다.",
+        ],
+      },
+      {
+        heading: "돈이 나오는 곳이 다릅니다",
+        paragraphs: [
+          "직접대출은 소진공이 심사하고 소진공 자금으로 실행합니다. 대리대출은 소진공이 '이 사람은 대상'이라고 추천하면, 은행이 자체 신용심사를 거쳐 대출을 실행해요. 그래서 같은 추천을 받아도 은행·신용도에 따라 한도가 달라집니다.",
+          "보증기관(지역신용보증재단 등) 보증서가 필요한 상품이 많아, 보증 심사까지 함께 걸립니다. 신청 전에 거래 은행과 보증기관에 한 번에 물어보면 서류를 두 번 준비하지 않습니다.",
+        ],
+      },
+      {
+        heading: "어느 쪽부터 볼까",
+        bullets: [
+          "성장 요건(수출·매출 신장·스마트공장) 증빙이 있다 — 직접대출 상품을 먼저 확인한다.",
+          "처음 신청하고 특별한 요건이 없다 — 대리대출(일반경영안정자금)로 시작한다.",
+          "필요한 금액이 7,000만원을 넘는다 — 대리대출 한도로는 모자라므로 직접대출·시설자금을 함께 본다.",
+          "은행 거래·신용도가 약하다 — 추천 뒤에도 은행 심사에서 막힐 수 있으니 보증기관 상담을 먼저 한다.",
+        ],
+      },
+      {
+        heading: "신청 순서 — 추천과 실행을 나눠서",
+        bullets: [
+          "1. 소상공인정책자금 온라인 접수에서 지금 열린 공고와 접수 기간을 확인한다.",
+          "2. 직접대출은 요건 증빙을, 대리대출은 은행·보증기관 서류를 먼저 준비한다.",
+          "3. 대리대출은 소진공 추천서를 받은 뒤 은행에 제출한다. 추천 없이 은행부터 가면 다시 돌아온다.",
+          "4. 승인·한도는 심사에서 정해진다. 다른 정책자금과 중복 지원 제한도 함께 확인한다.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "직접대출과 대리대출을 같이 받을 수 있나요?",
+        a: `기업당 전체 한도(운전자금 ${ctx.companyLimitWorking} 이내)와 중복 지원 제한이 함께 걸립니다. 두 방식을 동시에 신청하기 전에 소진공 지역센터나 보증기관에 총 한도를 확인하세요.`,
+      },
+      {
+        q: "대리대출은 은행에서 직접 신청하면 되나요?",
+        a: "아닙니다. 소진공 접수·추천이 먼저입니다. 추천서 없이 은행에 가면 대상 확인부터 다시 해야 합니다.",
+      },
+      {
+        q: "금리만 보면 직접대출이 유리한가요?",
+        a: `금리는 직접대출이 ${diff}%p 낮은 경우가 많지만, 요건 증빙이 없으면 신청할 수 없습니다. 문턱과 한도를 함께 보고 고르세요.`,
+      },
+      {
+        q: "대출 기간과 상환 방식은 어떻게 되나요?",
+        a: `정책자금은 대체로 ${ctx.termYears}년 이내(거치 ${ctx.graceYears}년 포함)이고, 원금의 ${ctx.splitPercent}%는 ${ctx.splitIntervalMonths}개월마다 나눠 갚고 나머지는 만기에 갚습니다. 상품·공고에 따라 다를 수 있습니다.`,
+      },
+    ],
+    links: [
+      { href: "/funds?channel=직접대출", label: "직접대출 상품만 보기" },
+      { href: "/funds?channel=대리대출", label: "대리대출 상품만 보기" },
+      { href: `/calculator/repay?principal=30000000&rate=${ctx.directRate}`, label: "3,000만원 상환액 계산" },
+      { href: "/me", label: "내가 받을 수 있는 자금 진단" },
+    ],
+    checkedAt: ctx.checkedAt,
+    keywords: ["직접대출", "대리대출", "소상공인 정책자금", "혁신성장촉진자금", "일반경영안정자금"],
+  };
+}
+
 export function findGuide(slug: string, ctx: CompareContext): CompareGuide | undefined {
   return compareGuides(ctx).find((guide) => guide.slug === slug);
 }
 
-export const COMPARE_SLUGS = ["policy-vs-bank-refinance", "stability-vs-emergency-fund", "startup-vs-growth-fund"] as const;
+export const COMPARE_SLUGS = [
+  "policy-vs-bank-refinance",
+  "stability-vs-emergency-fund",
+  "startup-vs-growth-fund",
+  "direct-vs-agency-loan",
+] as const;

@@ -84,8 +84,16 @@ _RATE = re.compile(r"(?:연|연리|금리)\s*(?::|은|는)?\s*(\d+(?:\.\d+)?)\s*
 # 한도와 '전체 자금 규모'를 가르는 말 — 2026-12-06 라이브: 전남광주 청년기업 인증 공고의
 # "중소기업육성자금 4,000억 원 운용"(전체 운용 규모)을 기업당 한도로 올려 "지원 금액 4,000억원"
 # 이라고 표시했다. 실제 기업당 한도는 같은 공고의 "융자한도 상향: 시설 20억·운영 6억" 이다.
+# '기업당 한도'는 사장님이 받을 수 있는 금액이다 — 한도 후보로 친다.
 _PER_UNIT = re.compile(
-    r"업체당|기업당|개사당|업소당|점포당|사업장당|팀당|건당|인당|명당|1\s*개사|1\s*개\s*기업|기업\s*별|업체\s*별"
+    r"업체당|기업당|개사당|업소당|점포당|사업장당|1\s*개사|1\s*개\s*기업|기업\s*별|업체\s*별"
+)
+# '1인당·건당·명당'은 단가다 — 인건비 월 234만원, 관광객 1인당 8,000원처럼 **한 사람·한 건**에 붙는 금액이라
+# 지원 한도로 올리면 "이 공고로 234만원을 받는다"로 잘못 읽힌다(2026-12-07 4개 사이트 통합 점검).
+_PER_UNIT_RATE = re.compile(
+    r"1\s*인|인\s*당|명\s*당|건\s*당|팀\s*당|회\s*당|척\s*당|대\s*당|개\s*당"
+    # 한 사람에게 나가는 월액 — "참여청년 임금 : 월 최대 234만원", "인건비 월 200만원"
+    r"|임금|인건비|급여|시급|수당"
 )
 _TOTAL_SCALE = re.compile(
     r"총\s*사업비|총\s*사업\s*규모|총\s*규모|총\s*액|조\s*성|운\s*용|융자\s*규\s*모|융자\s*금\s*액|지원\s*규\s*모|자금\s*규\s*모|사업\s*규\s*모|예산(?:\s*규\s*모)?"
@@ -479,6 +487,9 @@ def _pick_limit(sections, lines: list[str], evidence: list[str]) -> str:
             window = line[max(0, match.start() - 28):match.end() + 10]
             per_unit = bool(_PER_UNIT.search(window))
             total_scale = bool(_TOTAL_SCALE.search(window))
+            # 단가(1인당·건당)는 한도가 아니다 — 기업당 한도가 함께 적혀 있을 때만 그 값을 쓴다
+            if _PER_UNIT_RATE.search(window) and not per_unit:
+                continue
             if total_scale and not per_unit:
                 continue
             amount = _format_won(value)
@@ -662,6 +673,22 @@ def _pick_targets(sections, lines: list[str]) -> list[str]:
     return [_clip(item, 150) for item in _dedupe(out)[:6]]
 
 
+# 첨부 파일 이름 — 확장자가 붙은 낱말(`2026년 12월 … 계획.hwpx`). `*.pdf` 처럼 확장자만 적은 안내는 잡지 않는다.
+_ATTACH_FILE = re.compile(
+    r"(?:^|[\s\]])[A-Za-z0-9가-힣()\]\[_-]{2,}\.(?:hwp|hwpx|hml|pdf|docx?|xlsx?|pptx?|zip|alz|7z|rar)\b",
+    re.I,
+)
+# 다른 칸의 라벨이 앞에 붙은 줄 — 지원 대상 칸에 서류 목록·개요·신청방법이 섞이던 자리(2026-12-07)
+_OTHER_FIELDS = (
+    r"(?:지원\s*내용|지원\s*조건|지원\s*기준|사업\s*개요|사업\s*목적|신청\s*방법|지급\s*방법"
+    r"|평가\s*방법|사업\s*비|지원\s*규모|지원\s*한도|지원\s*혜택|문의\s*처|접수\s*처)"
+)
+_OTHER_FIELD_LABEL = re.compile(
+    r"^(?:구비|제출|첨부|신청|필요|준비|청구)\s*서류\s*(?:[:：—]|$)|^" + _OTHER_FIELDS + r"\s*[:：—]"
+)
+# 서류 목록에서만 쓰는 규칙 — `제출서류 : …` 는 서류를 나열한 줄일 수 있어 건드리지 않는다
+_OTHER_FIELD_ONLY = re.compile(r"^" + _OTHER_FIELDS + r"\s*[:：—]")
+
 # 지원 대상 줄 앞에 붙은 라벨 — "사 업 명 : …", "지원자격 : …", "지원 대상․상품 : ｢ 소상공인기본법｣".
 # 2026-12-06 라이브: 공개 105건 중 24건의 지원 대상 첫 줄이 값이 아니라 라벨 조각이었다.
 _TARGET_LABEL = re.compile(
@@ -701,9 +728,21 @@ def _clean_target_text(text: str) -> str:
 
 
 def _is_target_fragment(text: str) -> bool:
-    """지원 대상 칸에 올리면 안 되는 조각 — 제목 꼬리·서명·조문·표 숫자. (2026-12-03)"""
+    """지원 대상 칸에 올리면 안 되는 조각 — 제목 꼬리·서명·조문·표 숫자·첨부 파일명. (2026-12-03, 2026-12-07)"""
     t = text.strip()
     if not t:
+        return True
+    # 첨부 파일명이 대상으로 올라오던 자리 — "[공고문]…hwp] 『2026년 …』", "[[공고문 및 서식]… .hwpx] 2026년 …"
+    if _ATTACH_FILE.search(t):
+        return True
+    # 대괄호 짝이 안 맞는 조각 — 파일명 머리를 자르다 남은 `[[…]`
+    if t.count("[") != t.count("]") or t.lstrip().startswith("[["):
+        return True
+    # 다른 칸의 라벨이 앞에 붙은 줄 — "구비서류 — …", "지원내용 : …"
+    if _OTHER_FIELD_LABEL.match(t):
+        return True
+    # 표의 절차 흐름 줄 — "기업체 ↔ 관내 협약은행 — 구미시(문자메시지)" (2026-12-07)
+    if re.search(r"[↔→]", t) and not re.search(r"대상|자격", t):
         return True
     if _SIGNATURE.search(t) or _NOTICE_NO.search(t):
         return True
@@ -743,6 +782,9 @@ def _looks_like_meta(text: str) -> bool:
         (
             "지원규모", "모집기간", "신청기간", "지원기간", "사업기간", "접수기간", "지원방법",
             "선정방법", "문의처", "접수처", "융자한도", "지원한도", "융자규모", "지원조건",
+            # 다른 칸의 라벨이 그대로 붙어 온 줄 — 지원 대상 칸에 서류·개요·신청방법이 섞이던 자리(2026-12-07)
+            "구비서류", "제출서류", "첨부서류", "신청서류", "필요서류", "준비서류", "지원내용",
+            "사업개요", "사업목적", "신청방법", "지급방법", "사업비", "평가방법", "지원혜택",
         )
     )
 
@@ -823,8 +865,17 @@ def _pick_documents(sections, lines: list[str]) -> list[str]:
         value = re.sub(r"^[□○●◻\s]+", "", item).strip()
         value = re.sub(r"^\((?:제출서류|서류|구비서류)\)\s*", "", value).strip()
         value = re.sub(r"\[(?:서식|별첨|붙임)\s*\d*\]\s*", "", value).strip()
-        if value and len(value) >= 3 and not _is_label(value):
-            cleaned.append(value)
+        if not value or len(value) < 3 or _is_label(value):
+            continue
+        # 머리말("구비서류")·서식 입력칸·조건문은 체크리스트 항목이 아니다(2026-12-07)
+        if _DOC_HEADER.match(value) or _DOC_FIELD_ROW.match(value):
+            continue
+        if len(value) >= 40 and _DOC_SENTENCE.search(value) and not re.search(r"1부|사본|각\s*1부", value):
+            continue
+        # 다른 칸의 라벨이 붙은 줄 — "지원조건 : 서류심사 후 인센티브 지급"(2026-12-07)
+        if _OTHER_FIELD_ONLY.match(value):
+            continue
+        cleaned.append(value)
     return [_clip(item, 90) for item in _dedupe(cleaned)[:12]]
 
 
@@ -838,6 +889,20 @@ _DOC_CAUTION = re.compile(
     r"허위|미\s*제출|미비|중복\s*지원|제출\s*방식|제출\s*방법|반환하지|불이익|취소|탈락|유의사항|주의사항|제한됩니다|접수\s*반려"
 )
 _DOC_LABEL = re.compile(r"\(?\s*제출\s*서류\s*\)?\s*[:：]")
+# 서류 목록의 머리말만 있는 줄 — "구비서류", "제출서류(각 1부)" 는 항목이 아니다(2026-12-07)
+_DOC_HEADER = re.compile(
+    r"^(?:구비|제출|첨부|신청|필요|준비|청구|확인|지급)?\s*서\s*류"
+    r"(?:\s*(?:목록|안내|참고|제출|확인|구비|첨부|일체))*\s*(?:\(.*\))?$"
+)
+# 서식의 입력칸 이름만 옮겨 온 줄 — "사업자등록번호 — 법인등록번호"
+_DOC_FIELD_ROW = re.compile(
+    r"^(?:성명|주소|연락처|전화번호|팩스|이메일|대표자|사업자등록번호|법인등록번호|생년월일|소\s*재\s*지)\s*(?:\(|—|-|:)"
+)
+# 서류가 아니라 조건·절차 문장 — 끝이 서술형이고 수량(1부·사본)이 없을 때만 뺀다
+_DOC_SENTENCE = re.compile(
+    r"(?:하여야|어야\s*(?:함|한다|합니다)|해야\s*(?:함|한다|합니다)|하십시오|바랍니다|합니다|한다|된다|됩니다"
+    r"|완료하고|점검|인정|불인정|불필요|환수|누락|미제출|제외|반환|제출|작성|확인)\s*[.。]?$"
+)
 
 
 def _is_document_name(text: str) -> bool:

@@ -65,6 +65,16 @@ const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   generateBuildId: async () => BUILD_ID,
+  /**
+   * 옛·외부 링크 정리 — `/latest` 는 복지모아·교원모아의 목록 이름이지만 비즈모아에는 없다.
+   * 검색·에이전트가 옛 주소로 들어와 404 를 받지 않게 최신 공고 목록(`/programs`)으로 301 한다(2026-12-07).
+   */
+  async redirects() {
+    return [
+      { source: "/latest", destination: "/programs", statusCode: 301 },
+      { source: "/latest/:path*", destination: "/programs", statusCode: 301 },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: [...securityHeaders, { key: "x-build-id", value: BUILD_ID }] },

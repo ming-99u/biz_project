@@ -20,6 +20,7 @@ import AdGate from "@/components/AdGate";
 import { LIST_AD_AFTER } from "@/lib/ad-policy";
 import {
   daysLeft,
+  deadlineBadgeText,
   filterPrograms,
   isExpired,
   parseSort,
@@ -29,7 +30,6 @@ import {
   statusOf,
   todayKst,
   SORT_OPTIONS,
-  STATUS_LABEL,
   type FilterableProgram,
   type ProgramSort,
 } from "@/lib/program-filter";
@@ -54,12 +54,7 @@ export interface ProgramCardItem extends FilterableProgram {
 function statusBadge(program: ProgramCardItem, today: string) {
   const status = statusOf(program, today);
   const left = daysLeft(program.apply_end, today);
-  return (
-    <span className={`badge ${statusBadgeClass(status)}`}>
-      {STATUS_LABEL[status]}
-      {status === "soon" && left !== null ? ` D-${left}` : ""}
-    </span>
-  );
+  return <span className={`badge ${statusBadgeClass(status)}`}>{deadlineBadgeText(status, left)}</span>;
 }
 
 export default function ProgramsBrowser({
