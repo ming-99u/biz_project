@@ -136,6 +136,13 @@ const SEED: Program[] = seed as Program[];
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
+/**
+ * AI 가 쓴 뒤에만 공개 — 새 공고는 `status='pending'` 으로 들어오고, AI 가 쓴 해설이 검사를 통과해야
+ * 공고 상태(open·soon·always·unknown)가 된다. `skipped` 는 올리지 않기로 한 공고다(docs/ai-refine.md).
+ * DB 를 읽는 **모든** 조회에 이 조건을 건다 — 목록·상세·사이트맵·RSS·추천이 전부 여기를 거친다.
+ */
+export const VISIBLE_STATUS_FILTER = "not.in.(pending,skipped)";
+
 /** 목록·카드에 쓰는 컬럼 — 첨부 본문(attachment_text)은 무겁기 때문에 빼고, 상세에서만 가져온다. */
 const LIST_COLUMNS = [
   "id", "source", "source_id", "name", "url", "category", "subcategory", "region", "provider", "agency",
@@ -171,7 +178,7 @@ async function dbGet(query: URLSearchParams): Promise<Program[] | null> {
  */
 async function loadFromDb(): Promise<Program[] | null> {
   const today = todayKst();
-  const base = { select: LIST_COLUMNS, deleted_at: "is.null" };
+  const base = { select: LIST_COLUMNS, deleted_at: "is.null", status: VISIBLE_STATUS_FILTER };
   const [open, closed] = await Promise.all([
     dbGet(
       new URLSearchParams({
@@ -310,9 +317,12 @@ const FILE_HEAD = /^\[{1,2}[^\n]{0,100}\.(hwp|hwpx|pdf|docx?|xlsx?|pptx?)\]{1,2}
 export async function getProgram(id: string): Promise<Program | undefined> {
   // 상세는 첨부 본문까지 필요하다 — 한 건만 따로 가져와 목록 조회를 가볍게 유지한다
   if (SUPABASE_URL && SUPABASE_KEY) {
-    const byId = await dbGet(new URLSearchParams({ select: "*", id: `eq.${id}`, limit: "1" }));
+    // 아래 스냅샷(SEED)으로 넘어가도 안전하다 — 스냅샷에는 공개된 글만 들어 있다(pipeline ai_refine.snapshot)
+    const byId = await dbGet(new URLSearchParams({ select: "*", id: `eq.${id}`, status: VISIBLE_STATUS_FILTER, limit: "1" }));
     if (byId?.length) return cleanProgramText(byId[0]);
-    const bySource = await dbGet(new URLSearchParams({ select: "*", source_id: `eq.${id}`, limit: "1" }));
+    const bySource = await dbGet(
+      new URLSearchParams({ select: "*", source_id: `eq.${id}`, status: VISIBLE_STATUS_FILTER, limit: "1" }),
+    );
     if (bySource?.length) return cleanProgramText(bySource[0]);
   }
   const seedRow = SEED.find((p) => p.id === id || p.source_id === id);

@@ -266,8 +266,8 @@ class FakeDb:
         self.upserts: list[str] = []
         self.since: str | None = None
 
-    def existing_ids(self, ids):
-        return {item for item in ids if item in self.existing}
+    def program_states(self, ids=None):
+        return [{"id": item, "status": "open"} for item in ids or [] if item in self.existing]
 
     def count_created_since(self, since):
         self.since = since

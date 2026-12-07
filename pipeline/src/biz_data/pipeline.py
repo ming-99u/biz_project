@@ -2,8 +2,9 @@
 
   collect        기업마당 API → 공고 + 첨부 본문 텍스트 → web/data/programs.json
   export-pending 대기열 뽑기 → pending_refine.json (DB 의 biz_refine_queue 또는 로컬 스냅샷)
-  refine         규칙 기반 2차 가공 → refined.json (guide·한도·금리·서류·함정)
-  apply-refined  Supabase biz_upsert_program + biz_apply_refined → refined_at 갱신
+  refine         규칙 기반 2차 가공 → refined.json (guide·한도·금리·서류·함정) — AI 가 읽는 초안
+  apply-refined  Supabase biz_upsert_program + biz_apply_refined → refined_at 갱신 (새 글은 status='pending')
+  ai-export / ai-apply · MCP refine_next / refine_save  AI 2차 가공 — 통과한 글만 공개 (ai_refine.py)
 
 모든 단계가 멱등이다: 같은 입력을 다시 넣으면 같은 결과가 되고, 공고 원문(content_hash)이나
 첨부(attachment_hash)가 바뀌었을 때만 해설을 다시 만든다.
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Any, Iterable
 from zoneinfo import ZoneInfo
 
-from . import quality, refine, reviews
+from . import normalize, quality, refine, reviews
 from .models import NormalizedProgram
 from .supabase import Supabase
 
@@ -334,10 +335,11 @@ def split_for_publish(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """행을 '지금 공개할 것'과 '가공이 더 필요한 것'으로 나눈다.
 
-    수집 직후 바로 사이트에 올리지 않는다(2026-12-01 사용자 결정). 기준:
-      * 검증(quality)을 통과한 해설 — `quality.publishable`
-      * 어제 이미 공개됐고 이번에도 수집된 공고 — 갑자기 사라지지 않게 그대로 둔다
-        (첨부가 나중에 읽히면 다음 수집에서 새 해설로 바뀜)
+    수집 직후 바로 사이트에 올리지 않는다(2026-12-01 사용자 결정). 공개 스냅샷에 남는 것은
+    **어제 이미 공개됐고 이번에도 수집된 공고**뿐이다 — 갑자기 사라지지 않게 그대로 둔다.
+
+    새 글은 규칙 해설이 검증을 통과해도 여기서 공개하지 않는다(2026-12-07). AI 가 쓴 해설이 검사를
+    통과해 DB 에서 공개된 뒤(ai_refine.apply), `ai-snapshot`(ai_refine.snapshot)이 스냅샷에 넣는다.
 
     돌려주는 값: (공개할 행, 대기열에 둘 행)
     """
@@ -353,13 +355,8 @@ def split_for_publish(
         elif program_id in keep:
             # 어제 공개된 글은 그대로 — 갑자기 사라지지 않게
             public.append(row)
-        elif is_stale_notice(row, today=day):
-            # 접수 기간이 없는데 원문 수정일이 60일을 넘은 공고는 새로 올리지 않는다(2026-12-05)
-            # (10월에 올라온 변경공고가 '신규'로 공개돼 목록을 채우던 문제)
-            pending.append(row)
-        elif quality.publishable(row.get("guide")):
-            public.append(row)
         else:
+            # 새 글 — AI 가 쓴 뒤에만 공개한다(규칙 해설은 초안)
             pending.append(row)
     return public, pending
 
@@ -456,6 +453,51 @@ def refined_payload(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# ── AI 가 쓴 뒤에만 공개 ────────────────────────────────
+# biz_programs.status 는 원래 공고 상태(open·soon·always·unknown·closed)다. 새 글은 'pending' 으로 들어가고
+# 화면(web/lib/programs.ts)은 pending·skipped 를 읽지 않는다. AI 2차 가공(ai_refine.apply)이 검사를 통과한
+# 해설을 쓰면 그때 공고 상태(publish_status)로 바뀌어 화면에 나온다.
+PENDING_STATUS = "pending"
+SKIPPED_STATUS = "skipped"  # AI 가 "이 글은 올리지 않는다"고 판단한 글 — 원문이 바뀌면 다시 pending
+HIDDEN_STATUS = (PENDING_STATUS, SKIPPED_STATUS)
+AI = "ai"
+
+
+def is_ai(state: dict[str, Any] | None) -> bool:
+    return bool(state) and (state or {}).get("refined_by") == AI
+
+
+def is_hidden(state: dict[str, Any] | None) -> bool:
+    """화면에 안 나오는 글인가 — DB 에 아직 없는 글(None)도 들어가면 pending 이므로 숨은 글이다."""
+    return state is None or str(state.get("status") or "") in HIDDEN_STATUS
+
+
+def upsert_status(row: dict[str, Any], state: dict[str, Any] | None) -> str | None:
+    """규칙 경로가 DB 에 실어 보낼 status — None 이면 싣지 않는다(DB 값 유지).
+
+    규칙 경로는 글을 공개로 올리지 못한다: 새 글은 pending, AI 를 기다리는 글은 그대로 둔다.
+    이미 공개돼 있던 글(AI 도입 전 글 포함)의 상태 처리는 예전과 같다.
+    """
+    if state is None:
+        return PENDING_STATUS
+    current = str(state.get("status") or "")
+    if current == PENDING_STATUS:
+        return None
+    if current == SKIPPED_STATUS:
+        changed = str(row.get("content_hash") or "") != str(state.get("content_hash") or "")
+        return PENDING_STATUS if changed else None
+    return str(row.get("status") or "unknown")
+
+
+def publish_status(row: dict[str, Any], *, today: dt.date | None = None) -> str:
+    """AI 가 쓴 해설이 통과해 공개할 때 되돌릴 공고 상태 — 상시(always)·접수중·마감임박·기간 확인."""
+    always = str((row.get("guide") or {}).get("apply_status") or "")
+    if always:
+        return always
+    start, end = (str(row.get(key) or "")[:10] or None for key in ("apply_start", "apply_end"))
+    return normalize.recruit_status(start, end, today or today_kst())
+
+
 def expire_programs(
     db: Supabase,
     *,
@@ -500,15 +542,21 @@ def apply_refined(
         "posts_updated": 0,
         "posts_hidden": 0,
         "posts_skipped": 0,
+        "kept_ai": 0,
     }
     rows = [row for row in rows if row.get("id")]
 
+    # 글마다 지금 상태를 먼저 읽는다 — 새 글인지, AI 가 쓴 해설이 있는지에 따라 쓰는 것이 달라진다.
+    # 못 읽으면 "새 글을 공개로 올리는" 사고가 날 수 있으므로 여기서 멈춘다(SupabaseError 를 그대로 올린다).
+    states: dict[str, dict[str, Any]] = {}
+    if db is not None and not dry_run:
+        states = {str(state.get("id")): state for state in db.program_states([str(row.get("id")) for row in rows])}
+
     # 오늘 이미 넣은 공고 수를 빼서 남은 몫을 구한다(하루에 여러 번 돌아도 상한을 넘지 않게)
-    existing: set[str] = set()
+    existing = set(states)
     remaining: int | None = None
     if max_new > 0:
         if db is not None and not dry_run:
-            existing = db.existing_ids([str(row.get("id")) for row in rows])
             remaining = max(0, max_new - db.count_created_since(kst_day_start_utc(now)))
         else:
             remaining = max_new
@@ -534,9 +582,21 @@ def apply_refined(
             if changed is not None:
                 changed.append(str(row.get("id")))
             continue
+        state = states.get(str(row.get("id")))
+        # 규칙 경로는 숨은 글(새 글·AI 대기)의 status 를 공고 상태로 바꾸지 못한다 — 공개는 ai_refine.apply 만 한다
+        status = upsert_status(row, state)
+        meta = upsert_payload(row)
+        refined = refined_payload(row)
+        if status is None:
+            meta.pop("status", None)
+        else:
+            meta["status"] = status
+        if is_hidden(state):
+            refined["status"] = ""  # biz_apply_refined 는 빈 값이면 DB 의 status 를 그대로 둔다
         try:
-            result = db.upsert_program(upsert_payload(row))
-            applied = db.apply_refined(refined_payload(row))
+            result = db.upsert_program(meta)
+            # AI 가 쓴 해설을 규칙 초안으로 덮어쓰지 않는다. 원문이 바뀌었으면 AI 대기열(changed)에 다시 오른다.
+            applied = "kept_ai" if is_ai(state) else db.apply_refined(refined)
         except Exception:  # noqa: BLE001 - 호출부에서 요약해 보고한다
             counts["errors"] += 1
             continue
@@ -545,7 +605,9 @@ def apply_refined(
             counts["inserted"] += 1
             if remaining is not None:
                 remaining = max(0, remaining - 1)
-        if applied == "applied":
+        if applied == "kept_ai":
+            counts["kept_ai"] += 1
+        elif applied == "applied":
             counts["refined"] += 1
             # 해설의 웹 후기를 후기 게시판에도 후기별로 올린다(003 전 DB 면 건너뜀) — 해설 저장은 이미 끝났다
             synced = reviews.sync_community_summary(
@@ -564,7 +626,8 @@ def apply_refined(
             counts["stale"] += 1
         else:
             counts["missing"] += 1
-        # 새 글·해설이 실제로 바뀐 글만 검색엔진에 알린다(그대로인 글은 다시 보내지 않는다)
-        if changed is not None and (result == "inserted" or applied == "applied"):
+        # 새 글·해설이 실제로 바뀐 글만 검색엔진에 알린다(그대로인 글은 다시 보내지 않는다).
+        # 아직 공개 전(pending)인 글 주소는 알리지 않는다 — AI 가 쓴 뒤 ai_refine.apply 가 알린다.
+        if changed is not None and not is_hidden(state) and (result == "inserted" or applied == "applied"):
             changed.append(str(row.get("id")))
     return counts

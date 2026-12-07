@@ -8,7 +8,11 @@ const programs = load("programs");
   const all = await programs.getPrograms();
   // 2026-12-04: 소상공인과 무관한 공고(농림·어업·데이터센터 등)를 목록에서 빼기 시작했다.
   // 스냅샷 118건 중 29건이 빠져 89건 — 기준을 "80건 이상"으로 낮추고, 아래에서 실제로 걸러졌는지 확인한다.
-  assert.ok(all.length >= 80, `공고가 ${all.length}건뿐 — 수집 스냅샷을 확인하세요`);
+  // 2026-12-07: 새 공고는 AI 가 쓴 뒤에만 공개 스냅샷에 들어온다(docs/ai-refine.md) — 공개 건수는 AI 가공 속도에 따라
+  // 줄 수 있다. 수집이 멀쩡한지는 수집분(queue.json) 건수로 보고, 공개 스냅샷은 비지 않았는지만 본다.
+  const collected = require("../data/queue.json");
+  assert.ok(collected.length >= 80, `수집분이 ${collected.length}건뿐 — 수집(collect)을 확인하세요`);
+  assert.ok(all.length >= 1, "공개 스냅샷이 비었다 — AI 2차 가공이 밀렸는지 확인하세요(docs/ai-refine.md)");
 
   // 소상공인 무관 공고는 목록에 남지 않는다(2026-12-04 선별 규칙)
   const offTopic = all.filter((p) => /유기질비료|청년어촌|수산자원|유기농업자재|스마트팜|AI데이터센터/.test(p.name));

@@ -347,7 +347,14 @@ export interface ProgramRef {
  * 비즈모아는 슬러그 대신 `biz_programs.id`(`bizinfo:PBLN_…`)를 그대로 주소로 쓰므로 slug 자리에 id 를 담는다.
  */
 export async function findProgramRef(programId: string): Promise<ProgramRef | null> {
-  const { data, error } = await db().from("biz_programs").select("id,name").eq("id", programId).limit(1).maybeSingle();
+  // 아직 공개 전(pending·skipped)인 공고에는 글을 달 수 없다 — 이름이 게시판으로 새지 않게(docs/ai-refine.md)
+  const { data, error } = await db()
+    .from("biz_programs")
+    .select("id,name")
+    .eq("id", programId)
+    .not("status", "in", "(pending,skipped)")
+    .limit(1)
+    .maybeSingle();
   if (error) throw new Error(`지원사업 조회 실패: ${error.message}`);
   const row = data as { id: string; name: string | null } | null;
   return row ? { id: row.id, name: row.name, slug: row.id } : null;

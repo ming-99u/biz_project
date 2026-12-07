@@ -247,8 +247,8 @@ class GuideKeepsReviewsTest(unittest.TestCase):
 class ApplySyncTest(unittest.TestCase):
     def test_apply_refined_syncs_posts(self):
         class Db(_FakeDb):
-            def existing_ids(self, ids):
-                return set()
+            def program_states(self, ids=None):
+                return [{"id": item, "status": "open"} for item in ids or []]
 
             def count_created_since(self, since):
                 return 0

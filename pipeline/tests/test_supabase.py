@@ -110,13 +110,25 @@ class SupabaseTest(unittest.TestCase):
         self.db.log_run({"source": "bizinfo", "ok": True})  # 예외 없이 끝나야 한다
         self.assertEqual(Handler.calls[0]["method"], "POST")
 
-    def test_existing_ids_reads_only_asked_ids(self):
-        Handler.reply["biz_programs"] = (200, [{"id": "bizinfo:A"}])
-        found = self.db.existing_ids(["bizinfo:A", "bizinfo:B"])
-        self.assertEqual(found, {"bizinfo:A"})
-        self.assertIn("id=in.", Handler.calls[0]["path"])
-        self.assertIn("bizinfo%3AA", Handler.calls[0]["path"])
-        self.assertIn("bizinfo%3AB", Handler.calls[0]["path"])
+    def test_program_states_reads_only_asked_ids(self):
+        Handler.reply["biz_programs"] = (200, [{"id": "bizinfo:A", "status": "pending", "refined_by": None}])
+        found = self.db.program_states(["bizinfo:A", "bizinfo:B"])
+        self.assertEqual([state["id"] for state in found], ["bizinfo:A"])
+        self.assertIn("id=in.(bizinfo%3AA,bizinfo%3AB)", Handler.calls[0]["path"])
+        self.assertIn("refined_by:guide-%3E%3Erefined_by", Handler.calls[0]["path"])
+
+    def test_program_states_without_ids_skips_closed_and_skipped(self):
+        Handler.reply["biz_programs"] = (200, [])
+        self.assertEqual(self.db.program_states(), [])
+        self.assertIn("status=not.in.(closed,skipped)", Handler.calls[0]["path"])
+
+    def test_patch_program_writes_only_when_content_hash_matches(self):
+        Handler.reply["biz_programs"] = (200, [])
+        self.assertFalse(self.db.patch_program("bizinfo:A", {"status": "open"}, content_hash="h1"))
+        call = Handler.calls[0]
+        self.assertEqual(call["method"], "PATCH")
+        self.assertIn("content_hash=eq.h1", call["path"])
+        self.assertEqual(call["body"], {"status": "open"})
 
     def test_count_created_since_reads_created_at(self):
         Handler.reply["biz_programs"] = (200, [{"id": "bizinfo:A"}, {"id": "bizinfo:B"}])
@@ -130,7 +142,8 @@ class SupabaseTest(unittest.TestCase):
         get_call, patch_call = Handler.calls[0], Handler.calls[1]
         self.assertEqual(get_call["method"], "GET")
         self.assertIn("apply_end=lt.2026-12-02", get_call["path"])
-        self.assertIn("status=neq.closed", get_call["path"])
+        # AI 를 기다리는 글(pending·skipped)은 내리지 않는다 — closed 가 되면 마감 글로 화면에 나온다
+        self.assertIn("status=not.in.%28closed%2Cpending%2Cskipped%29", get_call["path"])
         self.assertEqual(patch_call["method"], "PATCH")
         self.assertIn("apply_end=lt.2026-12-02", patch_call["path"])
         self.assertEqual(patch_call["body"], {"status": "closed"})

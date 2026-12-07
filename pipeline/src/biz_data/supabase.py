@@ -3,6 +3,7 @@
   * POST /rest/v1/rpc/biz_upsert_program   — 수집 결과 멱등 적재
   * POST /rest/v1/rpc/biz_apply_refined    — 2차 가공 결과 반영(refined_at 갱신)
   * GET  /rest/v1/biz_refine_queue         — 가공 대기열
+  * GET·PATCH /rest/v1/biz_programs        — AI 2차 가공(ai_refine)이 상태를 읽고 조건부로 공개한다
 
 키는 환경변수(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)로만 받고, 오류 메시지에도 넣지 않는다.
 """
@@ -144,15 +145,6 @@ class Supabase:
                 break
         return out
 
-    def existing_ids(self, ids: list[str]) -> set[str]:
-        """이미 DB 에 있는 공고 id — 하루 신규 상한을 셀 때 '새 글'과 '갱신'을 가른다."""
-        found: set[str] = set()
-        clean = [item for item in dict.fromkeys(ids) if item]
-        for start in range(0, len(clean), 100):
-            chunk = clean[start : start + 100]
-            found |= set(self._ids_where({"id": f"in.({','.join(chunk)})"}, cap=len(chunk)))
-        return found
-
     def count_created_since(self, since_iso: str) -> int:
         """그 시각 이후에 새로 들어온 공고 수 — 하루 신규 공개 상한의 남은 몫을 계산한다."""
         return len(self._ids_where({"created_at": f"gte.{since_iso}"}, cap=2000))
@@ -161,8 +153,9 @@ class Supabase:
         """마감일이 지난 공고를 status='closed' 로 내린다(deleted_at 은 건드리지 않는다 — 상세는 참고용으로 남긴다).
 
         돌려주는 값: 내린(내릴) 공고 수. 지우지 않으므로 살아 있는 공고는 그대로 쌓인다.
+        AI 를 기다리는 글(pending·skipped)은 건드리지 않는다 — 'closed' 가 되면 마감 글로 화면에 나온다.
         """
-        filters = {"apply_end": f"lt.{today}", "status": "neq.closed", "deleted_at": "is.null"}
+        filters = {"apply_end": f"lt.{today}", "status": "not.in.(closed,pending,skipped)", "deleted_at": "is.null"}
         ids = self._ids_where(filters)
         if not ids or dry_run:
             return len(ids)
@@ -172,7 +165,78 @@ class Supabase:
     def pending(self, limit: int = 50) -> list[dict[str, Any]]:
         query = urllib.parse.urlencode({"select": "*", "limit": str(max(1, limit))})
         rows = self._request("GET", f"biz_refine_queue?{query}")
-        return rows if isinstance(rows, list) else []
+        # AI 가 쓴 해설은 규칙 가공이 다시 만들지 않는다 — 원문이 바뀐 글은 AI 대기열(ai_refine.queue)이 맡는다
+        return [row for row in rows if (row.get("guide") or {}).get("refined_by") != "ai"] if isinstance(rows, list) else []
+
+    # ── AI 2차 가공(ai_refine) ────────────────────────────
+    STATE_SELECT = (
+        "id,status,views,apply_end,content_hash,attachment_hash,"
+        "refined_by:guide->>refined_by,ai_content_hash:guide->>content_hash,ai_attachment_hash:guide->>attachment_hash"
+    )
+
+    @staticmethod
+    def _id_list(ids: list[str]) -> str:
+        # id 는 "출처:공고번호" — 괄호는 인코딩하지 않는다
+        return "id=in.(" + ",".join(urllib.parse.quote(value, safe="") for value in ids) + ")"
+
+    def program_states(self, ids: list[str] | None = None, *, cap: int = 5000) -> list[dict[str, Any]]:
+        """글의 상태만(큰 칸 없이) — 누가 가공했는지(refined_by)와 그때의 원문 지문.
+
+        ids 를 주면 그 글들만, 안 주면 마감(closed)·건너뜀(skipped)을 뺀 전부(AI 대기 pending + 보이는 글).
+        """
+        out: list[dict[str, Any]] = []
+        select = urllib.parse.quote(self.STATE_SELECT, safe=",:")  # `->>` 의 꺾쇠는 주소에 그대로 싣지 않는다
+        if ids is not None:
+            clean = [str(value) for value in dict.fromkeys(ids) if value]
+            for start in range(0, len(clean), 100):
+                query = f"select={select}&{self._id_list(clean[start : start + 100])}"
+                rows = self._request("GET", f"biz_programs?{query}")
+                out.extend(row for row in rows or [] if isinstance(row, dict))
+            return out
+        while len(out) < cap:
+            page = min(1000, cap - len(out))
+            query = (
+                f"select={select}&status=not.in.(closed,skipped)&deleted_at=is.null"
+                f"&order=id&limit={page}&offset={len(out)}"
+            )
+            rows = self._request("GET", f"biz_programs?{query}")
+            if not isinstance(rows, list):
+                break
+            out.extend(row for row in rows if isinstance(row, dict))
+            if len(rows) < page:
+                break
+        return out
+
+    def programs_by_ids(self, ids: list[str]) -> list[dict[str, Any]]:
+        """글 전체 행 — AI 가 읽을 원문·초안을 실어 보내고, 반영 직전에 다시 확인하는 데 쓴다."""
+        out: list[dict[str, Any]] = []
+        clean = [str(value) for value in dict.fromkeys(ids) if value]
+        for start in range(0, len(clean), 50):
+            rows = self._request("GET", f"biz_programs?select=*&{self._id_list(clean[start : start + 50])}")
+            out.extend(row for row in rows or [] if isinstance(row, dict))
+        return out
+
+    def patch_program(self, program_id: str, fields: dict[str, Any], *, content_hash: str) -> bool:
+        """원문 지문이 그대로일 때만 칸을 고친다(조건부 쓰기) — 그사이 원문이 바뀌었으면 아무것도 안 쓴다."""
+        query = urllib.parse.urlencode({"id": f"eq.{program_id}", "content_hash": f"eq.{content_hash}"})
+        result = self._request("PATCH", f"biz_programs?{query}", fields, prefer="return=representation")
+        return bool(isinstance(result, list) and result)
+
+    def refine_rules(self) -> dict[str, Any]:
+        """운영자가 켜 둔 2차 가공 규칙(biz_refine_rules 의 active 행) — AI 가 읽는 지침.
+
+        규칙이 없거나 표를 못 읽으면 빈 값 — 그때는 출력 모양(ai_refine.SPEC)에 적힌 기본 규칙만 따른다.
+        """
+        query = urllib.parse.urlencode(
+            {"select": "version,body,created_at", "active": "is.true", "order": "version.desc", "limit": "1"}
+        )
+        try:
+            rows = self._request("GET", f"biz_refine_rules?{query}")
+        except SupabaseError:
+            return {}
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+            return rows[0]
+        return {}
 
     def programs_with_guide(self, limit: int = 200) -> list[dict[str, Any]]:
         """해설(guide)이 있는 공개 글 — 웹 후기 글을 맞출 때(백필) 쓴다. 조회수 순."""
@@ -180,6 +244,7 @@ class Supabase:
             {
                 "select": "id,name,guide",
                 "deleted_at": "is.null",
+                "status": "not.in.(pending,skipped)",
                 "guide": "not.is.null",
                 "order": "views.desc.nullslast,created_at.desc",
                 "limit": str(max(1, min(limit, 2000))),

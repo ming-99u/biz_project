@@ -146,19 +146,16 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
     documents = tidy_list([_strip_footnote(item) for item in documents], limit=90)
     pitfalls = tidy_list([_strip_footnote(item) for item in pitfalls], limit=160, max_items=3)
 
-    missing = []
-    if not limit:
-        missing.append("지원한도")
-    if not rate:
-        missing.append("금리")
-    if not targets:
-        missing.append("지원대상")
-    if not exclusions:
-        missing.append("제외조건")
-    if not documents:
-        missing.append("제출서류")
-    if not pitfalls:
-        missing.append("유의사항")
+    missing = missing_of(
+        {
+            "limit_text": limit,
+            "rate_text": rate,
+            "targets": targets,
+            "exclusions": exclusions,
+            "documents": documents,
+            "pitfalls": pitfalls,
+        }
+    )
 
     headline = _headline(program, lines)
     summary_lines = _summary_lines(program, limit, rate, targets, files)
@@ -219,6 +216,21 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         guide["review_errors"] = review_errors
     # 공개 여부 판정 — 수집 직후 바로 공개하지 않고 이 검증을 통과한 것만 사이트에 올린다
     return quality.annotate(guide, attachment_chars=len(text), attachment_text=text)
+
+
+_MISSING_LABEL = {
+    "limit_text": "지원한도",
+    "rate_text": "금리",
+    "targets": "지원대상",
+    "exclusions": "제외조건",
+    "documents": "제출서류",
+    "pitfalls": "유의사항",
+}
+
+
+def missing_of(guide: dict[str, Any]) -> list[str]:
+    """공고문에서 확인하지 못해 비워 둔 칸 — 화면이 "공고 확인"으로 보여 준다(규칙 가공·AI 가공이 같이 쓴다)."""
+    return [label for key, label in _MISSING_LABEL.items() if not guide.get(key)]
 
 
 def _raw_reviews(program: dict[str, Any]) -> Any:
