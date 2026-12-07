@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { fundsWithRules, rateText, fundsByRate } from "@/lib/funds";
 import { SITE_NAME } from "@/lib/site";
 import { loadCalcRules } from "@/lib/calc-config";
-import { getPrograms, isExpired, statusOf, statusBadgeClass, daysLeft, STATUS_LABEL, periodText } from "@/lib/programs";
+import { getPrograms, isExpired, statusOf, statusBadgeClass, daysLeft, deadlineBadgeText, periodText } from "@/lib/programs";
 import AdGate from "@/components/AdGate";
 import { LIST_AD_AFTER } from "@/lib/ad-policy";
 
@@ -182,10 +182,7 @@ export default async function HomePage() {
                 >
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-1.5">
-                      <span className={`badge ${statusBadgeClass(status)}`}>
-                        {STATUS_LABEL[status]}
-                        {status === "soon" && left !== null ? ` D-${left}` : ""}
-                      </span>
+                      <span className={`badge ${statusBadgeClass(status)}`}>{deadlineBadgeText(status, left)}</span>
                       <span className="badge badge-muted">{program.category || "분야"}</span>
                       <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
                     </p>

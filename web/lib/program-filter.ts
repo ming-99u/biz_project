@@ -97,6 +97,29 @@ export function daysLeftLabel(left: number | null): string {
 }
 
 /**
+ * 배지 문구 — `오늘 마감` · `마감임박 D-3` · `접수중` · `마감` (2026-12-07 통일)
+ *
+ * 마감일 당일을 `마감임박 D-0` 으로 쓰면 읽는 사람이 `D-0` 을 해석해야 한다. 다른 세 사이트처럼
+ * 오늘 끝나는 공고는 **`오늘 마감`** 한 마디로 쓴다(4개 사이트 공통 표기 규칙).
+ * 상세·목록·홈·허브가 모두 이 함수를 거친다 — 같은 공고가 화면마다 다르게 읽히지 않게.
+ */
+export function deadlineBadgeText(status: ProgramStatus, left: number | null): string {
+  if (status === "soon" && left !== null) return left <= 0 ? "오늘 마감" : `마감임박 D-${left}`;
+  return STATUS_LABEL[status] ?? "";
+}
+
+/** 신청 마감 칸 문구 — 상태·오늘 날짜로 다시 센다(캐시된 화면에서도 마감이 늦게 보이지 않게) */
+export function deadlineText(
+  program: Pick<FilterableProgram, "apply_start" | "apply_end">,
+  status: ProgramStatus,
+  left: number | null,
+): string {
+  if (status === "closed") return "마감";
+  if (status === "soon" && left !== null) return `${program.apply_end ?? "확인"} (${daysLeftLabel(left)})`;
+  return periodText(program);
+}
+
+/**
  * 마감된 공고인가 — **날짜와 DB 상태 둘 다** 본다.
  *
  * 파이프라인이 마감 공고를 DB 에서 지우지 않고 `status='closed'`(또는 다른 경로의 `expired`)로 남겨 두므로,

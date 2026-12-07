@@ -3,7 +3,7 @@
  * 서버 컴포넌트라 초기 HTML 에 공고 이름·마감이 그대로 실린다(AI 검색이 읽는다).
  */
 import Link from "next/link";
-import { periodText, Program, statusOf, daysLeft, STATUS_LABEL } from "@/lib/programs";
+import { periodText, Program, statusOf, daysLeft, deadlineBadgeText } from "@/lib/programs";
 
 export default function RelatedPrograms({
   programs,
@@ -40,8 +40,7 @@ export default function RelatedPrograms({
             <li key={program.id} className="py-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className={`badge ${status === "soon" ? "badge-danger" : "badge-ok"}`}>
-                  {STATUS_LABEL[status]}
-                  {status === "soon" && left !== null ? ` D-${left}` : ""}
+                  {deadlineBadgeText(status, left)}
                 </span>
                 {program.category ? <span className="badge badge-muted">{program.category}</span> : null}
                 {program.region ? <span className="text-[12px] text-[var(--text-subtle)]">{program.region}</span> : null}

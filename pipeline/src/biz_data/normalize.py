@@ -91,6 +91,7 @@ def tidy_notice(value: object) -> str:
         line = _INLINE_NOTE.sub(" ", line)
         line = re.sub(r"[ \t]{2,}", " ", line).strip()
         line = _BOILERPLATE_TAIL.sub(lambda m: f" {m.group(1)}합니다", line).strip()
+        line = collapse_repeats(line)
         if not line or any(pattern.match(line) for pattern in _BOILERPLATE_LINES):
             continue
         if cleaned and cleaned[-1] == line:
@@ -114,11 +115,31 @@ def tidy_notice(value: object) -> str:
 # ── 해설 리스트(제외 대상·서류·대상) 정리 ──────────────────────
 # HWP·PDF 표를 글자로 풀면 머리 기호(`ž ㅇ ○ ◦ ❍ □ ￭ ‣`)가 붙은 조각이나 한 항목에 여러 조건이
 # `ž` 로 이어진 덩어리가 서류·제외 줄로 들어온다(2026-12-05). 여기서 나누고 다듬는다.
-_LIST_MARK = re.compile(r"^(?:ž|ㅇ|○|◦|❍|□|￭|‣|·|∙|•|▶|▷|❏|◇|◆|■|◈|◎|●|※|☞|[①-⑳]|[가-하][.)]|\d{1,2}\)|[-–—*▪▸▹])[\s:：]*")
+_LIST_MARK = re.compile(r"^(?:ž|ㅇ|○|◦|❍|□|￭|‣|·|∙|•|▶|▷|❏|◇|◆|■|◈|◎|●|※|☞|➊|➋|➌|[①-⑳]|[가-하][.)]|\d{1,2}\)|[-–—*▪▸▹])[\s:：]*")
 _LIST_NUMBER = re.compile(r"^\d{1,2}[.)]\s*")
+# `1 공고문 …` 처럼 점 없이 붙은 번호 — 단위 낱말(개월·년·부·명 …)이 따라오면 숫자이므로 두 손 뺀다
+_LEAD_ORDINAL = re.compile(r"^\d{1,2}\s+(?![개년월일부명인회차원%])(?=[가-힣(（\[])")
+# HWP 글꼴이 남긴 다른 문자권 숫자 — `1. ૦ 사업자등록증` (구자라트 ૦)
+_OTHER_DIGIT = re.compile(r"^[૦౦০੦]\s*[.)]?\s*")
+# 바로 이어서 같은 말이 되풀이된 덩어리 — `공고공고공고`, `참여기업 모집 공고(3차)참여기업 …` (2026-12-07)
+_REPEATED_PHRASE = re.compile(r"(.{2,40}?)\1{1,}")
 # 띄어쓰기 없이 붙은 긴 한글 — 표 열이 붙어 버린 조각(`민간에이전트를통해참가할경우`)
 _STUCK_HANGUL = re.compile(r"[가-힣]{14,}")
 LIST_ITEM_MAX = 160
+
+
+def collapse_repeats(text: str) -> str:
+    """바로 이어서 되풀이된 같은 말을 한 번만 남긴다 — `공고공고공고` → `공고`.
+
+    HWP 표를 글자로 풀면 같은 줄이 여러 번 이어 붙는다(2026-12-07 라이브: 지원 대상·서류 칸).
+    원문에 없는 말을 만들지 않는다 — 지우기만 한다.
+    """
+    for _ in range(3):
+        trimmed = _REPEATED_PHRASE.sub(r"\1", text)
+        if trimmed == text:
+            break
+        text = trimmed
+    return text
 
 
 def tidy_list_item(value: object, *, limit: int = LIST_ITEM_MAX) -> str:
@@ -127,13 +148,17 @@ def tidy_list_item(value: object, *, limit: int = LIST_ITEM_MAX) -> str:
     text = _DOT_VARIANTS.sub("·", text)
     text = _INLINE_NOTE.sub(" ", text)
     text = re.sub(r"[ \t]{2,}", " ", text).strip()
-    for _ in range(3):
-        trimmed = _LIST_MARK.sub("", text).strip()
+    # 머리 기호와 번호를 번갈아 떼어 낸다 — `1. 1 공고문`, `ž 1) 사업자등록증` 처럼 두 번 붙은 번호(2026-12-06)
+    for _ in range(4):
+        trimmed = _LIST_MARK.sub("", text)
+        trimmed = _LIST_NUMBER.sub("", trimmed)
+        trimmed = _LEAD_ORDINAL.sub("", trimmed)
+        trimmed = _OTHER_DIGIT.sub("", trimmed).strip()
         if trimmed == text:
             break
         text = trimmed
-    text = _LIST_NUMBER.sub("", text).strip()
     text = re.sub(r"[\s]*(?:[…\.]{2,}|[·ㆍ]{3,})\s*$", "", text).strip()
+    text = collapse_repeats(text)
     if len(text) > limit:
         text = text[: limit - 1].rstrip() + "…"
     return text

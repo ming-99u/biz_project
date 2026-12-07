@@ -1,4 +1,4 @@
-// 비교 가이드(/compare) — 글 3편의 모양과 숫자가 기준값에서 오는지.
+// 비교 가이드(/compare) — 글 4편의 모양과 숫자가 기준값에서 오는지.
 const assert = require("node:assert/strict");
 const { load } = require("./_load.cjs");
 
@@ -13,6 +13,8 @@ const ctx = {
   generalLimitManwon: 7000,
   innovationRate: 4.52,
   creditWeakRate: 5.72,
+  directRate: 4.52,
+  agencyRate: 4.72,
   companyLimitWorking: "5억원",
   graceYears: 2,
   termYears: 5,
@@ -22,9 +24,18 @@ const ctx = {
 };
 
 const guides = compare.compareGuides(ctx);
-assert.equal(guides.length, 3);
+assert.equal(guides.length, 4);
 assert.deepEqual(guides.map((g) => g.slug), [...compare.COMPARE_SLUGS]);
-assert.equal(new Set(guides.map((g) => g.slug)).size, 3);
+assert.equal(new Set(guides.map((g) => g.slug)).size, 4);
+
+// 직접대출 vs 대리대출 — 2026-12-07 추가된 네 번째 글. 숫자는 넘겨받은 기준값을 쓴다.
+const channel = compare.findGuide("direct-vs-agency-loan", ctx);
+assert.ok(channel, "직접/대리대출 비교글이 있어야 한다");
+assert.ok(channel.title.includes("4.52%") && channel.title.includes("4.72%"), "두 방식의 금리가 제목에 반영");
+assert.ok(channel.rows.some((row) => row.label === "돈이 나오는 곳"), "누가 대출을 실행하는지 비교한다");
+assert.ok(channel.faq.some((f) => f.q.includes("대리대출")));
+const channel2 = compare.findGuide("direct-vs-agency-loan", { ...ctx, directRate: 3.9 });
+assert.ok(channel2.title.includes("3.9%"), "기준값이 바뀌면 직접대출 금리도 바뀐다");
 
 for (const guide of guides) {
   assert.ok(guide.title.length > 10, `${guide.slug}: 제목`);

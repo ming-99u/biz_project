@@ -13,13 +13,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   daysLeft,
+  deadlineBadgeText,
   isExpired,
   periodText,
   sortPrograms,
   statusBadgeClass,
   statusOf,
   todayKst,
-  STATUS_LABEL,
   daysLeftLabel,
   type FilterableProgram,
 } from "@/lib/program-filter";
@@ -46,10 +46,7 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
         className="card card-hover block border border-[var(--border)] p-4"
       >
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`badge ${badgeClass(status)}`}>
-            {STATUS_LABEL[status]}
-            {status === "soon" && left !== null ? ` D-${left}` : ""}
-          </span>
+          <span className={`badge ${badgeClass(status)}`}>{deadlineBadgeText(status, left)}</span>
           <span className="badge badge-muted">{program.category || "분야"}</span>
           {program.limit_text ? (
             <span className="badge badge-muted">한도 {program.limit_text}</span>

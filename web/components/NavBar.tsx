@@ -47,15 +47,17 @@ export default function NavBar() {
             <span className="truncate text-[15px] font-extrabold tracking-[-0.02em] text-[var(--text)]">{SITE_SHORT_NAME}</span>
           </Link>
 
-          <nav aria-label="주요 메뉴" className="hidden md:block">
-            <ul className="flex items-center gap-0.5">
+          {/* 8칸(2026-12-07 비교 가이드 추가) — 768px 폭에서도 로그인 버튼을 밀지 않게 좌우 여백을 줄이고,
+              자리가 모자라면 이 줄 안에서만 가로로 넘긴다(헤더 전체가 밀리지 않는다). */}
+          <nav aria-label="주요 메뉴" className="hidden min-w-0 md:block">
+            <ul className="flex items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {NAV_ITEMS.map((item) => (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     aria-current={isActive(item.href) ? "page" : undefined}
                     onClick={onTabClick(item.href)}
-                    className={`inline-flex h-9 items-center rounded-[8px] px-2.5 text-[13.5px] font-semibold transition-colors ${
+                    className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-[8px] px-2 text-[13px] font-semibold transition-colors lg:px-2.5 lg:text-[13.5px] ${
                       isActive(item.href)
                         ? "bg-[var(--accent-soft)] text-[var(--accent-dark)]"
                         : "text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text)]"

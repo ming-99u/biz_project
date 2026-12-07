@@ -1,10 +1,11 @@
 import { ADSENSE_PUB_ID } from "@/lib/site";
 
 /**
- * ads.txt — 애드센스 게시자 ID 가 환경변수에 있을 때만 실제 내용을 준다.
- * 없으면 404(빈 파일을 200으로 주면 애드센스가 "잘못된 ads.txt"로 본다).
+ * ads.txt — mmooaa.com 하위 사이트가 함께 쓰는 게시자 ID 를 내보낸다(2026-12-07).
  *
- * NEXT_PUBLIC_ADSENSE_CLIENT=ca-pub-… 또는 NEXT_PUBLIC_ADSENSE_PUB_ID=pub-… 를 넣으면 켜진다.
+ * 종전에는 환경변수가 없으면 404(빈 파일 200 은 애드센스가 "잘못된 ads.txt" 로 본다)였는데,
+ * 루트(mmooaa.com)는 같은 게시자의 ads.txt 를 이미 내보내고 있어서 하위 사이트만 404 가 났다.
+ * 이제 기본값(lib/site.ts ADSENSE_PUB_ID_DEFAULT)을 쓰므로 바로 200 이 된다.
  */
 export const dynamic = "force-static";
 

@@ -504,3 +504,78 @@ class LabelAndDocumentNoiseTest(unittest.TestCase):
         self.assertIn("소상공인확인서", joined)
         for noise in ("허위", "미제출", "제출 방식"):
             self.assertNotIn(noise, joined)
+
+
+class UnitRateLimitTest(unittest.TestCase):
+    """단가(1인당·월 임금)를 지원 한도로 올리지 않는다 (2026-12-07 4개 사이트 통합 점검).
+
+    라이브: 사회연대경제 청년 일경험 공고가 '234만원'(참여청년 월 임금), 진주시 단체관광객 공고가
+    '8,000원'(1인당 버스임차비)을 '지원 금액'으로 보여 주고 있었다.
+    """
+
+    def test_per_person_amount_is_not_a_limit(self):
+        notice = (
+            "지원내용\n"
+            "○ 참여청년 임금 : 월 최대 234만원*(세전), 5개월간 지급\n"
+            "○ 기업 운영비 : 월 20만원\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertNotIn("234만", guide["limit_text"])
+        self.assertNotIn("20만", guide["limit_text"])
+
+    def test_per_person_ticket_price_is_not_a_limit(self):
+        notice = (
+            "지원내용\n"
+            "□ 버스임차비 : 한도 내 지원 | 1인 8,000원 | 1박 1인 10,000원\n"
+            "□ 포상적 지원금 : 최대 100만원\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertNotIn("8,000원", guide["limit_text"])
+        self.assertIn("100만원", guide["limit_text"])
+
+    def test_per_company_limit_still_wins(self):
+        notice = "지원내용\n○ (기업당 최대 100만원) 시설 개선비\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "100만원")
+
+
+class TargetFileAndLabelTest(unittest.TestCase):
+    """지원 대상 칸에 첨부 파일명·다른 칸 라벨이 섞이지 않는다 (2026-12-07)."""
+
+    def test_attachment_file_name_is_not_a_target(self):
+        notice = (
+            "신청자격\n"
+            "○ [[공고문 및 서식]2026년 12월 구미시 중소기업 시설자금 융자지원 계획.hwpx] 2026년 구미시 12월 중소기업 시설자금 융자지원 계획\n"
+            "○ 구리시 소재 중소기업\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        joined = " ".join(guide["targets"])
+        self.assertNotIn(".hwpx", joined)
+        self.assertNotIn("[[", joined)
+        self.assertIn("구리시 소재 중소기업", joined)
+
+    def test_other_field_label_is_not_a_target(self):
+        notice = "신청자격\n○ 구비서류 — 1. 관광객 시설 이용 확인서 1부. 2. 사업자등록증 사본 1부.\n○ 여행업에 등록된 사업자\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        joined = " ".join(guide["targets"])
+        self.assertNotIn("구비서류", joined)
+        self.assertIn("여행업에 등록된 사업자", joined)
+
+
+class DocumentNoiseTest(unittest.TestCase):
+    """서류 체크리스트에 머리말·서식 입력칸·조건문이 올라가지 않는다 (2026-12-07)."""
+
+    def test_header_and_condition_sentence_are_dropped(self):
+        notice = (
+            "제출서류\n"
+            "□ ⦁ 융자일로부터 1년 이내에 사업을 완료하고 완료일로부터 1월 이내 사업 완료보고서[별지 제4호 서식] 제출\n"
+            "□ 구비서류\n"
+            "□ 사업자등록번호 — 법인등록번호\n"
+            "□ 구미시 중소기업시설자금 융자신청서\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        joined = " ".join(guide["documents"])
+        self.assertIn("융자신청서", joined)
+        self.assertNotIn("구비서류", joined)
+        self.assertNotIn("융자일로부터", joined)
+        self.assertNotIn("법인등록번호", joined)

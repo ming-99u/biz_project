@@ -77,24 +77,37 @@ export const NAV_ITEMS = [
   { href: "/open", label: "지금 신청", short: "신청", icon: "M14 3H7a1 1 0 00-1 1v16a1 1 0 001 1h10a1 1 0 001-1V7zM14 3v4h4M9 12h6M9 16h4" },
   // 지원사업 공고 — 목록
   { href: "/programs", label: "지원사업", short: "공고", icon: "M4 6h16M4 12h16M4 18h10" },
+  // 비교 가이드 — 저울(어느 쪽이 유리한가). 상세·계산기에서만 링크되던 /compare 를 메뉴에 올린다(2026-12-07)
+  { href: "/compare", label: "비교 가이드", short: "비교", icon: "M12 3v18M5.5 7h13M8 7l-3.2 6.4h6.4zM16 7l-3.2 6.4h6.4z" },
   // 후기·건의 — 말풍선
   { href: "/community", label: "후기·건의", short: "후기", icon: "M21 12a8 8 0 01-8 8H8l-5 3 1.4-4.2A8 8 0 1121 12z" },
 ] as const;
 
 /**
- * 애드센스 — 게시자 ID가 환경변수에 있을 때만 광고 스크립트와 ads.txt 를 켠다.
- * 없으면 아무것도 넣지 않는다(승인 전 화면에 빈 광고칸을 남기지 않는다).
+ * 애드센스 — 게시자 ID 는 환경변수가 먼저고, 없으면 **mmooaa.com 하위 사이트 공통 ID** 를 쓴다(2026-12-07).
+ *
+ * 왜 기본값을 두나
+ *  바뀌 전에는 환경변수가 없으면 ads.txt 가 404 였다(`ads.txt is not configured`). 그런데 mmooaa.com
+ *  루트는 같은 게시자(pub-2593608823640786)의 ads.txt 를 이미 내보내고 있었다. 하위 사이트(biz·edu·home)가
+ *  404 를 주면 애드센스가 "ads.txt 없음" 으로 보고, 승인 뒤 광고를 걸 때 경고가 뜼다.
+ *  ads.txt 는 "이 게시자가 이 사이트 광고를 팔 수 있다"는 선언이므로 승인 전에도 내보내도 된다.
+ *  광고 스크립트·슬롯은 종전대로 ADSENSE_CLIENT 가 있을 때만 켜진다(빈 광고칸을 남기지 않는다).
  *
  * NEXT_PUBLIC_ADSENSE_CLIENT : "ca-pub-1234567890123456" (스크립트용)
- * NEXT_PUBLIC_ADSENSE_PUB_ID : "pub-1234567890123456" (ads.txt 용, 없으면 client 에서 만든다)
+ * NEXT_PUBLIC_ADSENSE_PUB_ID : "pub-1234567890123456" (ads.txt 용, 없으면 client·기본값에서 쓴다)
  */
 const rawClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "";
 export const ADSENSE_CLIENT = /^ca-pub-\d{16}$/.test(rawClient) ? rawClient : "";
+
+/** mmooaa.com 루트와 같은 게시자 — 하위 사이트가 함께 쓰는 기본값 */
+export const ADSENSE_PUB_ID_DEFAULT = "pub-2593608823640786";
+
 export const ADSENSE_PUB_ID = (() => {
   const fromEnv = (process.env.NEXT_PUBLIC_ADSENSE_PUB_ID || "").trim();
   if (/^pub-\d{16}$/.test(fromEnv)) return fromEnv;
   const m = ADSENSE_CLIENT.match(/^ca-(pub-\d{16})$/);
-  return m ? m[1] : "";
+  if (m) return m[1];
+  return ADSENSE_PUB_ID_DEFAULT;
 })();
 
 /** 정책자금 데이터 기준 분기 — 화면·구조화 데이터의 "확인일" 표기 */

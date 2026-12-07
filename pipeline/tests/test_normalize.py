@@ -182,3 +182,28 @@ class TidyListMarkTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DoubleNumberAndRepeatTest(unittest.TestCase):
+    """HWP 표를 글자로 풀면 번호가 두 번 붙고 같은 말이 되풀이된다 (2026-12-07).
+
+    라이브: 서류 칸에 `1. 1 …`, `1. ૦ …`(글꼴이 남긴 구자라트 숫자), 지원 대상 칸에 `공고공고공고`.
+    """
+
+    def test_double_numbering_is_stripped(self):
+        self.assertEqual(n.tidy_list_item("1. 1 공고문 및 사업계획서"), "공고문 및 사업계획서")
+        self.assertEqual(n.tidy_list_item("1. ૦ 사업자등록증 사본"), "사업자등록증 사본")
+        self.assertEqual(n.tidy_list_item("ž 2) 사업자등록증 사본"), "사업자등록증 사본")
+
+    def test_ordinal_without_dot_is_stripped_only_when_it_is_a_number(self):
+        self.assertEqual(n.tidy_list_item("3 사업자등록증 사본"), "사업자등록증 사본")
+        # 단위가 따라오는 숫자는 번호가 아니다
+        self.assertEqual(n.tidy_list_item("3 개월 이내 발급분"), "3 개월 이내 발급분")
+
+    def test_repeated_phrase_is_collapsed(self):
+        self.assertEqual(n.collapse_repeats("2026년 공고공고공고 안내"), "2026년 공고 안내")
+        self.assertEqual(
+            n.tidy_list_item("참여기업 모집 공고(3차)참여기업 모집 공고(3차)참여기업 모집 공고(3차)"),
+            "참여기업 모집 공고(3차)",
+        )
+        self.assertEqual(n.tidy_notice("사업자등록증사업자등록증"), "사업자등록증")
