@@ -313,7 +313,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             보낸다(2026-12-08). 예전에는 핵심 요약 바로 아래 '원문·신청 바로가기' 버튼이 있어서,
             해설·체크리스트·계산기를 보기 전에 기업마당으로 빠져나갔다.
           */}
-          {/* 서식·원문 — 이 공고로 실제로 해야 하는 일. 휴대폰 첫 화면 안에 들어오게 맨 위에 둔다 (2026-11-30) */}
+          {/* 서식 — 이 공고로 실제로 해야 하는 일. 휴대폰 첫 화면 안에 들어오게 맨 위에 둔다 (2026-11-30) */}
           {forms.length > 0 ? (
             <div className="mt-3 rounded-[14px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5">
               <p className="text-[13px] font-bold text-[var(--accent-dark)]">신청 서식 {forms.length}개</p>
