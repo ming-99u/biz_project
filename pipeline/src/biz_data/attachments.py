@@ -79,15 +79,6 @@ def kind_of(filename: str, data: bytes) -> str:
     return "unknown"
 
 
-def drop_nul(text: str) -> str:
-    """NUL(\x00)을 지운다.
-
-    HWP·PDF 표를 글자로 풀면 `원본대조필\x00날인` 처럼 NUL 이 섞여 들어온다. 그대로 DB 로 보내면
-    Supabase(text·jsonb)가 저장을 거부해 **그 공고만** 반영이 실패한다(2026-12-09 울산 중구 공고 2건).
-    """
-    return text.replace("\x00", "")
-
-
 def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS) -> Extraction:
     kind = kind_of(filename, data)
     if kind == "hwpx":
@@ -102,7 +93,6 @@ def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS)
         return Extraction(warnings=[f"공고문이 아닌 문서 형식입니다(엑셀·워드·PPT): {filename}"])
     else:
         return Extraction(warnings=[f"지원하지 않는 형식입니다: {filename or '(이름 없음)'}"])
-    result.text = drop_nul(result.text)
     if len(result.text) > max_chars:
         result.text = result.text[:max_chars].rstrip() + "…"
         result.warnings.append(f"텍스트가 길어 {max_chars:,}자에서 잘랐습니다.")

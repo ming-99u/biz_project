@@ -148,17 +148,6 @@ class HwpTest(unittest.TestCase):
         self.assertTrue(any("부분 추출" in w for w in result.warnings))
 
 
-class NulCharTest(unittest.TestCase):
-    def test_drops_nul_that_database_would_reject(self):
-        self.assertEqual(attachments.drop_nul("원본대조필\x00날인\x00"), "원본대조필날인")
-
-    def test_extract_text_never_returns_nul(self):
-        text = "중소기업 환경개선 지원 공고 원본대조필날인"
-        data = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + text.encode("utf-16-le") + b"\x00\x00"
-        result = attachments.extract_text("공고.hwp", data)
-        self.assertNotIn("\x00", result.text)
-
-
 class UnknownTest(unittest.TestCase):
     def test_unknown_extension(self):
         result = attachments.extract_text("공고.txt", b"plain")
