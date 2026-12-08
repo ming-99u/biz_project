@@ -150,6 +150,7 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
       <p className="mt-3 text-[13px] text-[var(--text-muted)]">
         지금 신청할 수 있는 공고 <strong className="figure-inline">{groups.total}</strong>건
         {" · "}마감임박 <strong className="figure-inline">{groups.soon.length}</strong>건
+        {" · "}접수 중 <strong className="figure-inline">{groups.open.length}</strong>건
         {" · "}상시 접수 <strong className="figure-inline">{groups.always.length}</strong>건
         {" · "}기간 확인 <strong className="figure-inline">{groups.unknown.length}</strong>건
       </p>
