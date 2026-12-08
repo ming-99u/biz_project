@@ -1,10 +1,10 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-07T23:25:38+00:00",
+  "applied_at": "2026-12-08T23:22:27+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 18,
-    "published": 7,
+    "applied": 16,
+    "published": 0,
     "stale": 0,
     "missing": 0,
     "rejected": 0,
@@ -12,43 +12,27 @@
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000127061",
-    "bizinfo:PBLN_000000000127029",
-    "bizinfo:PBLN_000000000127092",
-    "bizinfo:PBLN_000000000128266",
-    "bizinfo:PBLN_000000000128257",
-    "bizinfo:PBLN_000000000128245",
-    "bizinfo:PBLN_000000000128182",
-    "bizinfo:PBLN_000000000127755",
-    "bizinfo:PBLN_000000000127373",
-    "bizinfo:PBLN_000000000127238",
-    "bizinfo:PBLN_000000000127965",
-    "bizinfo:PBLN_000000000127429",
-    "bizinfo:PBLN_000000000128114",
-    "bizinfo:PBLN_000000000127546",
-    "bizinfo:PBLN_000000000127466",
-    "bizinfo:PBLN_000000000127211",
-    "bizinfo:PBLN_000000000128033",
-    "bizinfo:PBLN_000000000127565"
+    "bizinfo:PBLN_000000000128041",
+    "bizinfo:PBLN_000000000127906",
+    "bizinfo:PBLN_000000000127492",
+    "bizinfo:PBLN_000000000127276",
+    "bizinfo:PBLN_000000000127205",
+    "bizinfo:PBLN_000000000127424",
+    "bizinfo:PBLN_000000000127380",
+    "bizinfo:PBLN_000000000127511",
+    "bizinfo:PBLN_000000000127258",
+    "bizinfo:PBLN_000000000127314",
+    "bizinfo:PBLN_000000000127141",
+    "bizinfo:PBLN_000000000127494",
+    "bizinfo:PBLN_000000000127513",
+    "bizinfo:PBLN_000000000127153",
+    "bizinfo:PBLN_000000000127206",
+    "bizinfo:PBLN_000000000128055"
   ],
-  "published": [
-    "bizinfo:PBLN_000000000127061",
-    "bizinfo:PBLN_000000000127029",
-    "bizinfo:PBLN_000000000127092",
-    "bizinfo:PBLN_000000000128266",
-    "bizinfo:PBLN_000000000128257",
-    "bizinfo:PBLN_000000000128245",
-    "bizinfo:PBLN_000000000128182"
-  ],
+  "published": [],
   "stale": [],
   "missing": [],
   "rejected": [],
   "skipped": [],
-  "errors": [],
-  "indexnow": {
-    "urls": 7,
-    "status": 200,
-    "skipped": null,
-    "error": null
-  }
+  "errors": []
 }
