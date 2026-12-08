@@ -47,6 +47,14 @@ assert.match(sitemap, /isExpired/, "마감된 공고는 여전히 뺀다");
 const adsConfig = load("ads-config");
 assert.equal(adsConfig.adSlotConfigured("post-top"), false, "광고 단위가 없는 배포에서는 광고를 그리지 않는다");
 assert.equal(adsConfig.adSlotId("post-top"), "");
+// 광고 단위 ID 가 있으면 그린다 — 환경변수를 읽는 시점이 import 라 새 프로세스에서 확인한다
+const { execFileSync } = require("node:child_process");
+const probe = `const { load } = require(${JSON.stringify(path.join(__dirname, "_load.cjs"))}); const ads = load("ads-config"); process.stdout.write(ads.adSlotId("post-top") + ":" + ads.adSlotConfigured("post-top"));`;
+const probeOut = execFileSync(process.execPath, ["-e", probe], {
+  env: { ...process.env, NEXT_PUBLIC_ADSENSE_CLIENT: "ca-pub-1234567890123456", NEXT_PUBLIC_ADSENSE_SLOT_POST_TOP: "1234567890" },
+  encoding: "utf8",
+});
+assert.equal(probeOut, "1234567890:true", "광고 단위가 설정되면 그 자리에 광고를 그린다");
 const download = read("app/programs/[id]/download/page.tsx");
 assert.match(download, /adSlotConfigured/, "광고 단위 설정을 확인한 뒤 문구를 붙인다");
 assert.match(download, /showsAd \? " 이 페이지에는 광고가 있습니다\." : ""/, "문구는 조건부");
