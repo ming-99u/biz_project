@@ -46,9 +46,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const programs = await getPrograms();
+    // 상한(slice 200)을 걷었다(2026-12-08) — 공고가 200건을 넘어서자 새 글이 사이트맵에서 조용히 빠졌다.
+    // 마감된 글은 빼고 신청할 수 있는 공고를 **전부** 넣는다(Next 사이트맵 한도 50,000건보다 훨씬 아래).
     const details: MetadataRoute.Sitemap = programs
       .filter((program) => !isExpired(program))
-      .slice(0, 200)
       .map((program) => ({
         url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
         lastModified: now,

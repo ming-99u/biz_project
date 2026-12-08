@@ -28,6 +28,7 @@ import {
   OtherFormsSection,
 } from "@/components/FormDownloadParts";
 import { excerpt, getProgram, getPrograms, guideOf, isExpired, periodText, Program, statusOf, statusBadgeClass, STATUS_LABEL } from "@/lib/programs";
+import { adSlotConfigured } from "@/lib/ads-config";
 import { pickRelated } from "@/lib/related";
 import { FUNDS_CHECKED, metaDescription, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -95,6 +96,9 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
   const docs = (guide?.documents ?? []).slice(0, 6);
   const pitfalls = (guide?.pitfalls ?? []).slice(0, 3);
   const quotes = excerpt(program as Program, 2);
+  // 광고 안내 문구는 **광고가 실제로 그려지는 배포에서만** 적는다(2026-12-08).
+  // 지금처럼 애드센스 단위가 비어 있으면 AdGate 가 아무것도 그리지 않으므로 문구가 사실과 달라진다.
+  const showsAd = adSlotConfigured("post-top") || adSlotConfigured("post-mid");
 
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: program.category,
@@ -160,7 +164,8 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
           </p>
           <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--text-subtle)]">
             이 페이지는 서식 파일을 복사해 두지 않습니다. 아래 버튼을 누르면 공식 사이트가 열리고, 파일은 그곳에서
-            내려받습니다. 이 페이지에는 광고가 있습니다.
+            내려받습니다.
+            {showsAd ? " 이 페이지에는 광고가 있습니다." : ""}
           </p>
         </header>
 

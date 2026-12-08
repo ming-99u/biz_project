@@ -63,8 +63,10 @@ const layout = read('app/layout.tsx');
 assert.ok(layout.includes('<LeftRailAd />'), '레이아웃이 모든 페이지에 레일을 둔다');
 
 const slot = read('components/AdSlot.tsx');
-assert.ok(slot.includes('sidebar-sticky'), '레일 광고 단위 이름');
-assert.ok(slot.includes('NEXT_PUBLIC_ADSENSE_SLOT_SIDEBAR'), '광고 단위 ID 는 환경변수로 받는다');
+// 광고 단위 이름·환경변수 표는 2026-12-08 lib/ads-config.ts 로 옮겼다(서버 화면도 같은 판단을 해야 해서)
+const adsConfigSource = read('lib/ads-config.ts');
+assert.ok(adsConfigSource.includes('sidebar-sticky'), '레일 광고 단위 이름');
+assert.ok(adsConfigSource.includes('NEXT_PUBLIC_ADSENSE_SLOT_SIDEBAR'), '광고 단위 ID 는 환경변수로 받는다');
 assert.ok(slot.includes('if (!adClientId || !slotId) return null;'), 'ID 가 없으면 아무것도 그리지 않는다');
 
 // ── 광고 지면 정책 ────────────────────────────────────────
