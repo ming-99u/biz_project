@@ -1,8 +1,13 @@
 """AI 2차 가공 — 피클(대기열 JSON)과 Claude(MCP)가 **같이 쓰는 한 곳**.
 
   queue(db)           가공할 글 + 규칙 + 초안   → 피클: `ai-export` 가 파일로 / Claude: MCP `refine_next`
+  source_part(db, …)  원문 조각 하나            → Claude: MCP `refine_source` (피클은 파일에 조각이 다 들어 있다)
   apply(db, payload)  AI 가 쓴 해설 검사·반영·공개 ← 피클: `ai-apply` 가 파일에서 / Claude: MCP `refine_save`
+  refill(db)          전문이 안 채워진 글의 첨부를 다시 받아 채운다 ← `source-refill`(collect.yml)
   snapshot(db, …)     공개 스냅샷(web/data/programs.json)을 DB 의 공개 상태에 맞춘다 ← `ai-snapshot`(collect.yml)
+
+AI 는 공고문 전문(biz_program_sources — 자르지 않은 첨부 본문)을 조각(source.py)으로 끊어 끝까지 읽는다. 전문이 표에 없는
+글은 biz_programs.attachment_text(발췌)로 내려간다. 한 묶음은 글자 수 예산(BUDGET_CHARS)만큼만 담는다.
 
 두 경로는 이 함수들만 부른다. 고를 글·규칙·검사·공개 조건을 고칠 때는 **여기만** 고치면 양쪽이 같이 바뀐다
 (cli.py·mcp_server.py 에 가공 판단을 넣지 않는다 — tests/test_ai_refine.py 가 지킨다).
@@ -16,13 +21,19 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+import time
+from pathlib import Path
 from typing import Any
 
-from . import indexnow, pipeline, quality, refine
+from . import enrich, indexnow, pipeline, quality, refine, source
 from .pipeline import AI, PENDING_STATUS, SKIPPED_STATUS
 
-QUEUE_SCHEMA = "biz-data/refine-queue@1"
+QUEUE_SCHEMA = "biz-data/refine-queue@2"
 READY_SCHEMA = "biz-data/refined-ready@1"
+
+BUDGET_CHARS = 300_000  # 한 묶음에 싣는 원문 글자 수 예산
+INLINE_CHARS = 20_000  # MCP 응답 하나에 바로 싣는 원문 글자 수
+REFILL_TRIES = 3  # 리필이 못 읽은 파일을 몇 번까지 다시 시도할지 — 이만큼 실패하면 '못 읽음'(full·ok=false)으로 굳힌다
 
 # AI 가 쓰는 칸. 그 밖의 칸(신청기간 apply_*·서식 forms·후기 reviews·근거 evidence·빠진 항목 missing …)은
 # 기계가 채운 값을 그대로 둔다.
@@ -35,6 +46,7 @@ SPEC = """\
 공고마다 아래 모양으로 돌려준다. id·content_hash 는 받은 값을 그대로 단다(그사이 원문이 바뀐 공고를 덮어쓰지 않게).
 
   {"id": "...", "content_hash": "...",
+   "receipts": ["...", "..."],             // 읽은 원문 조각(source_parts)의 확인표 — 1번부터 순서대로 전부
    "guide": {
      "headline": "한 줄 요약 — 8~140자, 누가 무엇을 받는지. HTML·마크다운 없이",
      "attachment_summary": "핵심 요약 — 최대 5줄(줄바꿈으로 나눈다)",
@@ -49,7 +61,13 @@ SPEC = """\
 
 - guide 에는 위 칸만 쓴다. 안 쓴 칸은 초안(draft) 값이 그대로 남는다. 신청기간(apply_*)·서식(forms)·후기(reviews)·
   근거(evidence)·빠진 항목(missing)은 기계가 채운다 — 보내면 반려된다.
-- 숫자는 근거와 함께: 금액(…원)·비율(%)은 받은 글(name·summary·target·apply_method·attachment_text)이나
+- 원문은 source_parts 를 1번부터 끝까지 **전부** 읽는다. 조각마다 자격·제외·금액·일정·서류·절차·주의를 메모하고,
+  다 읽은 뒤 합쳐서 쓴다. 본문 없이 번호만 온 조각({"n": k})은 refine_source(id, k) 로 받는다.
+- 뒤 조각(별표·붙임·정정)이 앞과 다르면 뒤를 따른다.
+- 원문을 통째로 옮기지 않는다 — 표는 신청자에게 필요한 수치만. 해설 칸·길이 한도는 그대로다.
+- 저장할 때 읽은 조각의 확인표(receipt)를 순서대로 receipts 에 넣는다. 하나라도 빠지거나 순서가 다르면 반려된다
+  (조각이 없는 글은 빈 배열). source.files 에 못 읽은 파일(ok: false)이 있으면 그 내용은 지어내지 않는다.
+- 숫자는 근거와 함께: 금액(…원)·비율(%)은 받은 글(name·summary·target·apply_method·source_parts)이나
   초안(draft)에 적힌 값만 쓴다. 거기서 확인되지 않는 숫자가 하나라도 있으면 반려된다.
   확인하지 못한 한도·금리는 빈 문자열로 둔다 — 화면이 "공고 확인"으로 보여 준다(추측값 금지).
 - 승인·선정·수익을 보장하는 말("무조건", "100% 승인", "누구나 받을 수 있어요")을 쓰지 않는다.
@@ -77,9 +95,12 @@ def reason(state: dict[str, Any], *, today: dt.date | None = None) -> str | None
         return "new"
     if state.get("refined_by") != AI:
         return "upgrade"
-    same = str(state.get("ai_content_hash") or "") == str(state.get("content_hash") or "") and str(
-        state.get("ai_attachment_hash") or ""
-    ) == str(state.get("attachment_hash") or "")
+    same = (
+        str(state.get("ai_content_hash") or "") == str(state.get("content_hash") or "")
+        and str(state.get("ai_attachment_hash") or "") == str(state.get("attachment_hash") or "")
+        # AI 가 읽은 뒤 전문(biz_program_sources)이 채워졌거나 바뀌었다 — 리필된 글이 여기로 다시 온다
+        and str(state.get("ai_source_hash") or "") == str(state.get("source_hash") or "")
+    )
     return None if same else "changed"
 
 
@@ -87,14 +108,70 @@ _ORDER = {"new": 0, "changed": 1, "upgrade": 2}
 
 
 def pick(states: list[dict[str, Any]], limit: int, *, today: dt.date | None = None) -> list[tuple[dict[str, Any], str]]:
-    """새 글 → 원문이 바뀐 글 → 기존 공개 글 순서, 그 안에서는 조회수 많은 것부터."""
-    found = [(state, why) for state in states if (why := reason(state, today=today))]
+    """새 글 → 원문이 바뀐 글 → 기존 공개 글 순서, 그 안에서는 조회수 많은 것부터.
+
+    이미 공개된 글(changed·upgrade)은 전문이 채워진 뒤에만 고른다 — 잘린 원문으로 AI 를 다시 돌리지 않는다. 새 글은 그대로.
+    """
+    found = [
+        (state, why)
+        for state in states
+        if (why := reason(state, today=today)) and (why == "new" or state.get("source_full", True))
+    ]
     found.sort(key=lambda pair: (_ORDER[pair[1]], -int(pair[0].get("views") or 0), str(pair[0].get("id"))))
     return found[:limit] if limit else found
 
 
-def queue_item(row: dict[str, Any], why: str) -> dict[str, Any]:
+def _states(db: Any) -> list[dict[str, Any]]:
+    """글의 상태에 전문 표시를 붙인다 — source_hash(전문의 지문) · source_full(전문이 채워졌나).
+
+    전문 표에 행이 없고 첨부가 있는 글은 전문 미채움이다(source.is_full).
+    """
+    held = {str(row.get("program_id")): row for row in db.source_states()}
+    out: list[dict[str, Any]] = []
+    for state in db.program_states():
+        mine = held.get(str(state.get("id"))) or {}
+        full = source.is_full({"attachments": state.get("attachment"), "attachment_meta": mine.get("meta")})
+        out.append(
+            {**state, "source_hash": str(mine.get("attachment_hash") or ""), "source_full": full, "source_meta": list(mine.get("meta") or [])}
+        )
+    return out
+
+
+def unfilled(states: list[dict[str, Any]], *, today: dt.date | None = None) -> list[dict[str, Any]]:
+    """전문이 아직 안 채워진 글(리필 대상) — 마감 전인 대기·공개 글. 대기(pending) 먼저, 그 안에서는 조회수 많은 것부터.
+
+    리필이 한 번 이상 실패한 글(meta 에 tries)은 아직 시도하지 않은 글 뒤로 보낸다.
+    """
+    found = [
+        state
+        for state in states
+        if not state.get("source_full")
+        and str(state.get("status") or "") not in (SKIPPED_STATUS, "closed")
+        and not pipeline.is_expired_end(state.get("apply_end"), today=today)
+    ]
+    found.sort(
+        key=lambda state: (
+            any(item.get("tries") for item in state.get("source_meta") or []),
+            state.get("status") != PENDING_STATUS,
+            -int(state.get("views") or 0),
+            str(state.get("id")),
+        )
+    )
+    return found
+
+
+def _source_of(row: dict[str, Any], held: dict[str, Any] | None) -> tuple[str, list[dict[str, Any]], str]:
+    """AI 가 읽을 원문 → (본문, 파일 정보, 전문의 지문). 전문(held)이 없거나 비었으면 발췌(attachment_text)로 내려간다."""
+    held = held or {}
+    text = str(held.get("text") or "")
+    if not text.strip():
+        text = str(row.get("attachment_text") or "")
+    return text, list(held.get("meta") or row.get("attachment_meta") or []), str(held.get("attachment_hash") or "")
+
+
+def queue_item(row: dict[str, Any], why: str, held: dict[str, Any] | None = None) -> dict[str, Any]:
     draft = {key: value for key, value in dict(row.get("guide") or {}).items() if key != "quality"}
+    text, meta, _ = _source_of(row, held)
     return {
         "id": row.get("id"),
         "content_hash": row.get("content_hash") or "",
@@ -110,31 +187,82 @@ def queue_item(row: dict[str, Any], why: str) -> dict[str, Any]:
         "summary": row.get("summary") or "",
         "target": row.get("target") or "",
         "apply_method": row.get("apply_method") or "",
-        "attachment_text": row.get("attachment_text") or "",
+        # 원문 — 조각을 1번부터 끝까지 읽고, 읽은 조각의 receipt 를 순서대로 돌려준다(SPEC)
+        "source": source.info(text, meta),
+        "source_parts": source.parts(str(row.get("id") or ""), text),
         "attachments": row.get("attachments") or [],
         "draft": draft,
     }
 
 
-def queue(db: Any, *, limit: int = 20, today: dt.date | None = None) -> dict[str, Any]:
-    """AI 가 가공할 글 묶음. 규칙(biz_refine_rules 의 active 행)은 부를 때마다 새로 읽는다."""
-    found = pick(db.program_states(), 0, today=today)
-    chosen = found[:limit] if limit else found
-    rows = {str(row.get("id")): row for row in db.programs_by_ids([str(state["id"]) for state, _ in chosen])}
+def queue(
+    db: Any,
+    *,
+    limit: int = 20,
+    budget_chars: int = BUDGET_CHARS,
+    inline_chars: int | None = None,
+    today: dt.date | None = None,
+) -> dict[str, Any]:
+    """AI 가 가공할 글 묶음. 규칙(biz_refine_rules 의 active 행)은 부를 때마다 새로 읽는다.
+
+    우선순위대로 담다가 원문 글자 합이 budget_chars 를 넘으면 멈춘다(최소 1건은 담는다). limit 은 건수 상한.
+    inline_chars 가 None 이면 모든 조각의 본문·확인표를 싣는다(파일 경로). 숫자면 응답 전체에서 앞에서부터 그만큼만 싣고
+    나머지 조각은 번호만 싣는다 — source_part 로 하나씩 받는다(MCP 응답 크기). 확인표는 본문과 함께만 나간다.
+    """
+    states = _states(db)
+    found = pick(states, 0, today=today)
+    candidates = found[:limit] if limit else found
+    rows = {str(row.get("id")): row for row in db.programs_by_ids([str(state["id"]) for state, _ in candidates])}
+    items: list[dict[str, Any]] = []
+    total = 0
+    # 전문은 크다 — 예산을 넘긴 뒤에는 더 읽지 않게 5건씩 읽는다
+    for start in range(0, len(candidates), 5):
+        chunk = [(str(state["id"]), why) for state, why in candidates[start : start + 5] if str(state["id"]) in rows]
+        held = {str(row.get("program_id")): row for row in db.sources_by_ids([program_id for program_id, _ in chunk])}
+        for program_id, why in chunk:
+            item = queue_item(rows[program_id], why, held.get(program_id))
+            total += item["source"]["chars"]
+            if items and total > budget_chars:
+                break
+            items.append(item)
+        if total > budget_chars:
+            break
+    if inline_chars is not None:
+        room = inline_chars
+        for item in items:
+            for index, part in enumerate(item["source_parts"]):
+                room -= len(part["text"])
+                if room < 0:  # 한 번 넘기면 그 뒤 조각은 모두 번호만
+                    item["source_parts"][index] = {"n": part["n"]}
     current = db.refine_rules() or {}
     body = current.get("body") or ""
     counts = {key: sum(1 for _, why in found if why == key) for key in _ORDER}
+    # 전문이 아직 안 채워져 리필(source-refill)을 기다리는 공개 글 — 채워지면 changed·upgrade 로 오른다
+    counts["source_pending"] = sum(1 for state in unfilled(states, today=today) if state.get("status") != PENDING_STATUS)
     return {
         "schema": QUEUE_SCHEMA,
         "generated_at": _now().isoformat(timespec="seconds"),
-        "counts": {"exported": len(chosen), **counts},
+        "counts": {"exported": len(items), **counts},
         "rules": {
             "version": str(current.get("version") or ""),
             "text": body if isinstance(body, str) else json.dumps(body, ensure_ascii=False),
         },
         "spec": SPEC,
-        "items": [queue_item(rows[str(state["id"])], why) for state, why in chosen if str(state["id"]) in rows],
+        "items": items,
     }
+
+
+def source_part(db: Any, program_id: str, n: int) -> dict[str, Any]:
+    """원문 조각 하나 — queue(inline_chars=…) 가 번호만 실어 보낸 조각을 받는다."""
+    rows = db.programs_by_ids([program_id])
+    if not rows:
+        raise ValueError(f"그 id 의 글이 없음: {program_id}")
+    held = {str(row.get("program_id")): row for row in db.sources_by_ids([program_id])}
+    found = source.parts(program_id, _source_of(rows[0], held.get(program_id))[0])
+    if not 1 <= n <= len(found):
+        raise ValueError(f"조각 {n} 이 없음 (이 글의 조각은 {len(found)}개)")
+    part = found[n - 1]
+    return {"id": program_id, "n": n, "of": len(found), "receipt": part["receipt"], "text": part["text"]}
 
 
 # ── 받은 해설 검사 ──────────────────────────────────────────
@@ -152,8 +280,24 @@ def figures(text: str) -> dict[str, str]:
     return out
 
 
-def build_guide(item: dict[str, Any], row: dict[str, Any], *, now: dt.datetime | None = None) -> tuple[dict[str, Any], list[str]]:
-    """AI 가 쓴 칸을 초안 위에 얹고, 규칙 가공과 같은 공개 검사를 돌린다 → (guide, 문제 목록)."""
+def build_guide(
+    item: dict[str, Any],
+    row: dict[str, Any],
+    *,
+    held: dict[str, Any] | None = None,
+    now: dt.datetime | None = None,
+) -> tuple[dict[str, Any], list[str]]:
+    """AI 가 쓴 칸을 초안 위에 얹고, 규칙 가공과 같은 공개 검사를 돌린다 → (guide, 문제 목록).
+
+    held 는 이 글의 전문 행(biz_program_sources) — 확인표·숫자·발췌 검사는 전문 기준이다(없으면 attachment_text).
+    """
+    text, _, source_hash = _source_of(row, held)
+    # 원문을 끝까지 읽었나 — 지금 DB 원문으로 계산한 모든 조각의 확인표와 순서까지 같아야 한다(조각이 없으면 검사하지 않는다)
+    expected = [part["receipt"] for part in source.parts(str(row.get("id") or ""), text)]
+    got = item.get("receipts")
+    if expected and got != expected:
+        matched = sum(1 for mine, theirs in zip(got if isinstance(got, list) else [], expected) if mine == theirs)
+        return {}, [f"원문을 끝까지 읽지 않음 (확인표 {matched}/{len(expected)})"]
     written = item.get("guide")
     if not isinstance(written, dict) or not written:
         return {}, ["guide 가 없음"]
@@ -170,7 +314,7 @@ def build_guide(item: dict[str, Any], row: dict[str, Any], *, now: dt.datetime |
     if len(written.get("guide_text") or "") > GUIDE_TEXT_MAX:
         return {}, [f"guide_text 가 {len(written['guide_text'])}자 (최대 {GUIDE_TEXT_MAX}자)"]
     # 숫자는 근거와 함께 — AI 가 받은 글·초안에 없는 금액·비율은 받지 않는다(CLAUDE.md 4항, 추측값 금지)
-    shown = figures(json.dumps(queue_item(row, ""), ensure_ascii=False))
+    shown = figures(json.dumps(queue_item(row, "", held), ensure_ascii=False))
     unverified = [text for key, text in figures(json.dumps(written, ensure_ascii=False)).items() if key not in shown]
     if unverified:
         return {}, [f"원문·초안에서 확인되지 않는 숫자: {', '.join(unverified[:5])} — 확인하지 못한 값은 비운다"]
@@ -183,10 +327,15 @@ def build_guide(item: dict[str, Any], row: dict[str, Any], *, now: dt.datetime |
         refined_at=(now or _now()).isoformat(timespec="seconds"),
         content_hash=row.get("content_hash") or "",
         attachment_hash=row.get("attachment_hash") or "",
+        # AI 가 읽은 전문의 지문 — 전문이 나중에 채워지거나 바뀌면 reason() 이 changed 로 다시 올린다
+        source_hash=source_hash,
         version=refine.GUIDE_VERSION,
     )
-    text = str(row.get("attachment_text") or "")
-    chars = int((base.get("quality") or {}).get("attachment_chars") or base.get("attachment_chars") or len(text))
+    excerpt = str(row.get("attachment_text") or "")
+    # 전문을 읽었으면 그 길이가 기준이다. 발췌로 내려갔을 때는 예전처럼 초안이 적어 둔 길이를 쓴다(발췌는 1,500자뿐이다)
+    chars = len(text) if text != excerpt else int(
+        (base.get("quality") or {}).get("attachment_chars") or base.get("attachment_chars") or len(text)
+    )
     quality.annotate(guide, attachment_chars=chars, attachment_text=text)
     if quality.publishable(guide):
         return guide, []
@@ -200,6 +349,8 @@ def apply(db: Any, payload: dict[str, Any], *, dry_run: bool = False, now: dt.da
     skips = [item for item in payload.get("skipped") or [] if isinstance(item, dict)]
     ids = [str(item.get("id") or "") for item in items + skips if item.get("id")]
     rows = {str(row.get("id")): row for row in db.programs_by_ids(ids)} if ids else {}
+    # 전문도 지금 것을 다시 읽는다 — 확인표는 받은 뒤 바뀐 원문과 맞지 않는다
+    held = {str(row.get("program_id")): row for row in db.sources_by_ids([str(item.get("id") or "") for item in items])}
     report: dict[str, list[Any]] = {
         "applied": [], "published": [], "stale": [], "missing": [], "rejected": [], "skipped": [], "errors": [],
     }
@@ -220,7 +371,7 @@ def apply(db: Any, payload: dict[str, Any], *, dry_run: bool = False, now: dt.da
         if row is None:
             continue
         program_id = str(row["id"])
-        guide, problems = build_guide(item, row, now=now)
+        guide, problems = build_guide(item, row, held=held.get(program_id), now=now)
         if problems:
             report["rejected"].append({"id": program_id, "problems": problems})
             continue
@@ -282,6 +433,64 @@ def _notify(ids: list[str]) -> dict[str, Any]:
         return indexnow.submit(ids)
     except Exception as error:  # noqa: BLE001
         return {"urls": 0, "status": None, "skipped": None, "error": type(error).__name__}
+
+
+# ── 전문 다시 채우기 ────────────────────────────────────────
+def refill(
+    db: Any,
+    *,
+    limit: int = 10,
+    budget: float = 240,
+    dry_run: bool = False,
+    cache_dir: str | Path | None = None,
+    today: dt.date | None = None,
+) -> dict[str, Any]:
+    """전문이 안 채워진 글의 첨부를 다시 받아 biz_program_sources 를 채운다 — 한 번에 limit 건·budget 초만 쓰고 멈춘다.
+
+    한 건씩 읽고 바로 저장하므로 언제 멈춰도 다음 실행이 이어서 한다(상태는 전문 표). 출처 API 는 부르지 않는다 —
+    저장된 첨부 주소만 받고, 링크가 만료됐으면 공고 상세 페이지에서 새 링크를 찾는다(수집과 같은 enrich).
+    못 읽은 파일은 meta 에 tries 를 쌓고 REFILL_TRIES 번까지 다시 시도한다(그 전에는 full 을 붙이지 않는다 → 다음 실행이
+    다시 고른다). 그만큼 실패하면 full·ok=false 로 굳혀 다시 고르지 않는다. DB 에 못 쓰면 거기서 멈춘다(SupabaseError).
+    돌려주는 값의 failed 는 이번에 본문을 못 읽은 글, remaining 은 아직 전문이 안 채워진 글 수.
+    """
+    waiting = unfilled(_states(db), today=today)
+    earlier = {str(state["id"]): state.get("source_meta") or [] for state in waiting}
+    chosen = [str(state["id"]) for state in (waiting[:limit] if limit else waiting)]
+    report: dict[str, Any] = {"dry_run": dry_run, "targets": chosen, "filled": [], "failed": [], "remaining": len(waiting)}
+    if dry_run:
+        return report
+    rows = {str(row.get("id")): row for row in db.programs_by_ids(chosen)}
+    started = time.monotonic()
+    for program_id in chosen:
+        left = budget - (time.monotonic() - started)
+        if left <= 0:
+            break
+        if program_id not in rows:
+            continue
+        program = pipeline.row_to_program(rows[program_id])
+        program.attachment_text, program.attachment_meta = "", []  # DB 의 발췌를 전문으로 잘못 저장하지 않게
+        # 수집이 보류한 글(스캔본 — attach_skip)도 한 번은 새 방식으로 읽어 '못 읽음'으로 남긴다
+        program.extra.pop("attach_skip", None)
+        enrich.enrich([program], config=enrich.AttachConfig(budget_seconds=left, cache_dir=Path(cache_dir) if cache_dir else None))
+        for meta in program.attachment_meta:
+            if not meta.get("ok"):
+                meta["tries"] = _tries(meta, earlier[program_id]) + 1
+                if meta["tries"] < REFILL_TRIES:
+                    meta.pop("full", None)  # 아직 굳히지 않는다 — is_full 이 아니라서 다음 실행이 다시 받는다
+        db.upsert_source({**pipeline.source_row(program), "program_id": program_id})
+        report["filled" if program.attachment_text.strip() else "failed"].append(program_id)
+        if source.is_full({"attachments": program.attachments, "attachment_meta": program.attachment_meta}):
+            report["remaining"] -= 1
+    return report
+
+
+def _tries(meta: dict[str, Any], earlier: list[dict[str, Any]]) -> int:
+    """이 파일을 리필이 지금까지 몇 번 못 읽었나 — 저장돼 있던 meta 에서 같은 url, 없으면 같은 name 으로 찾는다."""
+    for key in ("url", "name"):
+        for item in earlier:
+            if meta.get(key) and item.get(key) == meta.get(key):
+                return int(item.get("tries") or 0)
+    return 0
 
 
 # ── 공개 스냅샷 맞추기 ──────────────────────────────────────

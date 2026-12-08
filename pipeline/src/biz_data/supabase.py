@@ -4,12 +4,14 @@
   * POST /rest/v1/rpc/biz_apply_refined    — 2차 가공 결과 반영(refined_at 갱신)
   * GET  /rest/v1/biz_refine_queue         — 가공 대기열
   * GET·PATCH /rest/v1/biz_programs        — AI 2차 가공(ai_refine)이 상태를 읽고 조건부로 공개한다
+  * GET·POST /rest/v1/biz_program_sources  — 공고문 전문(자르지 않은 첨부 본문). AI 가 조각으로 읽는다
 
 키는 환경변수(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)로만 받고, 오류 메시지에도 넣지 않는다.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import urllib.error
 import urllib.parse
@@ -154,12 +156,18 @@ class Supabase:
 
         돌려주는 값: 내린(내릴) 공고 수. 지우지 않으므로 살아 있는 공고는 그대로 쌓인다.
         AI 를 기다리는 글(pending·skipped)은 건드리지 않는다 — 'closed' 가 되면 마감 글로 화면에 나온다.
+        내린 뒤에는 마감·삭제된 공고의 전문(biz_program_sources)을 지운다 — 다시 쓸 일이 없는 큰 본문이 쌓이지 않게.
         """
         filters = {"apply_end": f"lt.{today}", "status": "not.in.(closed,pending,skipped)", "deleted_at": "is.null"}
         ids = self._ids_where(filters)
-        if not ids or dry_run:
+        if dry_run:
             return len(ids)
-        self._request("PATCH", f"biz_programs?{urllib.parse.urlencode(filters)}", {"status": "closed"}, prefer="return=minimal")
+        if ids:
+            self._request("PATCH", f"biz_programs?{urllib.parse.urlencode(filters)}", {"status": "closed"}, prefer="return=minimal")
+        try:
+            self._request("POST", "rpc/biz_prune_program_sources", {})
+        except SupabaseError:
+            pass  # 007 을 실행하지 않은 DB — 전문 정리는 없어도 마감 처리를 막지 않는다
         return len(ids)
 
     def pending(self, limit: int = 50) -> list[dict[str, Any]]:
@@ -171,13 +179,15 @@ class Supabase:
     # ── AI 2차 가공(ai_refine) ────────────────────────────
     STATE_SELECT = (
         "id,status,views,apply_end,content_hash,attachment_hash,"
-        "refined_by:guide->>refined_by,ai_content_hash:guide->>content_hash,ai_attachment_hash:guide->>attachment_hash"
+        "refined_by:guide->>refined_by,ai_content_hash:guide->>content_hash,ai_attachment_hash:guide->>attachment_hash,"
+        # AI 가 읽은 전문의 지문 · 첨부가 있는 글인지(첫 첨부의 이름 — 큰 칸을 읽지 않고 안다)
+        "ai_source_hash:guide->>source_hash,attachment:attachments->0->>name"
     )
 
     @staticmethod
-    def _id_list(ids: list[str]) -> str:
+    def _id_list(ids: list[str], column: str = "id") -> str:
         # id 는 "출처:공고번호" — 괄호는 인코딩하지 않는다
-        return "id=in.(" + ",".join(urllib.parse.quote(value, safe="") for value in ids) + ")"
+        return f"{column}=in.(" + ",".join(urllib.parse.quote(value, safe="") for value in ids) + ")"
 
     def program_states(self, ids: list[str] | None = None, *, cap: int = 5000) -> list[dict[str, Any]]:
         """글의 상태만(큰 칸 없이) — 누가 가공했는지(refined_by)와 그때의 원문 지문.
@@ -221,6 +231,46 @@ class Supabase:
         query = urllib.parse.urlencode({"id": f"eq.{program_id}", "content_hash": f"eq.{content_hash}"})
         result = self._request("PATCH", f"biz_programs?{query}", fields, prefer="return=representation")
         return bool(isinstance(result, list) and result)
+
+    # ── 공고문 전문 (biz_program_sources — 007_biz_program_sources.sql) ──
+    def _sources(self, query: str) -> list[dict[str, Any]]:
+        try:
+            rows = self._request("GET", f"biz_program_sources?{query}")
+        except SupabaseError as error:
+            # 007 을 아직 실행하지 않은 DB(표 없음 = 404)는 전문이 없는 것으로 본다 — AI 는 발췌(attachment_text)로 내려간다.
+            # 그 밖의 실패는 그대로 올린다(전문이 있는데 발췌로 쓰게 두지 않는다).
+            if "(HTTP 404)" in str(error):
+                return []
+            raise
+        return [row for row in rows or [] if isinstance(row, dict)]
+
+    def source_states(self, *, cap: int = 5000) -> list[dict[str, Any]]:
+        """전문의 표시만(본문 없이) — 어느 글의 전문이 채워졌는지(meta)와 그 지문(attachment_hash)."""
+        out: list[dict[str, Any]] = []
+        while len(out) < cap:
+            page = min(1000, cap - len(out))
+            rows = self._sources(f"select=program_id,attachment_hash,meta&order=program_id&limit={page}&offset={len(out)}")
+            out.extend(rows)
+            if len(rows) < page:
+                break
+        return out
+
+    def sources_by_ids(self, ids: list[str]) -> list[dict[str, Any]]:
+        """전문 본문 — 한 건이 수십만 자일 수 있어 5건씩 읽는다."""
+        out: list[dict[str, Any]] = []
+        clean = [str(value) for value in dict.fromkeys(ids) if value]
+        for start in range(0, len(clean), 5):
+            out.extend(self._sources(f"select=program_id,text,meta,attachment_hash&{self._id_list(clean[start : start + 5], 'program_id')}"))
+        return out
+
+    def upsert_source(self, row: dict[str, Any]) -> None:
+        """전문 한 건을 넣거나 덮어쓴다(멱등 — program_id 충돌 시 갱신). 한 요청에 한 건 — 본문이 크다."""
+        self._request(
+            "POST",
+            "biz_program_sources",
+            {**row, "updated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")},
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
 
     def refine_rules(self) -> dict[str, Any]:
         """운영자가 켜 둔 2차 가공 규칙(biz_refine_rules 의 active 행) — AI 가 읽는 지침.

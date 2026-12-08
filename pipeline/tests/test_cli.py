@@ -122,6 +122,101 @@ class CollectTest(unittest.TestCase):
             self.assertTrue(row["guide"]["headline"])
 
 
+class CollectFullSourceTest(unittest.TestCase):
+    """전문은 커밋하지 않는 파일(--sources-out)로 나가고, 스냅샷에는 지금처럼 발췌만 남는다."""
+
+    BODY = NOTICE + "".join(f"{n}. 세부 안내 {n}번째 줄입니다.\n" for n in range(1, 2500))
+
+    class FakeSource:
+        def collect(self, **kwargs):
+            return [
+                NormalizedProgram(
+                    source="bizinfo",
+                    source_id="PBLN_FULL",
+                    name="2026년 시설개선 자금 지원",
+                    url="https://example.test",
+                    attachments=[{"name": "공고문.hwp", "url": "https://example.test/a.hwp"}],
+                )
+            ]
+
+    def _collect(self, base: pathlib.Path) -> tuple[dict, list[dict], mock.Mock]:
+        from biz_data import attachments
+
+        queue, sources = base / "queue.json", base / "sources.json"
+        downloaded = attachments.Downloaded(name="공고문.hwp", data=b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", content_type="", url="")
+        with (
+            mock.patch("biz_data.cli.adapter", return_value=self.FakeSource()),
+            mock.patch("biz_data.attachments.fetch_attachment", return_value=downloaded) as fetch,
+            mock.patch("biz_data.attachments.extract_text", return_value=attachments.Extraction(text=self.BODY, method="hwp5")),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = cli.main(
+                ["collect", "--force", "--source", "bizinfo", "--out", str(base / "programs.json"), "--queue-out", str(queue),
+                 "--attachments", "5", "--cache-dir", "", "--state", str(base / "state.json"), "--sources-out", str(sources)]
+            )
+        self.assertEqual(code, 0)
+        return json.loads(queue.read_text(encoding="utf-8"))[0], json.loads(sources.read_text(encoding="utf-8")), fetch
+
+    def test_full_text_goes_to_sources_file_and_snapshot_keeps_excerpt(self):
+        full = "[공고문.hwp]\n" + self.BODY
+        full_hash = NormalizedProgram(source="bizinfo", source_id="x", name="", attachment_text=full).attachment_hash()
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            first, sources, fetch = self._collect(base)
+            self.assertGreater(len(full), 40_000)
+            self.assertEqual(len(sources), 1)
+            self.assertEqual(sources[0]["program_id"], "bizinfo:PBLN_FULL")
+            self.assertEqual(sources[0]["text"], full, "전문은 자르지 않는다")
+            self.assertTrue(sources[0]["meta"][0]["full"])
+            # 스냅샷 행은 발췌(--store-chars 기본 1,500자)지만 해시는 전문 기준 — DB 의 changed 판단이 전문을 따른다
+            self.assertEqual(first["attachment_text"], full[:1500].rstrip() + "…")
+            self.assertEqual(first["attachment_hash"], full_hash)
+            self.assertEqual(sources[0]["attachment_hash"], full_hash)
+            self.assertEqual(first["guide"]["attachment_hash"], full_hash)
+            self.assertLessEqual(first["guide"]["attachment_chars"], 8_001, "규칙 초안은 예전처럼 앞 8,000자만 본다")
+
+            # 이튿날 — 본문(발췌)을 이어 받는다. 해시를 발췌로 다시 계산하지 않고, 전문 파일에 발췌를 싣지 않는다.
+            second, sources, fetch = self._collect(base)
+            self.assertEqual(fetch.call_count, 0)
+            self.assertEqual(sources, [])
+            self.assertEqual(second["attachment_text"], first["attachment_text"])
+            self.assertEqual(second["attachment_hash"], full_hash)
+            self.assertEqual(second["guide"]["attachment_hash"], full_hash)
+
+    def test_rule_draft_of_a_long_notice_is_the_same_as_before(self):
+        """긴 원문 — 규칙 초안(refine.build_guide)은 예전 한도(8,000자)로 자른 본문으로 만든 것과 같다."""
+        from biz_data import refine
+
+        now = dt.datetime(2026, 12, 8, tzinfo=dt.timezone.utc)
+        program = self.FakeSource().collect()[0]
+        program.attachment_meta = [{"name": "공고문.hwp", "chars": len(self.BODY)}]
+        # 예전: 파일에서 8,000자만 뽑고(extract_text), 머리표를 붙여 다시 8,000자로 자른 본문
+        old = ("[공고문.hwp]\n" + self.BODY[:8000].rstrip() + "…")[:8000].rstrip() + "…"
+        program.attachment_text = old
+        before = refine.build_guide(program.to_dict(), generated_at=now)
+        program.attachment_text = "[공고문.hwp]\n" + self.BODY
+        after = refine.build_guide(program.to_dict(), generated_at=now)
+        self.assertEqual(after, before)
+        self.assertEqual(before["limit_text"], "5,000만원")
+
+    def test_sources_apply_upserts_each_row(self):
+        class Db:
+            saved: list[dict] = []
+
+            def upsert_source(self, row):
+                self.saved.append(row)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "sources.json"
+            rows = [{"program_id": "bizinfo:A", "text": "본문", "meta": [{"full": True}], "attachment_hash": "h"}]
+            path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+            with mock.patch("biz_data.cli.Supabase.from_env", return_value=Db()), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(["sources-apply", "--in", str(path)]), 0)
+                # 수집을 건너뛴 날은 파일이 없다 — 할 일 없이 끝난다
+                self.assertEqual(cli.main(["sources-apply", "--in", str(path) + ".none"]), 0)
+        self.assertEqual(Db.saved, rows)
+
+
 class CollectOrderTest(unittest.TestCase):
     """첨부는 '저장할 공고'에 받는다.
 

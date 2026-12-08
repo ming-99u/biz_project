@@ -256,6 +256,19 @@ def program_to_row(program: NormalizedProgram, *, guide: dict[str, Any] | None =
     return row
 
 
+def source_row(program: NormalizedProgram) -> dict[str, Any]:
+    """방금 읽은 첨부 전문 → biz_program_sources 한 행. 수집(collect)과 리필(source-refill)이 같이 쓴다.
+
+    스냅샷 행(program_to_row)의 attachment_text 는 발췌지만, 여기에는 자르지 않은 본문이 들어간다.
+    """
+    return {
+        "program_id": program.id,
+        "text": program.attachment_text or "",
+        "meta": [dict(item) for item in program.attachment_meta or []],
+        "attachment_hash": program.attachment_hash(),
+    }
+
+
 # ── 대기열 ──────────────────────────────────────────────────
 def needs_refine(row: dict[str, Any]) -> bool:
     """해설이 없거나, 첨부 본문이 바뀌었으면 다시 가공한다."""
@@ -364,12 +377,16 @@ def split_for_publish(
 def carry_over_attachments(
     programs: Iterable[NormalizedProgram],
     previous: Iterable[dict[str, Any]],
+    hashes: dict[str, str] | None = None,
 ) -> int:
     """지난 스냅샷에 이미 추출해 둔 첨부 본문을 같은 공고에 다시 붙인다.
 
     수집은 매번 새 객체를 만들기 때문에, 이게 없으면 첨부 내려받기 한도(하루 30건)가 늘 같은
     앞쪽 공고에만 쓰여 나머지 공고는 영영 본문을 못 얻는다. 첨부 목록(이름·주소)이 그대로인 공고만 옮긴다.
     돌려주는 값: 본문을 되살린 공고 수.
+
+    hashes: 넘기면 되살린 공고의 지난 attachment_hash 를 담는다. 되살린 본문은 발췌라서 그것으로 해시를
+    다시 계산하면 전문으로 계산한 값과 달라진다 — 호출부가 지난 값을 그대로 써야 한다.
     """
     by_id = {str(row.get("id") or ""): row for row in previous if row.get("id")}
     restored = 0
@@ -389,6 +406,8 @@ def carry_over_attachments(
             continue
         program.attachment_text = str(old.get("attachment_text") or "")
         program.attachment_meta = [dict(item) for item in (old.get("attachment_meta") or [])]
+        if hashes is not None:
+            hashes[program.id] = str(old.get("attachment_hash") or "")
         restored += 1
     return restored
 

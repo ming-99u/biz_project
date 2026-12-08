@@ -32,10 +32,15 @@
   python -m biz_data rules --merge --slug funds # DB 에 있는 값 위에 바뀐 칸만
 
   AI 2차 가공(새 글은 AI 가 쓴 뒤에만 공개 — docs/ai-refine.md). MCP 도구와 같은 함수(ai_refine)를 탄다:
-  python -m biz_data ai-export --limit 20 --out pending_refine.json   # 가공할 글·규칙·초안 (= MCP refine_next)
+  python -m biz_data ai-export --limit 20 --budget-chars 300000 --out pending_refine.json   # 가공할 글·규칙·초안·원문 조각 (= MCP refine_next)
   python -m biz_data ai-apply --in refined_ready.json --dry-run       # 검사만 (= MCP refine_save)
   python -m biz_data ai-snapshot                                      # 공개 스냅샷을 DB 의 공개 상태에 맞춘다
   python -m biz_data mcp                                              # MCP 서버(stdio)
+
+  공고문 전문(자르지 않은 첨부 본문 — DB 의 biz_program_sources, 스냅샷에는 발췌만 둔다):
+  python -m biz_data collect … --sources-out /tmp/sources.json        # 이번에 읽은 전문을 커밋하지 않는 파일로
+  python -m biz_data sources-apply --in /tmp/sources.json             # 그 파일을 DB 에 넣는다
+  python -m biz_data source-refill --limit 10 --budget 240            # 전문이 안 채워진 글을 조금씩 다시 받는다(--dry-run)
 
   스냅샷에 바로 해설까지 넣기(웹이 읽는 파일):
   python -m biz_data refine --in ../web/data/programs.json --out ../web/data/programs.json --flat
@@ -71,6 +76,7 @@ from . import (
     selection,
     tidy,
 )
+from .models import MAX_ATTACHMENT_CHARS
 from .sources import adapter
 from .supabase import Supabase, SupabaseError
 
@@ -187,8 +193,9 @@ def cmd_collect(args: argparse.Namespace) -> int:
     print(f"수집 후보 {len(programs)}건 (신규·미공개 {fresh}건) — 신규 우선 → 마감임박 → 조회수", flush=True)
     if args.limit:
         programs = programs[: args.limit]
+    kept_hash: dict[str, str] = {}  # 본문을 이어 받은 공고 → 지난 attachment_hash
     if previous:
-        restored = pipeline.carry_over_attachments(programs, previous)
+        restored = pipeline.carry_over_attachments(programs, previous, kept_hash)
         if restored:
             print(f"지난 스냅샷·대기열의 첨부 본문 되살림: {restored}건", flush=True)
     if args.attachments:
@@ -201,16 +208,27 @@ def cmd_collect(args: argparse.Namespace) -> int:
         for warning in stats.warnings[:3]:
             print(f"  ! {warning}", flush=True)
 
+    # 이번 실행에서 첨부를 읽은(읽으려 한) 공고의 전문을 커밋하지 않는 파일로 내보낸다 — `sources-apply` 가 DB 에 넣는다.
+    # 본문을 이어 받은 공고(발췌뿐)는 싣지 않는다. 그 전문은 이미 DB 에 있거나 `source-refill` 이 채운다.
+    if args.sources_out:
+        sources = [pipeline.source_row(p) for p in programs if p.attachment_meta and p.id not in kept_hash]
+        _write(Path(args.sources_out), sources)
+        print(f"전문 {len(sources)}건({sum(len(row['text']) for row in sources):,}자) → {args.sources_out}", flush=True)
+
     # AI 가 쓴 해설은 규칙 해설로 덮어쓰지 않는다(공개 스냅샷에서도) — 원문이 바뀌면 AI 대기열(changed)이 다시 쓴다
     ai_guides = {str(row.get("id")): row["guide"] for row in previous_public if pipeline.is_ai(row.get("guide"))}
     rows: list[dict] = []
     for program in programs:
         guide = ai_guides.get(program.id)
+        # 첨부 해시는 전문 기준이다. 이어 받은 본문은 발췌라서 다시 계산하지 않고 지난 값을 그대로 쓴다
+        # (다시 계산하면 수집 이튿날 해시가 바뀌어 AI 대기열에 changed 로 한 번 더 오른다).
+        attachment_hash = kept_hash.get(program.id) or program.attachment_hash()
         if guide is None and not args.no_refine:
             guide = refine.build_guide(program.to_dict())
-            guide["attachment_hash"] = program.attachment_hash()
+            guide["attachment_hash"] = attachment_hash
         row = pipeline.program_to_row(program, guide=guide)
-        # 저장 길이를 줄인다 — 해설은 전문(최대 8천자)으로 계산하고 파일에는 발췌만 둔다
+        row["attachment_hash"] = attachment_hash
+        # 저장 길이를 줄인다 — 규칙 해설은 앞 8천자(RULE_CHARS)로 계산하고 파일에는 발췌만 둔다(전문은 --sources-out)
         text = row.get("attachment_text") or ""
         if args.store_chars and len(text) > args.store_chars:
             row["attachment_text"] = text[: args.store_chars].rstrip() + "…"
@@ -406,9 +424,46 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
 
 def cmd_ai_export(args: argparse.Namespace) -> int:
     """피클 쪽 AI 2차 가공 대기열 — MCP refine_next 와 같은 함수(ai_refine.queue)."""
-    payload = ai_refine.queue(_require_db(), limit=args.limit)
+    payload = ai_refine.queue(_require_db(), limit=args.limit, budget_chars=args.budget_chars)
     _write(Path(args.out), payload)
-    print(f"AI 가공 대기 {payload['counts']} → {args.out}")
+    chars = sum(item["source"]["chars"] for item in payload["items"])
+    print(f"AI 가공 대기 {payload['counts']} · 원문 {chars:,}자 → {args.out}")
+    return 0
+
+
+def cmd_sources_apply(args: argparse.Namespace) -> int:
+    """수집이 내보낸 전문(collect --sources-out)을 biz_program_sources 에 넣는다 — 스냅샷에는 발췌만 있다."""
+    rows = [row for row in _previous_rows(args.input) if row.get("program_id")]
+    chars = sum(len(row.get("text") or "") for row in rows)
+    if args.dry_run or not rows:
+        print(f"{'드라이런 — ' if args.dry_run else ''}넣을 전문 {len(rows)}건({chars:,}자)")
+        return 0
+    db = _require_db()
+    failed = 0
+    for row in rows:
+        try:
+            db.upsert_source({key: row.get(key) for key in ("program_id", "text", "meta", "attachment_hash")})
+        except SupabaseError as error:
+            failed += 1
+            if failed <= 3:
+                print(f"  ! {row['program_id']} — {error}", file=sys.stderr)
+    print(f"전문 {len(rows) - failed}/{len(rows)}건({chars:,}자) 저장(biz_program_sources)")
+    if failed:
+        print("  표가 없다면 pipeline/sql/007_biz_program_sources.sql 을 먼저 실행하세요 — 못 넣은 글은 source-refill 이 다시 채웁니다", file=sys.stderr)
+    return 0 if not failed else 1
+
+
+def cmd_source_refill(args: argparse.Namespace) -> int:
+    """전문이 안 채워진 글을 조금씩 다시 받는다 — 무엇을 고를지는 ai_refine.refill 이 정한다."""
+    report = ai_refine.refill(_require_db(), limit=args.limit, budget=args.budget, dry_run=args.dry_run, cache_dir=args.cache_dir)
+    if args.dry_run:
+        print(f"드라이런 — 다시 받을 글 {len(report['targets'])}건 · remaining={report['remaining']}")
+        for program_id in report["targets"]:
+            print(f"  · {program_id}")
+        return 0
+    print(f"filled={len(report['filled'])} failed={len(report['failed'])} remaining={report['remaining']}")
+    for program_id in report["failed"]:
+        print(f"  ! 못 읽음 {program_id} — {ai_refine.REFILL_TRIES}번까지 다시 시도하고, 그 뒤에는 고르지 않습니다")
     return 0
 
 
@@ -647,12 +702,17 @@ def main(argv: list[str] | None = None) -> int:
         help="대기열 파일 — 수집한 전부를 담는다(검증 전). 비우면 만들지 않는다",
     )
     collect.add_argument("--attachments", type=int, default=0, help="첨부 본문을 받을 공고 수(0=받지 않음)")
-    collect.add_argument("--attachment-files", type=int, default=2, help="공고당 첨부 파일 수")
+    collect.add_argument("--attachment-files", type=int, default=enrich.MAX_FILES, help="공고당 읽을 첨부 파일 수 상한")
     collect.add_argument("--attachment-bytes", type=int, default=8_000_000, help="파일당 최대 바이트")
-    collect.add_argument("--attachment-chars", type=int, default=8_000, help="공고당 저장 글자수")
+    collect.add_argument("--attachment-chars", type=int, default=MAX_ATTACHMENT_CHARS, help="공고당 첨부 본문 상한(폭주 방지 — 자르는 한도가 아니다)")
     collect.add_argument("--budget", type=float, default=240, help="첨부 내려받기 전체 시간 예산(초)")
     collect.add_argument("--cache-dir", default="tmp/attachments", help="첨부 캐시 폴더")
-    collect.add_argument("--store-chars", type=int, default=DEFAULT_STORE_CHARS, help="저장(JSON·DB)에 넣을 첨부 텍스트 길이(해설은 전문으로 계산)")
+    collect.add_argument("--store-chars", type=int, default=DEFAULT_STORE_CHARS, help="스냅샷(JSON)·biz_programs 에 넣을 첨부 발췌 길이")
+    collect.add_argument(
+        "--sources-out",
+        default=None,
+        help="이번에 읽은 첨부 전문을 내보낼 파일(커밋하지 않는다) — sources-apply 가 biz_program_sources 에 넣는다",
+    )
     collect.add_argument("--no-refine", action="store_true", help="2차 가공(해설) 생략")
     collect.add_argument(
         "--include-closed",
@@ -676,9 +736,9 @@ def main(argv: list[str] | None = None) -> int:
     enrich_cmd.add_argument("--out", required=True)
     enrich_cmd.add_argument("--limit", type=int, default=0)
     enrich_cmd.add_argument("--all", action="store_true", help="이미 본문이 있는 공고도 다시 받는다")
-    enrich_cmd.add_argument("--attachment-files", type=int, default=2)
+    enrich_cmd.add_argument("--attachment-files", type=int, default=enrich.MAX_FILES)
     enrich_cmd.add_argument("--attachment-bytes", type=int, default=8_000_000)
-    enrich_cmd.add_argument("--attachment-chars", type=int, default=8_000)
+    enrich_cmd.add_argument("--attachment-chars", type=int, default=MAX_ATTACHMENT_CHARS)
     enrich_cmd.add_argument("--budget", type=float, default=600)
     enrich_cmd.add_argument("--cache-dir", default="tmp/attachments")
     enrich_cmd.set_defaults(func=cmd_enrich)
@@ -713,8 +773,26 @@ def main(argv: list[str] | None = None) -> int:
 
     ai_export = sub.add_parser("ai-export", help="AI 2차 가공 대기열 내보내기 (피클용 — MCP refine_next 와 같다)")
     ai_export.add_argument("--out", default="pending_refine.json")
-    ai_export.add_argument("--limit", type=int, default=20)
+    ai_export.add_argument("--limit", type=int, default=20, help="건수 상한")
+    ai_export.add_argument(
+        "--budget-chars",
+        type=int,
+        default=ai_refine.BUDGET_CHARS,
+        help=f"한 묶음에 싣는 원문 글자 수 예산(기본 {ai_refine.BUDGET_CHARS:,}) — 넘으면 멈춘다(최소 1건)",
+    )
     ai_export.set_defaults(func=cmd_ai_export)
+
+    sources_apply = sub.add_parser("sources-apply", help="수집이 내보낸 첨부 전문을 biz_program_sources 에 넣는다")
+    sources_apply.add_argument("--in", dest="input", required=True, help="collect --sources-out 이 쓴 파일(없으면 할 일 없음)")
+    sources_apply.add_argument("--dry-run", action="store_true")
+    sources_apply.set_defaults(func=cmd_sources_apply)
+
+    refill = sub.add_parser("source-refill", help="전문이 안 채워진 글의 첨부를 다시 받아 채운다(한 번에 조금씩 — 이어서 돈다)")
+    refill.add_argument("--limit", type=int, default=10, help="한 번에 다시 받을 글 수")
+    refill.add_argument("--budget", type=float, default=240, help="내려받기 시간 예산(초)")
+    refill.add_argument("--cache-dir", default="tmp/attachments", help="첨부 캐시 폴더")
+    refill.add_argument("--dry-run", action="store_true", help="받지 않고 대상과 남은 건수만 본다")
+    refill.set_defaults(func=cmd_source_refill)
 
     ai_apply = sub.add_parser("ai-apply", help="AI 가 쓴 결과 반영·공개 (피클용 — MCP refine_save 와 같다)")
     ai_apply.add_argument("--in", dest="input", required=True)

@@ -7,9 +7,9 @@
 | 파일 | 하는 일 | 도는 때 |
 |---|---|---|
 | `ci.yml` | 타입·빌드·테스트(웹 + 파이프라인) | PR·main push |
-| `collect.yml` | 기업마당 공고 수집 + **첨부 공고문 텍스트** + 규칙 가공(초안) → `web/data/queue.json`(수집분) · `programs.json`(공개분 — 새 글은 AI 가 써서 공개된 것만) 커밋 | 매일 07:40 KST |
-| `apply-refined.yml` | 수집분을 Supabase `biz_programs` 에 적재하고 해설 반영(새 글은 비공개 `pending`) + AI 가공 대기열 내보내기 | 수집이 끝나면 자동 · 매일 08:10 KST |
-| `ai-apply.yml` | 피클이 쓴 AI 2차 가공 결과를 검사·반영하고 **통과한 새 글을 공개** — `docs/ai-refine.md` | 피클이 결과를 올리면(dispatch) · 매일 09:30 KST 안전망 · 손으로 |
+| `collect.yml` | 기업마당 공고 수집 + **첨부 공고문 텍스트** + 규칙 가공(초안) → `web/data/queue.json`(수집분) · `programs.json`(공개분 — 새 글은 AI 가 써서 공개된 것만) 커밋. 그 뒤 **첨부 전문**을 `biz_program_sources` 에 넣고(`sources-apply`), 예전 글의 전문을 하루 10건씩 다시 받는다(`source-refill`, 입력 `refill`) | 매일 07:40 KST |
+| `apply-refined.yml` | 수집분을 Supabase `biz_programs` 에 적재하고 해설 반영(새 글은 비공개 `pending`) + AI 가공 대기열 내보내기(원문 글자 수 예산 — 변수 `AI_BUDGET_CHARS`·입력 `budget_chars`) | 수집이 끝나면 자동 · 매일 08:10 KST |
+| `ai-apply.yml` | 피클이 쓴 AI 2차 가공 결과를 검사·반영하고 **통과한 새 글을 공개**, 이어서 **다음 묶음**을 내보낸다 — `docs/ai-refine.md` | 피클이 결과를 올리면(dispatch) · 매일 09:30 KST 안전망 · 손으로 |
 | `cloudflare-deploy.yml` | R2 버킷 준비 → 빌드·배포 → Worker 비밀값 넣기 | `web/**` 가 바뀌면 · 손으로 |
 
 ## 하루 한 번만 수집한다 (2026-12-06)
@@ -48,6 +48,7 @@ Supabase 주소는 gov_project 프로젝트 주소가 기본값이라 따로 넣
 - `NEXT_PUBLIC_ADSENSE_CLIENT`, `NEXT_PUBLIC_ADSENSE_PUB_ID` (애드센스 승인 뒤)
 - `NEXT_PUBLIC_GA_ID` — GA4 측정 ID(`G-…`). **운영(main) 빌드에만** 넣어 미리보기 방문이 통계에 섞이지 않게 한다
 - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, `NEXT_PUBLIC_NAVER_SITE_VERIFICATION` (서치콘솔, 선택)
+- `AI_BUDGET_CHARS` — AI 가공 대기열 한 묶음에 싣는 원문 글자 수(기본 `300000`). AI 사용 한도에 맞춰 줄이거나 늘린다
 
 ## Cloudflare 화면에서 따로 할 일이 없습니다
 
@@ -59,7 +60,8 @@ Supabase 주소는 gov_project 프로젝트 주소가 기본값이라 따로 넣
 ## Supabase — SQL
 
 `pipeline/sql/001_biz_schema.sql` → `002_biz_community.sql` → `003_biz_community_web_reviews.sql` 순서로 실행합니다
-(그 뒤 `004`·`005`, AI 가공을 쓰면 `006_biz_ai_gate.sql` — 공개 전 공고를 공개 읽기 정책에서도 뺍니다)
+(그 뒤 `004`·`005`, AI 가공을 쓰면 `006_biz_ai_gate.sql` — 공개 전 공고를 공개 읽기 정책에서도 뺍니다,
+`007_biz_program_sources.sql` — 공고문 전문 표. 실행 전에는 AI 가 발췌로 새 글만 쓰고 예전 글 다시 쓰기는 기다립니다)
 (멱등 — 다시 실행해도 같습니다). **운영 프로젝트에는 2026-12-01 에 적용했습니다.** 미리보기 프로젝트를 쓰려면 거기에도 실행합니다.
 
 - 만드는 것: `biz_programs`(첨부·해설 컬럼 포함), `biz_funds`, `biz_collect_runs`, `biz_refine_rules`,
