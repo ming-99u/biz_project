@@ -15,7 +15,7 @@ import { formsOf, downloadPath } from "@/lib/forms";
 import AdGate from "@/components/AdGate";
 import { DeadlineBadge, DeadlineFact, ExpiredNotice } from "@/components/Deadline";
 import RepayPreviewCard from "@/components/RepayPreviewCard";
-import { repayPreview } from "@/lib/repay-preview";
+import { repayPreview, repayHref } from "@/lib/repay-preview";
 import { loadCalcRules } from "@/lib/calc-config";
 import RelatedForms from "@/components/RelatedForms";
 import RelatedPrograms from "@/components/RelatedPrograms";
@@ -128,6 +128,12 @@ export default async function ProgramDetailPage({ params }: PageProps) {
     calcRules.repay,
     calcRules.funds.baseRate,
   );
+  // 계산기 링크에 공고의 한도·금리를 실어 보낸다 — 융자 공고인데 계산기에서 다시 입력하던 자리(2026-12-08).
+  // 계산기는 `principal`·`rate`·`balance`·`newRate` 쿼리를 이미 받는다(lib/prefill.ts).
+  const repayCalcHref = preview ? repayHref(preview) : "/calculator/repay";
+  const refinanceCalcHref = preview
+    ? `/calculator/refinance?balance=${preview.principal}&newRate=${preview.rate}`
+    : "/calculator/refinance";
   // 핵심 요약과 '공고문에서 뽑은 핵심'이 같은 문장을 두 번 보여 주지 않게 —
   // 요약에 이미 나온 대상 문장은 아래 목록에서 뺀다(2026-12-07).
   const keyTarget = (guide?.targets?.[0] || program.target || "").trim();
@@ -139,6 +145,15 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   // 첨부 목록의 링크도 전용 다운로드 페이지를 거치게 한다 — 기업마당 파일 주소로 바로 내보내지 않는다(2026-12-02)
   const formIndexOfUrl = new Map(forms.map((form, index) => [form.url, index]));
   const quotes = excerpt(program, 4);
+  /**
+   * JSON-LD 설명문 — 기업마당 원문 요약(`❍` 기호·줄바꿈 섞인 문장)보다 **AI 해설**을 먼저 쓴다(2026-12-08).
+   * 답변 엔진이 인용하는 자리라, 공고문에서 뽑은 3줄 정리(attachment_summary) → 한 줄 해설(headline)
+   * → 원문 요약 순으로 고르고 한 줄로 뭉친다.
+   */
+  const jsonLdDescription =
+    (guide?.attachment_summary ?? "").replace(/\s+/g, " ").trim() ||
+    (guide?.headline ?? "").trim() ||
+    (program.summary || program.target || "").replace(/\s+/g, " ").trim();
   // 유사 공고 — 4개 사이트 공통 점수제(lib/related.ts): 같은 지역·분야·낱말, 마감임박 가점. 최소 3건 보장
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: program.category,
@@ -162,7 +177,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
       {
         "@type": "GovernmentService",
         name: program.name,
-        description: program.summary || program.target,
+        description: jsonLdDescription,
         url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
         provider: { "@type": "GovernmentOrganization", name: program.provider || "대한민국 정부" },
         areaServed: program.region,
@@ -617,8 +632,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <ul className="mt-1.5 space-y-1.5 text-[13px]">
               <li><Link href="/funds" className="font-semibold text-[var(--accent-dark)] hover:underline">18개 상품 금리 비교</Link></li>
               <li><Link href="/compare" className="font-semibold text-[var(--accent-dark)] hover:underline">상황별 비교 가이드</Link></li>
-              <li><Link href="/calculator/repay" className="font-semibold text-[var(--accent-dark)] hover:underline">월 상환액 계산</Link></li>
-              <li><Link href="/calculator/refinance" className="font-semibold text-[var(--accent-dark)] hover:underline">대환 절감 계산</Link></li>
+              <li><Link href={repayCalcHref} className="font-semibold text-[var(--accent-dark)] hover:underline">월 상환액 계산</Link></li>
+              <li><Link href={refinanceCalcHref} className="font-semibold text-[var(--accent-dark)] hover:underline">대환 절감 계산</Link></li>
             </ul>
           </div>
 

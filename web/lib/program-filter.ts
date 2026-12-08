@@ -291,8 +291,16 @@ export function facets(rows: Pick<FilterableProgram, "category" | "region">[]): 
   return { categories, regions };
 }
 
-/** 기간 표시 — '2026-11-01 ~ 2026-11-30' */
+/**
+ * 기간 표시 — '2026-11-01 ~ 2026-11-30'
+ *
+ * 한쪽 날짜만 있는 공고에 `?` 를 채우지 않는다(2026-12-08). `2026-12-01 ~ ?` 는 "끝이 정해지지 않은
+ * 접수"가 아니라 **깨진 화면**으로 읽혔다 — 시작일만 있으면 `~ 상시 접수`, 끝만 있으면 `~ 2026-12-31`.
+ * 둘 다 없을 때만 `기간 확인(예산 소진 시 마감 등)` 으로 남긴다.
+ */
 export function periodText(p: Pick<FilterableProgram, "apply_start" | "apply_end">): string {
   if (!p.apply_start && !p.apply_end) return "기간 확인(예산 소진 시 마감 등)";
-  return `${p.apply_start ?? "?"} ~ ${p.apply_end ?? "?"}`;
+  if (!p.apply_end) return `${p.apply_start} ~ 상시 접수`;
+  if (!p.apply_start) return `~ ${p.apply_end}`;
+  return `${p.apply_start} ~ ${p.apply_end}`;
 }

@@ -48,6 +48,10 @@ export default function CommunityProgramReviews({ programId, programName, initia
   const [writing, setWriting] = useState(false);
   const [editing, setEditing] = useState<CommunityPost | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** 마운트 전(SSR 결과)에 로딩 문구가 본문에 박히지 않게 — 크롤러·AI 가 빈 안내를 읽지 않는다(2026-12-08) */
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
 
   const loggedIn = status === "authenticated";
   const loginHref = `/auth/login?callbackUrl=${encodeURIComponent(`${pathname}#community`)}`;
@@ -78,15 +82,31 @@ export default function CommunityProgramReviews({ programId, programName, initia
     await load();
   }
 
-  // 아직 글을 받아 오는 중 — 이 칸의 제목과 같은 모양으로 자리만 잡아 둔다
+  // 아직 글을 받아 오는 중 — 이 칸의 제목·설명·쓰기 버튼만 그리고, 로딩 문구는 브라우저가 붙은 뒤에만 보여 준다.
+  // (SSR HTML 에 "후기를 불러오고 있어요…" 가 남으면 크롤러·AI 가 읽는 본문에 빈 안내가 섞인다 — 2026-12-08)
   if (!data) {
     return (
       <section id="community" aria-labelledby="community-heading" className="scroll-mt-20">
         <Card variant="muted" padding={6}>
-          <VStack gap={3}>
-            <Heading level={2} id="community-heading">후기·사례</Heading>
-            <Text as="p" display="block" size="sm" color="secondary">후기를 불러오고 있어요…</Text>
-          </VStack>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <VStack gap={1}>
+              <Heading level={2} id="community-heading">후기·사례</Heading>
+              <Text as="p" display="block" size="sm" color="secondary">
+                이 사업을 신청해 본 회원이 직접 남긴 글이에요. 결과·소요기간·막혔던 점을 적어 주시면
+                다음 사람에게 도움이 돼요.
+              </Text>
+            </VStack>
+            {loggedIn ? (
+              <Button label="후기 쓰기" variant="secondary" onClick={() => { setEditing(null); setWriting(true); }} />
+            ) : (
+              <Button label="로그인하고 쓰기" variant="secondary" href={loginHref} />
+            )}
+          </div>
+          {mounted ? (
+            <Text as="p" display="block" size="sm" color="secondary">
+              후기를 불러오고 있어요…
+            </Text>
+          ) : null}
         </Card>
       </section>
     );
