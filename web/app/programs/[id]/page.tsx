@@ -324,28 +324,11 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           {preview && !closed ? <RepayPreviewCard preview={preview} /> : null}
 
           {/*
-            공식 원문·신청 바로가기 — '기업마당에서 원문 보기'가 오른쪽 칸에만 있어서 휴대폰(오른쪽 칸이
-            본문 아래로 내려간다)에서는 4~8화면을 내려가야 보였다(2026-12-04 이용자 체험 보고서).
-            핵심 요약 바로 아래에 같은 링크를 한 번 더 둔다 — 서식 버튼(파란 버튼)과는 색을 달리해
-            두 개의 '주요 버튼'이 겹쳐 보이지 않게 한다.
+            공식 원문·신청 링크는 첫 화면에서 내보내지 않는다 — 글을 다 읽고 신청하러 갈 때 맨 끝에서
+            보낸다(2026-12-08). 예전에는 핵심 요약 바로 아래 '원문·신청 바로가기' 버튼이 있어서,
+            해설·체크리스트·계산기를 보기 전에 기업마당으로 빠져나갔다.
           */}
-          {program.url ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-2.5">
-              <p className="text-[12.5px] leading-relaxed text-[var(--text-muted)]">
-                접수·신청은 기업마당 공고 원문에서 합니다.
-              </p>
-              <a
-                href={program.url}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                className="btn btn-ghost h-9 shrink-0 border-[var(--accent-border)] bg-white px-3 text-[13px] text-[var(--accent-dark)]"
-              >
-                원문·신청 바로가기 ↗
-              </a>
-            </div>
-          ) : null}
-
-          {/* 서식·원문 — 이 공고로 실제로 해야 하는 일. 휴대폰 첫 화면 안에 들어오게 맨 위에 둔다 (2026-11-30) */}
+          {/* 서식 — 이 공고로 실제로 해야 하는 일. 휴대폰 첫 화면 안에 들어오게 맨 위에 둔다 (2026-11-30) */}
           {forms.length > 0 ? (
             <div className="mt-3 rounded-[14px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5">
               <p className="text-[13px] font-bold text-[var(--accent-dark)]">신청 서식 {forms.length}개</p>
@@ -579,8 +562,40 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             source={program.source === "bizinfo" ? "기업마당(중소벤처기업부) 지원사업정보" : program.source}
             sourceUrl={program.url}
             checkedAt={guide?.generated_at ? guide.generated_at.slice(0, 10) : FUNDS_CHECKED}
-            note="공고 원문과 첨부 서식은 위 '원문 보기'에서 확인하세요. 마감·자격은 담당 기관 안내를 따릅니다."
+            note="공고 원문과 첨부 서식은 아래 '공고 원문에서 신청하기'에서 확인하세요. 마감·자격은 담당 기관 안내를 따릅니다."
           />
+
+          {/*
+            공고 원문·신청 — 글의 맨 끝. 핵심 요약부터 해설·서류 체크리스트·계산기·비슷한 공고까지
+            다 본 뒤에 나가는 자리다(2026-12-08). 위쪽·오른쪽 칸에 있던 같은 링크는 여기로 모았다.
+            링크는 없애지 않는다 — 실제 접수는 기업마당 원문에서 하기 때문이다.
+          */}
+          {program.url ? (
+            <section
+              id="official"
+              aria-labelledby="official-title"
+              className="mt-8 rounded-[14px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-4"
+            >
+              <h2 id="official-title" className="text-[16px] font-extrabold">공고 원문에서 신청하기</h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-muted)]">
+                {closed
+                  ? "신청 기간이 끝난 공고입니다. 원문에서 다음 공고와 접수 일정을 확인할 수 있습니다."
+                  : "접수·신청은 기업마당 공고 원문에서 합니다. 위 내용을 확인한 뒤 원문에 들어가 서류·양식을 내려받으세요."}
+              </p>
+              <a
+                href={program.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="btn btn-primary mt-3 h-11 w-full text-[14px] sm:w-auto sm:px-6"
+              >
+                기업마당에서 원문·신청하기 ↗
+              </a>
+              <p className="mt-2 text-[12px] leading-relaxed text-[var(--text-subtle)]">
+                새 창으로 기업마당 공고 페이지가 열립니다. 자격·마감·서류는 담당 기관 안내를 따릅니다.
+                {program.contact ? ` 문의 ${program.contact}` : ""}
+              </p>
+            </section>
+          ) : null}
         </div>
 
         {/* 사이드 */}
@@ -593,23 +608,14 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <Link href="/me" className="btn btn-primary mt-3 h-9 w-full text-[13.5px]">3분 자가진단</Link>
           </div>
 
-          <div className="card border border-[var(--border)] p-4">
-            <p className="text-[13px] font-bold text-[var(--text-subtle)]">원문</p>
-            <a
-              href={program.url}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="mt-1 inline-block text-[13.5px] font-bold text-[var(--accent-dark)] underline underline-offset-2"
-            >
-              기업마당에서 원문 보기 ↗
-            </a>
-            {program.contact ? (
-              <>
-                <p className="mt-3 text-[13px] font-bold text-[var(--text-subtle)]">문의처</p>
-                <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.contact}</p>
-              </>
-            ) : null}
-          </div>
+          {/* 원문 링크는 오른쪽 칸에서 뺐다 — 넓은 화면에서 첫 화면에 계속 보여 바로 이탈시켰다.
+              링크는 글 맨 끝 '공고 원문에서 신청하기'에 있다(2026-12-08). 여기에는 문의처만 남긴다. */}
+          {program.contact ? (
+            <div className="card border border-[var(--border)] p-4">
+              <p className="text-[13px] font-bold text-[var(--text-subtle)]">문의처</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.contact}</p>
+            </div>
+          ) : null}
 
           {/* 서식 — 넓은 화면은 오른쪽 카드에 (본문 인라인은 lg 에서 숨긴다) */}
           {forms.length > 0 ? <RelatedForms forms={forms} id={program.id} variant="side" /> : null}
