@@ -251,7 +251,9 @@ def parse_recruit_period(value: object) -> tuple[str | None, str | None]:
 
 # 공고문(첨부)에서 신청기간을 찾는 자리 — `ㅇ 신청기간 : 2026. 11. 24.(화) ~ 12. 8.(화) 18:00`
 _NOTICE_PERIOD_LABEL = re.compile(r"(?:신청|접수|모집)\s*(?:기간|기한)")
-_SHORT_DATE = re.compile(r"(?<!\d)(\d{1,2})\s*[./]\s*(\d{1,2})\s*\.?(?!\d)")
+_DATE_OR_SHORT = re.compile(
+    r"(\d{4})\s*[./]\s*(\d{1,2})\s*[./]\s*(\d{1,2})|(?<!\d)(\d{1,2})\s*[./]\s*(\d{1,2})\s*\.?(?!\d)"
+)
 
 
 def _dates_after_label(body: str) -> list[str]:
@@ -262,8 +264,7 @@ def _dates_after_label(body: str) -> list[str]:
     out: list[str] = []
     year: int | None = None
     month = 0
-    pos = 0
-    for match in re.finditer(r"(\d{4})\s*[./]\s*(\d{1,2})\s*[./]\s*(\d{1,2})|(?<!\d)(\d{1,2})\s*[./]\s*(\d{1,2})\s*\.?(?!\d)", body):
+    for match in _DATE_OR_SHORT.finditer(body):
         if match.group(1):  # 연도가 있는 날짜
             year, month, day = int(match.group(1)), int(match.group(2)), int(match.group(3))
         else:  # 연도 없는 날짜 — 앞 날짜의 연도를 잇는다
@@ -277,7 +278,6 @@ def _dates_after_label(body: str) -> list[str]:
             out.append(dt.date(year, month, day).isoformat())
         except ValueError:
             continue
-        pos = match.end()
     return out
 
 
@@ -349,7 +349,6 @@ SIDO_FULL = {
 }
 # 제목 앞머리의 `[경북]`·`(전남)`·`【서울】` — 기업마당이 지역을 붙이는 가장 흔한 자리
 _TITLE_BRACKET = re.compile(r"^\s*[\[\(（【]\s*([^\]\)）】]{1,16}?)\s*[\]\)）】]")
-_SIDO_ORDER = {name: i for i, name in enumerate(SIDO + ["광주·전남"])}
 
 
 def sido_of(value: object) -> str | None:
