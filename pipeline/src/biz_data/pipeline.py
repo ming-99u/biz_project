@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import sys
 from pathlib import Path
 from typing import Any, Iterable
 from zoneinfo import ZoneInfo
@@ -597,7 +598,9 @@ def apply_refined(
             result = db.upsert_program(meta)
             # AI 가 쓴 해설을 규칙 초안으로 덮어쓰지 않는다. 원문이 바뀌었으면 AI 대기열(changed)에 다시 오른다.
             applied = "kept_ai" if is_ai(state) else db.apply_refined(refined)
-        except Exception:  # noqa: BLE001 - 호출부에서 요약해 보고한다
+        except Exception as error:  # noqa: BLE001 - 호출부에서 요약해 보고한다
+            # 어느 공고가 왜 실패했는지 남긴다 — 건수만 남기면 다음 수집·배포 로그에서 원인을 찾을 수 없다
+            print(f"  ! 반영 실패 {row.get('id')} — {type(error).__name__}: {error}", file=sys.stderr)
             counts["errors"] += 1
             continue
         counts["uploaded"] += 1
