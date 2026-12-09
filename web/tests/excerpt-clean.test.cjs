@@ -48,6 +48,20 @@ assert.equal(quotes.length, 2, "남는 문장 두 줄");
 // 남는 줄이 1개면 섹션을 숨긴다
 assert.equal(programs.excerpt(withText("[[공고문]_2027년 마이데이터.pdf]\n아주 짧은 한 줄만 남습니다."), 4).length, 0);
 
+// ── 발췌: HWP 표가 반복된 조각은 문장이 아니다 (2026-12-09 라이브 128291) ─────────
+const repeated = [
+  "서울특별시 노원구 공고 제 호2026-1971",
+  "노원 청년가게 호점 및 호점 카페".repeat(10) + "2 16 < > ".repeat(10),
+  "청년창업자 모집 공고".repeat(11),
+  "노원구는 청년들의 창업 도전을 장려하고 청년일자리 창출을 위하여 노원 청년가게 2호점 및 16호점에서 창업할 청년을 모집합니다.",
+  "공고일 현재 19세 ~ 39세 청년으로 신청일 기준 주민등록상 노원구에 거주하는 사람이어야 합니다.",
+].join("\n");
+const cleaned = programs.excerpt(withText(repeated, "노원 청년가게 창업자 모집 공고"), 4);
+assert.ok(!cleaned.some((q) => q.includes("< >")), "꺾쇠·숫자 표 조각은 발췌에서 뺄다");
+assert.ok(!cleaned.some((q) => q.includes("청년창업자 모집 공고청년창업자")), "같은 어구가 반복된 줄은 뺄다");
+assert.ok(!cleaned.some((q) => q.includes("공고 제 호")), "게시 번호 머리줄은 뺄다");
+assert.equal(cleaned.length, 2, "남는 문장 두 줄만 보여 준다");
+
 // ── 해설 리스트: ž 로 나뉜 항목·머리 기호·빠진 번호 ───────────────
 const exclusions = text.cleanGuideList([
   "ž 출발국이 한국이아닌해외국가간(해외→해외)운송일 경우 ž 운임청구서(INVOICE)상세내역이확인되지않는경우",

@@ -95,6 +95,10 @@ class FakeDb:
     def programs_by_ids(self, ids):
         return [dict(self.rows[i]) for i in ids if i in self.rows]
 
+    def public_programs(self):
+        """화면에 나가는 글 — pending·skipped 는 빼고, 실제 DB 처럼 모든 칸을 실어 준다."""
+        return [dict(row) for row in self.rows.values() if row["status"] not in ("pending", "skipped")]
+
     def refine_rules(self):
         return {"version": 7, "body": "사장님 말로 쓴다"}
 
@@ -327,15 +331,57 @@ class SnapshotTest(unittest.TestCase):
             {"id": "s:ai-expired", "apply_end": "2026-12-01"},
         ]
         rows, counts = ai_refine.snapshot(db, public, queue, today=TODAY)
-        self.assertEqual([row["id"] for row in rows], ["s:rule", "s:ai", "s:not-in-db", "s:new-ai"])
-        self.assertEqual(counts, {"removed": 1, "added": 1, "updated": 1})
+        # DB 에서 공개 중인 글은 마감(closed)도 스냅샷에 남는다 — 화면이 DB 대신 이 파일을 읽어도
+        # 마감 공고 상세가 404 가 되지 않게(2026-12-09)
+        self.assertEqual([row["id"] for row in rows], ["s:rule", "s:ai", "s:not-in-db", "s:new-ai", "s:ai-expired"])
+        self.assertEqual(counts, {"removed": 1, "added": 2, "updated": 0})
         by_id = {row["id"]: row for row in rows}
         self.assertEqual(by_id["s:ai"]["guide"]["headline"], "AI 가 쓴 해설")
         self.assertEqual(by_id["s:ai"]["limit_text"], "AI 한도")
         self.assertEqual(by_id["s:new-ai"]["guide"]["refined_by"], "ai")
-        self.assertEqual(by_id["s:new-ai"]["name"], "새 공고")
+        # 공개된 글은 DB 행이 기준이다 — 수집분(대기열) 이름이 아니라 DB 에 저장된 이름이 나간다(2026-12-09)
+        self.assertEqual(by_id["s:new-ai"]["name"], "2026년 소상공인 시설개선 자금 지원 공고")
 
-    def test_collect_keeps_ai_guide_and_holds_new_rows(self):
+    def test_snapshot_holds_every_public_row_in_db(self):
+        """2026-12-09: 지난 파일에 없던 공개 글도 스냅샷에 들어와야 한다(공개 198건 vs 파일 32건)."""
+        ai_guide = {"headline": "AI 가 쓴 해설", "refined_by": "ai", "content_hash": "h1", "attachment_hash": "a1"}
+        db = FakeDb([
+            {**_row("s:old-in-file", status="open"), "name": "지난 파일에 있던 글"},
+            {**_row("s:only-in-db", status="open"), "name": "DB 에만 있던 글"},
+            {**_row("s:ai-only-in-db", status="always", guide=ai_guide), "name": "AI 공개 글"},
+            _row("s:pending", status="pending"),
+        ])
+        rows, counts = ai_refine.snapshot(db, [{"id": "s:old-in-file"}, {"id": "s:gone"}], [], today=TODAY)
+        # DB 에 없는 옛 글(s:gone)은 그대로 두고, DB 에만 있던 공개 글을 뒤에 붙인다
+        self.assertEqual(
+            [row["id"] for row in rows], ["s:old-in-file", "s:gone", "s:only-in-db", "s:ai-only-in-db"]
+        )
+        by_id = {row["id"]: row for row in rows}
+        self.assertEqual(by_id["s:only-in-db"]["name"], "DB 에만 있던 글")
+        self.assertEqual(counts["added"], 2)
+        self.assertNotIn("s:pending", by_id, "AI 가 쓰지 않은 글은 공개 스냅샷에 들어가지 않는다")
+
+    def test_trim_snapshot_keeps_file_small(self):
+        """파일은 웹 번들에 들어간다 — 상한을 넘으면 본문부터 던다(목록에 필요한 칸은 지킨다)."""
+        heavy = [
+            {
+                "id": f"s:{index}",
+                "name": "공고",
+                "apply_end": "2026-12-31",
+                "attachment_text": "가" * 2000,
+                "attachment_meta": [{"name": "공고문.hwp"}],
+                "guide": {"headline": "해설", "guide_text": "나" * 1500, "limit_text": "5,000만원"},
+            }
+            for index in range(50)
+        ]
+        rows, trimmed = ai_refine.trim_snapshot(heavy, budget=50_000)
+        self.assertEqual(len(rows), 50, "행 수는 줄이지 않는다 — 목록이 비면 안 된다")
+        self.assertTrue(all("attachment_text" not in row for row in rows))
+        self.assertEqual(rows[0]["guide"]["limit_text"], "5,000만원", "한도·기간 같은 사실은 남긴다")
+        self.assertIn("뺌", trimmed)
+        small, note = ai_refine.trim_snapshot([{"id": "s:1", "name": "공고"}], budget=50_000)
+        self.assertEqual(note, "그대로")
+
         """수집(collect)은 스냅샷의 AI 해설을 규칙 해설로 덮지 않고, 새 글을 공개 스냅샷에 넣지 않는다."""
 
         class Source:

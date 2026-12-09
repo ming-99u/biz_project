@@ -223,6 +223,82 @@ def parse_period(value: object) -> tuple[str | None, str | None]:
     return dates[0], dates[1]
 
 
+# 모집(신청) 기간으로 볼 수 있는 최대 길이 — 1년을 넘는 '신청기간'은 원문 칸이 다른 기간(사업기간)을
+# 잘못 적은 경우가 많다. 2026-12-09 라이브: 화성시 안전-Up(127492)의 기업마당 신청기간이
+# `2026.10.26 ~ 2027.11.30`(400일)으로 와서, 실제로는 끝난 공고가 '접수중'으로 보였다.
+MAX_RECRUIT_DAYS = 366
+
+
+def implausible_period(start: str | None, end: str | None) -> bool:
+    """모집 기간으로 보기 어려운 값인가 — 끝이 시작보다 앞서거나, 1년을 넘게 벌어진 경우."""
+    if not start or not end:
+        return False
+    try:
+        first, last = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+    except ValueError:
+        return True
+    return last < first or (last - first).days > MAX_RECRUIT_DAYS
+
+
+def parse_recruit_period(value: object) -> tuple[str | None, str | None]:
+    """원문의 '신청기간' 칸 → (시작, 끝). 모집 기간으로 볼 수 없는 값은 (None, None).
+
+    parse_period 와 달리 1년을 넘는 기간은 버린다 — 그대로 두면 이미 끝난 공고가 '접수중'으로 나간다.
+    """
+    start, end = parse_period(value)
+    return (None, None) if implausible_period(start, end) else (start, end)
+
+
+# 공고문(첨부)에서 신청기간을 찾는 자리 — `ㅇ 신청기간 : 2026. 11. 24.(화) ~ 12. 8.(화) 18:00`
+_NOTICE_PERIOD_LABEL = re.compile(r"(?:신청|접수|모집)\s*(?:기간|기한)")
+_DATE_OR_SHORT = re.compile(
+    r"(\d{4})\s*[./]\s*(\d{1,2})\s*[./]\s*(\d{1,2})|(?<!\d)(\d{1,2})\s*[./]\s*(\d{1,2})\s*\.?(?!\d)"
+)
+
+
+def _dates_after_label(body: str) -> list[str]:
+    """'2026. 11. 24.(화) ~ 12. 8.(화) 18:00' → ['2026-11-24', '2026-12-08'].
+
+    연도가 없는 표기(`12. 8.`)는 앞서 나온 연도를 잇는다 — 앞 날짜보다 달이 작아지면 다음 해로 본다.
+    """
+    out: list[str] = []
+    year: int | None = None
+    month = 0
+    for match in _DATE_OR_SHORT.finditer(body):
+        if match.group(1):  # 연도가 있는 날짜
+            year, month, day = int(match.group(1)), int(match.group(2)), int(match.group(3))
+        else:  # 연도 없는 날짜 — 앞 날짜의 연도를 잇는다
+            new_month, day = int(match.group(4)), int(match.group(5))
+            if year is None:
+                year = dt.date.today().year
+            elif new_month < month:
+                year += 1
+            month = new_month
+        try:
+            out.append(dt.date(year, month, day).isoformat())
+        except ValueError:
+            continue
+    return out
+
+
+def period_from_notice(text: str | None, *, max_chars: int = 160) -> tuple[str | None, str | None] | None:
+    """공고문 본문에서 '신청기간' 줄을 찾아 (시작, 끝)을 읽는다 — 못 찾으면 None.
+
+    원문 API 의 신청기간 칸이 비었거나 1년을 넘는 엉뚱한 값일 때만 쓴다(bizinfo 쪽에서 판단).
+    기간이 아니라 표 조각을 주워 오지 않도록, 라벨 바로 뒤 `max_chars` 안의 날짜만 본다.
+    """
+    for line in str(text or "").splitlines():
+        label = _NOTICE_PERIOD_LABEL.search(line)
+        if not label:
+            continue
+        dates = _dates_after_label(line[label.end() : label.end() + max_chars])
+        if len(dates) >= 2 and not implausible_period(dates[0], dates[1]):
+            return dates[0], dates[1]
+        if len(dates) == 1:
+            return None, dates[0]
+    return None
+
+
 def recruit_status(start: str | None, end: str | None, today: dt.date | None = None) -> str:
     """open(접수중) · soon(7일 안 마감) · closed(마감) · unknown(기간 불명)."""
     today = today or dt.date.today()
@@ -242,6 +318,96 @@ def split_hashtags(value: object) -> list[str]:
         return []
     raw = str(value).replace("#", " ")
     return [tag.strip() for tag in re.split(r"[,\n]", raw) if tag.strip()]
+
+
+# ── 지역: 제목·소관기관이 해시태그보다 정확하다 ───────────────────
+# 기업마당 원문은 지역 태그(hashtags)가 실제 대상 지역과 어긋나는 일이 있다(2026-12-09 라이브).
+#   127153 [경북] 김천시 공고 — 태그 #전북 · 소관기관 "전북특별자치도"(원문 등록 실수)
+#   128041 전북형 스마트 제조AI — 도내 사업장 대상인데 태그에 8개 시도가 섞여 '전국'으로 판정
+# 제목의 `[경북]` 같은 시도 표시와 소관 광역자치단체 이름을 먼저 본다.
+SIDO_FULL = {
+    "서울특별시": "서울",
+    "부산광역시": "부산",
+    "대구광역시": "대구",
+    "인천광역시": "인천",
+    "광주광역시": "광주",
+    "대전광역시": "대전",
+    "울산광역시": "울산",
+    "세종특별자치시": "세종",
+    "경기도": "경기",
+    "강원특별자치도": "강원",
+    "강원도": "강원",
+    "충청북도": "충북",
+    "충청남도": "충남",
+    "전북특별자치도": "전북",
+    "전라북도": "전북",
+    "전라남도": "전남",
+    "경상북도": "경북",
+    "경상남도": "경남",
+    "제주특별자치도": "제주",
+    "제주도": "제주",
+}
+# 제목 앞머리의 `[경북]`·`(전남)`·`【서울】` — 기업마당이 지역을 붙이는 가장 흔한 자리
+_TITLE_BRACKET = re.compile(r"^\s*[\[\(（【]\s*([^\]\)）】]{1,16}?)\s*[\]\)）】]")
+
+
+def sido_of(value: object) -> str | None:
+    """글 속 시도 표기 → 짧은 지역 이름. '전북특별자치도'·'전북'·'전북형' → '전북'."""
+    text = clean(value)
+    if not text:
+        return None
+    if "전국" in text:
+        return "전국"
+    for full, short in sorted(SIDO_FULL.items(), key=lambda pair: len(pair[0]), reverse=True):
+        if full in text:
+            return short
+    for name in sorted(SIDO, key=len, reverse=True):
+        if re.search(rf"(?:^|[^가-힣]){name}", text) or f"{name}형" in text or f"{name}시" in text or f"{name}도" in text:
+            return SIDO_ALIASES.get(name, name)
+    if "전남광주" in text:
+        return "광주·전남"
+    return None
+
+
+def region_from_title(title: object) -> str | None:
+    """제목만 보고 아는 지역 — 앞머리 `[경북]`, 또는 제목 속 '전북형'·'서울시' 같은 표기."""
+    text = clean(title)
+    if not text:
+        return None
+    bracket = _TITLE_BRACKET.match(text)
+    if bracket:
+        inside = sido_of(bracket.group(1))
+        if inside:
+            return inside
+    return sido_of(text)
+
+
+def region_from_provider(provider: object) -> str | None:
+    """소관기관 이름이 광역자치단체면 그 지역 — '전북특별자치도', '경기도', '서울특별시'.
+
+    부처·공단(중소벤처기업부·소상공인시장진흥공단)은 None — 전국 공고일 수 있다.
+    """
+    text = clean(provider)
+    if not text:
+        return None
+    for full, short in sorted(SIDO_FULL.items(), key=lambda pair: len(pair[0]), reverse=True):
+        if text == full or text.startswith(full):
+            return short
+    return None
+
+
+def region_for_notice(title: object, provider: object, tags: Iterable[str]) -> str:
+    """공고 하나의 지역 — 제목 표시 → 소관 광역자치단체 → 해시태그 순으로 본다.
+
+    해시태그만 보면 원문 등록 실수(#전북 for 김천시)나 여러 시도 태그에 휘둘린다(2026-12-09).
+    """
+    from_title = region_from_title(title)
+    if from_title:
+        return from_title
+    from_provider = region_from_provider(provider)
+    if from_provider:
+        return from_provider
+    return region_from_hashtags(tags)
 
 
 def region_from_hashtags(tags: Iterable[str]) -> str:
