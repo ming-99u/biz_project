@@ -1,44 +1,72 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-08T23:32:59+00:00",
+  "applied_at": "2026-12-09T23:19:44+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 7,
-    "published": 7,
+    "applied": 18,
+    "published": 14,
     "stale": 0,
-    "missing": 2,
-    "rejected": 0,
+    "missing": 0,
+    "rejected": 2,
     "skipped": 0,
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000128303",
-    "bizinfo:PBLN_000000000128222",
-    "bizinfo:PBLN_000000000128291",
-    "bizinfo:PBLN_000000000128293",
-    "bizinfo:PBLN_000000000128287",
-    "bizinfo:PBLN_000000000128298",
-    "bizinfo:PBLN_000000000128243"
+    "bizinfo:PBLN_000000000128295",
+    "bizinfo:PBLN_000000000128294",
+    "bizinfo:PBLN_000000000128296",
+    "bizinfo:PBLN_000000000128288",
+    "bizinfo:PBLN_000000000128184",
+    "bizinfo:PBLN_000000000128186",
+    "bizinfo:PBLN_000000000128285",
+    "bizinfo:PBLN_000000000128179",
+    "bizinfo:PBLN_000000000128180",
+    "bizinfo:PBLN_000000000128274",
+    "bizinfo:PBLN_000000000128299",
+    "bizinfo:PBLN_000000000128297",
+    "bizinfo:PBLN_000000000128304",
+    "bizinfo:PBLN_000000000128301",
+    "bizinfo:PBLN_000000000128037",
+    "bizinfo:PBLN_000000000127866",
+    "bizinfo:PBLN_000000000127942",
+    "bizinfo:PBLN_000000000127580"
   ],
   "published": [
-    "bizinfo:PBLN_000000000128303",
-    "bizinfo:PBLN_000000000128222",
-    "bizinfo:PBLN_000000000128291",
-    "bizinfo:PBLN_000000000128293",
-    "bizinfo:PBLN_000000000128287",
-    "bizinfo:PBLN_000000000128298",
-    "bizinfo:PBLN_000000000128243"
+    "bizinfo:PBLN_000000000128295",
+    "bizinfo:PBLN_000000000128294",
+    "bizinfo:PBLN_000000000128296",
+    "bizinfo:PBLN_000000000128288",
+    "bizinfo:PBLN_000000000128184",
+    "bizinfo:PBLN_000000000128186",
+    "bizinfo:PBLN_000000000128285",
+    "bizinfo:PBLN_000000000128179",
+    "bizinfo:PBLN_000000000128180",
+    "bizinfo:PBLN_000000000128274",
+    "bizinfo:PBLN_000000000128299",
+    "bizinfo:PBLN_000000000128297",
+    "bizinfo:PBLN_000000000128304",
+    "bizinfo:PBLN_000000000128301"
   ],
   "stale": [],
-  "missing": [
-    "bizinfo:PBLN_000000000128223",
-    "bizinfo:PBLN_000000000128221"
+  "missing": [],
+  "rejected": [
+    {
+      "id": "bizinfo:PBLN_000000000127845",
+      "problems": [
+        "공개된 글은 skipped 로 내릴 수 없음"
+      ]
+    },
+    {
+      "id": "bizinfo:PBLN_000000000127749",
+      "problems": [
+        "공개된 글은 skipped 로 내릴 수 없음"
+      ]
+    }
   ],
-  "rejected": [],
   "skipped": [],
   "errors": [],
   "indexnow": {
-    "urls": 7,
+    "urls": 14,
     "status": 200,
     "skipped": null,
     "error": null
