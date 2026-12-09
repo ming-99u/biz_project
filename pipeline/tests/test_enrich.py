@@ -52,6 +52,36 @@ class EnrichTest(unittest.TestCase):
         self.assertEqual(item.attachment_meta[0]["method"], "hwpx")
         self.assertTrue(item.attachment_hash())
 
+    def test_collapses_repeated_table_fragments(self):
+        # HWP 표를 글자로 풀면 같은 어구가 여러 번 이어 붙는다 — 저장 전에 줄인다(2026-12-09)
+        item = program("A")
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            extract.return_value = attachments.Extraction(text="청년창업자 모집 공고" * 8 + "\n지원 대상별 서류가 다릅니다.", method="hwp5")
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertIn("청년창업자 모집 공고\n", item.attachment_text)
+        self.assertNotIn("청년창업자 모집 공고청년창업자", item.attachment_text)
+
+    def test_fixes_wrong_period_from_notice(self):
+        # 127492 — 원문 수입기간 칸이 사업기간(1년)으로 와서 '접수중'으로 보이던 공고
+        item = program("A", apply_start="2026-10-26", apply_end="2027-11-30", status="open")
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            extract.return_value = attachments.Extraction(
+                text="ㅇ 신청기간 : 2026. 4. 17.(금) ~ 7. 31.(금) 18:00\nㅇ 사업기간 : 2026. 4. ~ 2027. 11. 30.",
+                method="hwp5",
+            )
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertEqual((item.apply_start, item.apply_end), ("2026-04-17", "2026-07-31"))
+        self.assertEqual(item.status, "closed")
+        self.assertEqual(item.extra.get("period_from"), "attachment")
+
+    def test_keeps_good_period(self):
+        item = program("A", apply_start="2026-12-01", apply_end="2026-12-20", status="open")
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            extract.return_value = attachments.Extraction(text="신청기간 : 2026. 11. 1. ~ 11. 10.", method="hwp5")
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertEqual((item.apply_start, item.apply_end), ("2026-12-01", "2026-12-20"))
+        self.assertEqual(item.status, "open")
+
     def test_max_files_guard(self):
         item = program("A", files=4)
         with mock.patch("biz_data.attachments.extract_text") as extract:

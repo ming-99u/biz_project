@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
-import { getPrograms, isExpired } from "@/lib/programs";
+import { getPrograms, isExpired, updatedOn } from "@/lib/programs";
 import { COMPARE_SLUGS } from "@/lib/compare";
 import { FUNDS } from "@/lib/funds";
 import { yearHub, yearHubHref } from "@/lib/year-hub";
@@ -48,14 +48,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const programs = await getPrograms();
     // 상한(slice 200)을 걷었다(2026-12-08) — 공고가 200건을 넘어서자 새 글이 사이트맵에서 조용히 빠졌다.
     // 마감된 글은 빼고 신청할 수 있는 공고를 **전부** 넣는다(Next 사이트맵 한도 50,000건보다 훨씬 아래).
+    // lastmod 는 글마다의 갱신일(원문 수정일·해설 생성일 중 최근)이다 — 전부 같은 날짜면 검색이
+    // "오늘 새로 바뀐 글"을 가려내지 못한다(2026-12-09 통합 점검).
     const details: MetadataRoute.Sitemap = programs
       .filter((program) => !isExpired(program))
-      .map((program) => ({
-        url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
-        lastModified: now,
-        changeFrequency: "weekly" as const,
-        priority: 0.6,
-      }));
+      .map((program) => {
+        const changed = updatedOn(program, program.guide);
+        return {
+          url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
+          lastModified: changed ? new Date(`${changed}T00:00:00+09:00`) : now,
+          changeFrequency: "weekly" as const,
+          priority: 0.6,
+        };
+      });
     return [...fixed, ...details];
   } catch {
     return fixed;

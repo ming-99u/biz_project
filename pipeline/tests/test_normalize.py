@@ -50,6 +50,23 @@ class PeriodTest(unittest.TestCase):
         self.assertEqual(n.parse_period("예산 소진시까지"), (None, None))
         self.assertEqual(n.parse_period(""), (None, None))
 
+    def test_over_one_year_range_is_not_a_recruit_period(self):
+        # 127492 기업마당 신청기간 칸 `2026.10.26 ~ 2027.11.30` — 실제로는 사업기간이었다
+        self.assertTrue(n.implausible_period("2026-10-26", "2027-11-30"))
+        self.assertEqual(n.parse_recruit_period("2026.10.26 ~ 2027.11.30"), (None, None))
+        # 정상 기간은 그대로
+        self.assertEqual(n.parse_recruit_period("2026.12.01 ~ 2026.12.20"), ("2026-12-01", "2026-12-20"))
+
+    def test_period_from_notice(self):
+        self.assertEqual(
+            n.period_from_notice("ㅇ 신청기간 : 2026. 11. 24.(화) ~ 12. 8.(화) 18:00"),
+            ("2026-11-24", "2026-12-08"),
+        )
+        self.assertEqual(n.period_from_notice("신청기간: 2026.4.17.~7.31."), ("2026-04-17", "2026-07-31"))
+        # '사업기간'은 신청기간이 아니다
+        self.assertIsNone(n.period_from_notice("ㅇ 사업기간 : 선정일 ~ 2027.3.31."))
+        self.assertIsNone(n.period_from_notice(""))
+
     def test_status(self):
         today = dt.date(2026, 11, 27)
         self.assertEqual(n.recruit_status("2026-11-01", "2026-12-31", today), "open")
@@ -64,6 +81,43 @@ class RegionTest(unittest.TestCase):
     def test_all_sido_is_national(self):
         tags = ["창업"] + n.SIDO
         self.assertEqual(n.region_from_hashtags(tags), "전국")
+
+    def test_title_bracket_beats_wrong_hashtag(self):
+        # 127153 — 원문이 [경북] 김천시 공고인데 태그·소관기관이 전북으로 등록됐다(2026-12-09 라이브)
+        self.assertEqual(
+            n.region_for_notice(
+                "[경북] 김천시 2026년 중소기업운전자금 수시분(10월) 지원 계획 공고",
+                "전북특별자치도",
+                ["2026", "전북특별자치도", "전북", "금융"],
+            ),
+            "경북",
+        )
+
+    def test_provider_province_beats_many_tags(self):
+        # 128041 — 도내 사업장 대상인데 시도 태그가 8개 넘게 섞여 '전국'이 되던 공고
+        self.assertEqual(
+            n.region_for_notice(
+                "전북형 스마트 제조AI 시범공장 조성사업 공고",
+                "전북특별자치도",
+                ["전남광주", "제주", "경남", "경북", "전북", "충남", "충북", "강원"],
+            ),
+            "전북",
+        )
+
+    def test_national_notice_stays_national(self):
+        self.assertEqual(
+            n.region_for_notice("2026년 소상공인 정책자금 운전자금 지원", "중소벤처기업부", ["금융"] + n.SIDO),
+            "전국",
+        )
+
+    def test_sido_spellings(self):
+        self.assertEqual(n.sido_of("전북특별자치도"), "전북")
+        self.assertEqual(n.sido_of("경상북도"), "경북")
+        self.assertEqual(n.sido_of("[경기] 화성시"), "경기")
+        self.assertIsNone(n.sido_of("중소벤처기업부"))
+
+    def test_all_sido_is_national_tags_only(self):
+        self.assertEqual(n.region_from_hashtags(["창업"] + n.SIDO), "전국")
 
     def test_no_region_tag_is_national(self):
         self.assertEqual(n.region_from_hashtags(["금융", "소상공인"]), "전국")

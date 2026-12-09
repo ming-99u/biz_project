@@ -288,6 +288,24 @@ export function reviewsOf(guide: ProgramGuide | null | undefined): ProgramReview
   return out;
 }
 
+/**
+ * 글이 마지막으로 바뀐 날(YYYY-MM-DD) — 원문 수정일과 해설(2차 가공) 생성일 중 더 최근 것.
+ *
+ * 2026-12-09 통합 점검: 화면의 '최종 확인'은 해설 생성일(12-08)인데 JSON-LD dateModified 는 원문 수정일(11-20)이라
+ * 같은 페이지가 서로 다른 날짜를 말했고, 오늘 재작성한 글도 옛 날짜로 남았다. 표시·구조화·사이트맵이 모두
+ * 이 함수를 쓰면 재작성할 때 함께 갱신된다.
+ */
+export function updatedOn(
+  program: Pick<Program, "updated_at">,
+  guide?: ProgramGuide | null,
+): string | null {
+  const dates = [program.updated_at, guide?.generated_at]
+    .map((value) => (value ?? "").slice(0, 10))
+    .filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value))
+    .sort();
+  return dates.length ? dates[dates.length - 1] : null;
+}
+
 /** 첨부에서 뽑은 발췌 — 문단 단위로 잘라 화면에 보여 준다 */
 export function excerpt(program: Program, limit = 3): string[] {
   const text = (program.attachment_text || "").trim();
@@ -302,6 +320,8 @@ export function excerpt(program: Program, limit = 3): string[] {
     .filter((line) => !line.includes("|") && !/^[\s\-–—]+$/.test(line))
     // 20자 미만 짧은 조각은 제목·머리말 쓰레기일 때가 많다
     .filter((line) => line.length >= 20)
+    // HWP 표를 글자로 풀면 같은 어구·숫자가 여러 번 이어 붙는다 — 문장이 아니므로 뺀다(2026-12-09)
+    .filter((line) => !looksLikeTableJunk(line))
     // 제목과 같은 줄·제목으로 시작하는 머리말은 본문이 아니다
     .filter((line) => {
       const compact = line.replace(/\s+/g, "");
@@ -309,6 +329,37 @@ export function excerpt(program: Program, limit = 3): string[] {
       return !(compact === title || (compact.startsWith(title) && compact.length <= title.length + 12));
     });
   return lines.slice(0, limit);
+}
+
+/**
+ * 표·글꼴 조각처럼 사람이 읽을 문장이 아닌 줄인가 — 발췌에서 뺀다(2026-12-09).
+ *
+ * 라이브 사례(128291): `노원 청년가게 호점 및 호점 카페노원 청년가게 호점 및 호점 카페… 카페2 16 < > 2 16 < >`
+ * 처럼 같은 어구가 붙어 늘어나거나, 꾺쇠·숫자만 남은 표 조각이 발췌로 나갔다. 문장이 아니면
+ * 보여 주지 않고 원문(첨부)으로 넘긴다 — 발췌가 이상하면 읽는 사람은 내용 전체를 의심한다.
+ */
+function looksLikeTableJunk(line: string): boolean {
+  // 같은 어구가 3번 이상 이어지는 줄 — `호점 및 호점 카페` · `2 16 < >` · `청년창업자 모집 공고`
+  if (/(.{2,40}?)\1{2,}/.test(line)) return true;
+  const compact = line.replace(/\s+/g, "");
+  if (!compact) return true;
+  // 저장소·게시 번호만 있는 머리줄 — `서울특별시 노원구 공고 제 호2026-1971`
+  if (/공고\s*제\s*\S{0,3}호\s*\d{0,6}/.test(line) && compact.length < 30) return true;
+  const hangul = (compact.match(/[가-힣]/g) ?? []).length;
+  // 한글이 거의 없으면 표·숫자 조각이다
+  if (hangul / compact.length < 0.35) return true;
+  // 꾺쇠·특수문자 비중이 높으면 표 조각이다(보통 괄호는 문장부호로 보고 세지 않는다)
+  const junk = (compact.match(/[<>|\\[\]{}_=+*~^`]/g) ?? []).length;
+  if (junk / compact.length > 0.12) return true;
+  // 같은 낱말이 세 번 이상 되풀이되면 문장이 아니다
+  const words = line.split(/\s+/).filter((word) => word.length >= 2);
+  if (words.length >= 6) {
+    const counts = new Map<string, number>();
+    for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1);
+    const top = Math.max(...counts.values());
+    if (top >= 3 && top / words.length >= 0.3) return true;
+  }
+  return false;
 }
 
 /** 파일명 머리 한 줄 — 대괄호 1~2겹 · 확장자 포함 */
