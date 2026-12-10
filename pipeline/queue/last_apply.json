@@ -1,9 +1,9 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-10T23:27:36+00:00",
+  "applied_at": "2026-12-10T23:28:02+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 4,
+    "applied": 1,
     "published": 0,
     "stale": 0,
     "missing": 0,
@@ -12,10 +12,7 @@
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000127227",
-    "bizinfo:PBLN_000000000127421",
-    "bizinfo:PBLN_000000000127426",
-    "bizinfo:PBLN_000000000127434"
+    "bizinfo:PBLN_000000000127264"
   ],
   "published": [],
   "stale": [],
