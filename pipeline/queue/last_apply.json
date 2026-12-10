@@ -1,72 +1,33 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-09T23:19:44+00:00",
+  "applied_at": "2026-12-10T23:21:57+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 18,
-    "published": 14,
+    "applied": 3,
+    "published": 3,
     "stale": 0,
     "missing": 0,
-    "rejected": 2,
+    "rejected": 0,
     "skipped": 0,
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000128295",
-    "bizinfo:PBLN_000000000128294",
-    "bizinfo:PBLN_000000000128296",
-    "bizinfo:PBLN_000000000128288",
-    "bizinfo:PBLN_000000000128184",
-    "bizinfo:PBLN_000000000128186",
-    "bizinfo:PBLN_000000000128285",
-    "bizinfo:PBLN_000000000128179",
-    "bizinfo:PBLN_000000000128180",
-    "bizinfo:PBLN_000000000128274",
-    "bizinfo:PBLN_000000000128299",
-    "bizinfo:PBLN_000000000128297",
-    "bizinfo:PBLN_000000000128304",
-    "bizinfo:PBLN_000000000128301",
-    "bizinfo:PBLN_000000000128037",
-    "bizinfo:PBLN_000000000127866",
-    "bizinfo:PBLN_000000000127942",
-    "bizinfo:PBLN_000000000127580"
+    "bizinfo:PBLN_000000000127733",
+    "bizinfo:PBLN_000000000128195",
+    "bizinfo:PBLN_000000000128284"
   ],
   "published": [
-    "bizinfo:PBLN_000000000128295",
-    "bizinfo:PBLN_000000000128294",
-    "bizinfo:PBLN_000000000128296",
-    "bizinfo:PBLN_000000000128288",
-    "bizinfo:PBLN_000000000128184",
-    "bizinfo:PBLN_000000000128186",
-    "bizinfo:PBLN_000000000128285",
-    "bizinfo:PBLN_000000000128179",
-    "bizinfo:PBLN_000000000128180",
-    "bizinfo:PBLN_000000000128274",
-    "bizinfo:PBLN_000000000128299",
-    "bizinfo:PBLN_000000000128297",
-    "bizinfo:PBLN_000000000128304",
-    "bizinfo:PBLN_000000000128301"
+    "bizinfo:PBLN_000000000127733",
+    "bizinfo:PBLN_000000000128195",
+    "bizinfo:PBLN_000000000128284"
   ],
   "stale": [],
   "missing": [],
-  "rejected": [
-    {
-      "id": "bizinfo:PBLN_000000000127845",
-      "problems": [
-        "공개된 글은 skipped 로 내릴 수 없음"
-      ]
-    },
-    {
-      "id": "bizinfo:PBLN_000000000127749",
-      "problems": [
-        "공개된 글은 skipped 로 내릴 수 없음"
-      ]
-    }
-  ],
+  "rejected": [],
   "skipped": [],
   "errors": [],
   "indexnow": {
-    "urls": 14,
+    "urls": 3,
     "status": 200,
     "skipped": null,
     "error": null
