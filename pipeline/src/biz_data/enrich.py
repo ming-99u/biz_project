@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Iterable
 
 from . import attachments
+from . import normalize
 from .models import MAX_ATTACHMENT_CHARS, NormalizedProgram
 
 USER_AGENT = attachments.USER_AGENT
@@ -90,6 +91,7 @@ def enrich(
             stats.skipped += 1
             continue
         if only_missing and (program.attachment_text or "").strip():
+            _apply_notice_period(program)
             stats.skipped += 1
             continue
         # 스캔 이미지 PDF 처럼 글자를 못 뽑는 공고는 여러 번 실패한 뒤에는 받지 않는다
@@ -131,15 +133,48 @@ def enrich(
             joined = "\n\n".join(texts)
             if len(joined) > config.max_chars:
                 joined = joined[: config.max_chars].rstrip() + "…"
-            program.attachment_text = joined
+            # HWP 표를 글자로 풀면 같은 줄이 여러 번 이어 붙는다(`노원 청년가게 호점 및 호점 카페 …` 반복).
+            # 화면 발췌·AI 해설이 그 쓰레기를 읽지 않게 저장 전에 한 번 줄인다(2026-12-09).
+            program.attachment_text = _collapse_repeats_in_text(joined)
             stats.ok += 1
-            stats.chars += len(joined)
+            stats.chars += len(program.attachment_text)
+            _apply_notice_period(program)
         else:
             stats.failed += 1
             # 내려받기는 됐는데 글자를 못 뽑은 경우만 센다 — 링크 만료·일시 오류는 다시 시도할 값이 있다
             if metas and all(meta.get("bytes") for meta in metas):
                 _note_extraction_failure(program)
     return stats
+
+
+def _collapse_repeats_in_text(text: str) -> str:
+    """첨부 본문의 줄마다 바로 이어서 되풀이된 말을 한 번만 남긴다(normalize.collapse_repeats)."""
+    if not text:
+        return text
+    return "\n".join(normalize.collapse_repeats(line) for line in text.splitlines())
+
+
+def _apply_notice_period(program: NormalizedProgram) -> bool:
+    """원문 신청기간 칸이 비었거나 엉뚱하면 공고문의 '신청기간' 줄로 바로잡는다.
+
+    2026-12-09 라이브: 화성시 안전-Up(127492)은 기업마당 신청기간 칸이 `2026.10.26 ~ 2027.11.30`
+    으로 와서(사업기간을 잘못 적은 것으로 보임) 이미 끝난 공고가 '접수중'으로 나갔다.
+    공고문에 적힌 기간을 확인할 수 있을 때만 바꾼다 — 없으면 그대로 둔다.
+    """
+    start, end = program.apply_start, program.apply_end
+    needs_fix = not end or normalize.implausible_period(start, end)
+    if not needs_fix:
+        return False
+    found = normalize.period_from_notice(program.attachment_text)
+    if not found:
+        return False
+    new_start, new_end = found
+    if not new_end or normalize.implausible_period(new_start, new_end):
+        return False
+    program.apply_start, program.apply_end = new_start, new_end
+    program.status = normalize.recruit_status(new_start, new_end)
+    program.extra["period_from"] = "attachment"
+    return True
 
 
 def _note_extraction_failure(program: NormalizedProgram) -> None:

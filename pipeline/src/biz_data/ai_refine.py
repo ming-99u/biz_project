@@ -504,8 +504,10 @@ def snapshot(
     """공개 스냅샷(web/data/programs.json)을 DB 의 공개 상태·AI 해설에 맞춘다 → (새 스냅샷, 건수).
 
     화면은 DB 를 못 읽거나 DB 에 그 글이 없을 때 이 파일을 대신 읽는다. 그래서 파일에도 같은 문이 걸려야 한다.
+      * **DB 에서 공개 중인 글은 모두 들어 온다** — 지난 파일에 있던 글만 담으면 Supabase 가 잠깐 막힘 때
+        사이트가 몇십 건짜리로 보인다(2026-12-09: 공개 198건인데 스냅샷 32건)
       * DB 가 숨긴 글(pending·skipped)은 뺀다
-      * 수집분(queue.json) 가운데 AI 가 써서 공개된 글을 넣는다 — 새 글이 스냅샷에 들어오는 길은 여기뿐이다
+      * 수집분(queue.json) 가운데 AI 가 써서 공개된 글도 넣는다
       * 이미 있는 글의 해설이 AI 가 쓴 것이면 DB 값으로 맞춘다
     DB 에 아직 없는 글(이 방식 도입 전부터 스냅샷에 있던 글)은 그대로 둔다 — DB 에 들어가 pending 이 되면 그때 빠진다.
     """
@@ -519,6 +521,18 @@ def snapshot(
 
     kept = [row for row in public if state_of(row) is None or not pipeline.is_hidden(state_of(row))]
     have = pipeline.public_ids(kept)
+
+    # DB 의 공개 글 — 지난 스냅샷 순서를 지키고, 빠져 있던 글을 뒤에 붙인다.
+    from_db: list[dict[str, Any]] = []
+    for row in _db_public_rows(db):
+        program_id = str(row.get("id") or "")
+        if not program_id or program_id in have:
+            continue
+        if pipeline.is_hidden({"status": row.get("status")}):
+            continue
+        have.add(program_id)
+        from_db.append(row)
+
     added: list[dict[str, Any]] = []
     for row in queue_rows:
         state = state_of(row)
@@ -528,6 +542,68 @@ def snapshot(
             continue
         have.add(str(row["id"]))
         added.append(row)
-    written = db.programs_by_ids([str(row["id"]) for row in kept + added if pipeline.is_ai(state_of(row))])
-    merged, changed = pipeline.merge_rows(kept + added, written)
-    return merged, {"removed": len(public) - len(kept), "added": len(added), "updated": max(0, changed - len(added))}
+    written = db.programs_by_ids([str(row["id"]) for row in kept + from_db + added if pipeline.is_ai(state_of(row))])
+    merged, changed = pipeline.merge_rows(kept + from_db + added, written)
+    counts = {
+        "removed": len(public) - len(kept),
+        "added": len(added) + len(from_db),
+        "updated": max(0, changed - len(added) - len(from_db)),
+    }
+    return merged, counts
+
+
+def _db_public_rows(db: Any) -> list[dict[str, Any]]:
+    """DB 가 가진 공개 글 — 읽을 수 있는 클라이언트면 전부, 아니면(테스트·옛 클라이언트) 빈 목록."""
+    fetch = getattr(db, "public_programs", None)
+    if not callable(fetch):
+        return []
+    try:
+        rows = fetch()
+    except Exception:  # noqa: BLE001 - 스냅샷은 지난 파일로도 만들 수 있어야 한다
+        return []
+    return [row for row in rows or [] if isinstance(row, dict) and row.get("id")]
+
+
+# 스냅샷 파일 상한 — 이 파일은 웹 번들에 들어간다(Cloudflare Worker 크기·시동 비용).
+# 공개 건수가 늘어도 번들이 무한정 커지지 않도록, 넘치면 본문·해설을 단계적으로 덜어 낸다.
+# 참고 측정(2026-12-09, 공개 198건 규모로 재현): 전부 담으면 2.89MB(gzip 551KB),
+# 첨부 본문을 빼면 1.85MB(gzip 380KB) — 상한을 이 아래로 두어 첨부 본문부터 덜어 낸다.
+SNAPSHOT_BUDGET_BYTES = 1_900_000
+
+
+def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_BYTES) -> tuple[list[dict[str, Any]], str]:
+    """스냅샷을 파일 상한 안으로 줄인다 → (행 목록, 무엇을 덜었는지).
+
+    화면은 이 파일을 **DB 를 못 읽을 때만** 쓴다. 그래서 순서는 "목록에 필요한 칸은 끝까지 지킨다" 이다.
+      1) 첨부 본문(attachment_text)·추출 정보 — 상세 발췌만 사라진다
+      2) 해설 본문(guide_text·attachment_summary) — 구조화된 한도·서류·함정은 남긴다
+      3) 해설 전체 — 목록·요약·기간으로 화면은 뜨다
+
+    2026-12-09: 공개 198건을 그대로 담으면 2MB 를 넘어 웹 번들이 커진다.
+    """
+    import json as _json
+
+    def size(rows_: list[dict[str, Any]]) -> int:
+        return len(_json.dumps(rows_, ensure_ascii=False).encode("utf-8"))
+
+    current = [dict(row) for row in rows]
+    if size(current) <= budget:
+        return current, "그대로"
+
+    for row in current:
+        row.pop("attachment_text", None)
+        row.pop("attachment_meta", None)
+    if size(current) <= budget:
+        return current, "첨부 본문 뺌"
+
+    for row in current:
+        guide = row.get("guide")
+        if isinstance(guide, dict):
+            guide.pop("guide_text", None)
+            guide.pop("attachment_summary", None)
+    if size(current) <= budget:
+        return current, "첨부 본문·해설 본문 뺌"
+
+    for row in current:
+        row.pop("guide", None)
+    return current, "첨부 본문·해설 뺌"

@@ -81,8 +81,10 @@ AI 는 발췌가 아니라 **공고문 전문**(첨부에서 뽑은 글자 전�
   - DB: `web/lib/programs.ts` 의 모든 조회가 `status=not.in.(pending,skipped)` 를 건다(`web/tests/ai-gate.test.cjs`).
     `pipeline/sql/006_biz_ai_gate.sql` 을 실행하면 공개 읽기 정책(RLS)에도 같은 조건이 걸린다(공개 키로 REST 를 직접 부르는 길).
   - 스냅샷(`web/data/programs.json` — DB 를 못 읽거나 DB 에 그 글이 없을 때 읽는다): `collect` 는 어제 공개돼 있던 글만 남기고
-    새 글을 넣지 않는다. 새 글은 `ai-snapshot`(`ai_refine.snapshot`, collect.yml 의 커밋 직전 단계)이 **DB 에서 AI 가 써서 공개된 글**만
-    수집분(`queue.json`)에서 가져와 넣고, DB 가 숨긴 글은 뺀다. 스냅샷의 AI 해설은 다음 수집이 규칙 해설로 덮어쓰지 않는다.
+    새 글을 넣지 않는다. `ai-snapshot`(`ai_refine.snapshot`, collect.yml 의 커밋 직전 단계)이 **DB 에서 공개 중인 글을 모두** 가져와
+    채우고(2026-12-09 — 2026-12-09 이전에는 지난 파일 + 대기열만 담아 공개 198건인데 파일은 32건이었다),
+    수집분(`queue.json`)에서 AI 가 써서 공개된 글을 더하며, DB 가 숨긴 글은 뺀다. 스냅샷의 AI 해설은 다음 수집이 규칙 해설로 덮어쓰지 않는다.
+    파일은 웹 번들에 들어가므로 `ai_refine.trim_snapshot` 이 1.2MB 상한을 넘으면 첨부 본문 → 해설 본문 → 해설 순으로 덜어 낸다(행은 지우지 않는다).
 - **가공 순서**(`reason`): `new` 새 글 → `changed` AI 가 쓴 뒤 원문·첨부·전문이 바뀐 글 → `upgrade` 규칙 해설만 있는 기존 공개 글.
   AI 도입 전에 공개된 글은 내리지 않고 `upgrade` 로 차례차례 다시 쓴다. 마감된 글은 대기열에 오르지 않는다.
 - **규칙**: `rules` 는 운영자 규칙(`biz_refine_rules` 의 `active` 행) — 부를 때마다 새로 읽으므로 고치면 양쪽에 바로 반영된다.

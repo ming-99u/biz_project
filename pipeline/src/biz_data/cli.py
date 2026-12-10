@@ -485,12 +485,15 @@ def cmd_ai_snapshot(args: argparse.Namespace) -> int:
     """공개 스냅샷을 DB 의 공개 상태·AI 해설에 맞춘다 — 무엇을 넣고 뺄지는 ai_refine.snapshot 이 정한다."""
     public = _previous_rows(args.snapshot)
     rows, counts = ai_refine.snapshot(_require_db(), public, _previous_rows(args.queue))
+    # 파일은 웹 번들에 들어간다 — 넘치면 본문·해설을 덜어 상한 안으로 줄인다(2026-12-09)
+    rows, trimmed = ai_refine.trim_snapshot(rows)
+    size = len(json.dumps(rows, ensure_ascii=False).encode("utf-8"))
     if rows != public and not args.dry_run:
         _write(Path(args.snapshot), rows)
     mode = "드라이런 — " if args.dry_run else ""
     print(
-        f"{mode}공개 스냅샷 {len(rows)}건 — AI 가 써서 공개된 글 {counts['added']}건 넣음 · "
-        f"해설 {counts['updated']}건 맞춤 · 비공개 글 {counts['removed']}건 뺌 → {args.snapshot}"
+        f"{mode}공개 스냅샷 {len(rows)}건 — DB 공개분에서 채움 · 새 글 {counts['added']}건 · "
+        f"해설 {counts['updated']}건 맞춤 · 비공개 글 {counts['removed']}건 뺌 · {size:,}바이트({trimmed}) → {args.snapshot}"
     )
     return 0
 

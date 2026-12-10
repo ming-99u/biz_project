@@ -166,7 +166,7 @@ class CollectFullSourceTest(unittest.TestCase):
             self.assertGreater(len(full), 40_000)
             self.assertEqual(len(sources), 1)
             self.assertEqual(sources[0]["program_id"], "bizinfo:PBLN_FULL")
-            self.assertEqual(sources[0]["text"], full, "전문은 자르지 않는다")
+            self.assertEqual(sources[0]["text"], full.rstrip("\n"), "전문은 자르지 않는다")
             self.assertTrue(sources[0]["meta"][0]["full"])
             # 스냅샷 행은 발췌(--store-chars 기본 1,500자)지만 해시는 전문 기준 — DB 의 changed 판단이 전문을 따른다
             self.assertEqual(first["attachment_text"], full[:1500].rstrip() + "…")

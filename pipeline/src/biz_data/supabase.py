@@ -21,6 +21,20 @@ from typing import Any
 from . import config
 
 USER_AGENT = "biz-data/0.2 (+https://mmooaa.com)"
+# 화면에 안 나가는 상태 — pipeline.HIDDEN_STATUS 와 같은 값이다(pipeline 이 이 모듈을 쓰므로 여기서는 문자열로 둔다)
+HIDDEN_STATUS_SQL = "not.in.(pending,skipped)"
+
+# 공개 스냅샷(web/data/programs.json)에 실을 칸 — 웹이 읽는 모양(lib/programs.ts)과 같은 목록이다.
+# select=* 로 읽으면 refined_at·deleted_at 같은 운영 칸까지 파일에 들어간다.
+SNAPSHOT_COLUMNS = ",".join(
+    (
+        "id", "source", "source_id", "name", "url", "category", "subcategory", "region", "provider",
+        "agency", "contact", "target", "summary", "apply_method", "apply_start", "apply_end", "status",
+        "views", "hashtags", "attachments", "updated_at", "attachment_text", "attachment_meta",
+        "attachment_hash", "attachment_summary", "limit_text", "rate_text", "exclusions", "documents",
+        "pitfalls", "guide", "content_hash", "extra",
+    )
+)
 
 
 class SupabaseError(RuntimeError):
@@ -224,6 +238,28 @@ class Supabase:
         for start in range(0, len(clean), 50):
             rows = self._request("GET", f"biz_programs?select=*&{self._id_list(clean[start : start + 50])}")
             out.extend(row for row in rows or [] if isinstance(row, dict))
+        return out
+
+    def public_programs(self, *, cap: int = 5000) -> list[dict[str, Any]]:
+        """화면에 나가는 글 전부 — 공개 스냅샷(web/data/programs.json)을 비우지 않고 채우는 데 쓴다.
+
+        2026-12-09: 스냅샷이 지난 파일 + 대기열에서 나온 글만 담아 32건이었고, DB 조회가 잠깐 실패하면
+        사이트가 그 32건만 보여 줬다(실제 공개 198건). 공개 상태·마감 글까지 모두 읽어 스냅샷을 맞춘다.
+        """
+        out: list[dict[str, Any]] = []
+        while len(out) < cap:
+            page = min(500, cap - len(out))
+            query = (
+                f"select={urllib.parse.quote(SNAPSHOT_COLUMNS, safe=',')}&deleted_at=is.null"
+                f"&status={HIDDEN_STATUS_SQL}"
+                f"&order=id&limit={page}&offset={len(out)}"
+            )
+            rows = self._request("GET", f"biz_programs?{query}")
+            if not isinstance(rows, list):
+                break
+            out.extend(row for row in rows if isinstance(row, dict))
+            if len(rows) < page:
+                break
         return out
 
     def patch_program(self, program_id: str, fields: dict[str, Any], *, content_hash: str) -> bool:

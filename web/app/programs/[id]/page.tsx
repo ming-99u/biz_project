@@ -10,6 +10,7 @@ import {
   excerpt,
   reviewsOf,
   todayKst,
+  updatedOn,
 } from "@/lib/programs";
 import { formsOf, downloadPath } from "@/lib/forms";
 import AdGate from "@/components/AdGate";
@@ -63,6 +64,18 @@ export async function generateStaticParams() {
 }
 
 export const dynamicParams = true;
+
+/**
+ * 상세 화면은 **배포 때 한 번** 그린다(시간 갱신 없음) — 2026-12-03 네 사이트 통일(docs/isr-cache.md).
+ *
+ * Workers 무료 플랜에서 `revalidate = 300` 같은 시간 갱신을 켜면, 캐시가 STALE 이 된 뒤의 재생성이
+ * 요청 수명이 끝나며 버려져 그 화면이 500 으로 끝나는 사고가 났다(복지모아 실측 40~50%).
+ * 배포 뒤 새로 공개된 글은 dynamicParams 로 요청 때 그리고, 그 결과는 다음 배포까지 캐시된다.
+ *
+ * 그래서 "공개 직전에 한 번 열렸던 주소가 404 로 굳는" 문제(2026-12-09 128298)는 revalidate 로 풀지 않고,
+ * **AI 가 공개한 직후 사이트를 다시 배포**해 풀는다(.github/workflows/ai-apply.yml).
+ */
+export const revalidate = false;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
@@ -145,6 +158,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   // 첨부 목록의 링크도 전용 다운로드 페이지를 거치게 한다 — 기업마당 파일 주소로 바로 내보내지 않는다(2026-12-02)
   const formIndexOfUrl = new Map(forms.map((form, index) => [form.url, index]));
   const quotes = excerpt(program, 4);
+  // 화면 표시·JSON-LD·사이트맵이 같은 날짜를 쓰게 한다 — 재작성하면 함께 갱신된다(2026-12-09)
+  const checkedOn = updatedOn(program, guide);
   /**
    * JSON-LD 설명문 — 기업마당 원문 요약(`❍` 기호·줄바꿈 섞인 문장)보다 **AI 해설**을 먼저 쓴다(2026-12-08).
    * 답변 엔진이 인용하는 자리라, 공고문에서 뽑은 3줄 정리(attachment_summary) → 한 줄 해설(headline)
@@ -182,9 +197,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
         provider: { "@type": "GovernmentOrganization", name: program.provider || "대한민국 정부" },
         areaServed: program.region,
         serviceType: program.category || "지원사업",
-        // 원문 수정일·신청 마감을 구조화한다(2026-12-07) — 에이전트가 본문을 다시 읽지 않고
+        // 원문 수정일·해설 생성일 중 더 최근 날짜를 구조화한다(2026-12-09) — 에이전트가 본문을 다시 읽지 않고
         // "언제까지 받나 · 언제 갱신됐나"를 꺼내 쓸 수 있게. 마감일 당일까지 접수로 본다.
-        ...(program.updated_at ? { dateModified: program.updated_at.slice(0, 10) } : {}),
+        ...(checkedOn ? { dateModified: checkedOn } : {}),
         ...(program.apply_end ? { validThrough: `${program.apply_end}T23:59:59+09:00` } : {}),
         // 지원 한도·신청 마감을 구조화한다(2026-12-05) — 검색·AI 가 "얼마를·언제까지"를 바로 꺼내 쓸 수 있게.
         // 한도는 공고문에서 읽은 문구가 있을 때만 넣는다(추측값 금지, CLAUDE.md 4항).
@@ -561,7 +576,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           <TrustBox
             source={program.source === "bizinfo" ? "기업마당(중소벤처기업부) 지원사업정보" : program.source}
             sourceUrl={program.url}
-            checkedAt={guide?.generated_at ? guide.generated_at.slice(0, 10) : FUNDS_CHECKED}
+            checkedAt={checkedOn ?? FUNDS_CHECKED}
             note="공고 원문과 첨부 서식은 아래 '공고 원문에서 신청하기'에서 확인하세요. 마감·자격은 담당 기관 안내를 따릅니다."
           />
 
@@ -626,7 +641,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <li>· 출처: {program.source === "bizinfo" ? "기업마당(중소벤처기업부)" : program.source}</li>
               <li>· 공고번호: {program.source_id}</li>
               {program.updated_at ? <li>· 원문 수정: {program.updated_at}</li> : null}
-              <li>· 정리 기준일: {guide?.generated_at ? guide.generated_at.slice(0, 10) : FUNDS_CHECKED}</li>
+              <li>· 정리 기준일: {checkedOn ?? FUNDS_CHECKED}</li>
             </ul>
             <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--text-subtle)]">
               본 페이지는 공고를 요약한 것이며 공식 공고문이 아닙니다. 접수·자격 판단은 원문과 담당 기관 안내를 따르세요.

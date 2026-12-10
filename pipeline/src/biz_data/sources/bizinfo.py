@@ -75,7 +75,10 @@ class Bizinfo:
 
     def to_normalized(self, item: dict[str, Any]) -> NormalizedProgram:
         tags = n.split_hashtags(item.get("hashtags"))
-        start, end = n.parse_period(item.get("reqstBeginEndDe"))
+        # 신청기간 — 1년을 넘는 값은 원문 칸이 사업기간을 잘못 적은 것으로 보고 버린다(2026-12-09)
+        start, end = n.parse_recruit_period(item.get("reqstBeginEndDe"))
+        name = n.clean(item.get("pblancNm"))
+        provider = n.clean(item.get("jrsdInsttNm"))
         category = n.clean(item.get("pldirSportRealmLclasCodeNm"))
         attachment_name = n.clean(item.get("printFileNm"))
         attachment_url = n.clean(item.get("printFlpthNm"))
@@ -83,12 +86,13 @@ class Bizinfo:
         return NormalizedProgram(
             source=self.name,
             source_id=n.clean(item.get("pblancId")),
-            name=n.clean(item.get("pblancNm")),
+            name=name,
             url=n.clean(item.get("pblancUrl")),
             category=category,
             subcategory=n.clean(item.get("pldirSportRealmMlsfcCodeNm")),
-            region=n.region_from_hashtags(tags),
-            provider=n.clean(item.get("jrsdInsttNm")),
+            # 지역 — 제목 표시([경북])·소관 광역자치단체를 해시태그보다 먼저 본다(2026-12-09)
+            region=n.region_for_notice(name, provider, tags),
+            provider=provider,
             agency=n.clean(item.get("excInsttNm")),
             contact=n.clean(item.get("refrncNm")),
             target=n.tidy_notice(n.clean(item.get("trgetNm"))),

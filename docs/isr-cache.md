@@ -92,6 +92,25 @@ OpenNext 는 **페이지 캐시 TTL 을 그 페이지가 부른 fetch TTL 중 �
 - 주소를 읽는 방식은 홈과 같다 — `next/navigation` 의 `useSearchParams` 가 아니라 `app/useUrlParams.ts`
   (정적 HTML 에서 목록·계산기를 떼어 내지 않으려고 브라우저에서 주소를 직접 읽는다).
 
+## 공개 직후 상세가 404 로 굳는 문제 — 2026-12-09
+
+새 공고는 `pending` 으로 들어오고 AI 해설이 검사를 통과해야 공개된다. 그런데 **공개 전에 한 번 열렸던**
+상세 주소(`/programs/{id}`)는 `notFound()` 결과가 그대로 캐시된다 — `dynamicParams = true` + `revalidate = false`
+라서 요청 때 그린 결과도 "다음 배포까지" 남기 때문이다. 라이브: 128298 은 아침에 404, 같은 날 재배포 뒤 200.
+
+**`revalidate = 300` 으로 풀지 않는다.** 위 §원인 그대로, 시간 갱신을 켜면 Workers 무료 플랜에서
+캐시 STALE 뒤 재생성이 버려져 그 화면이 500 이 된다(복지모아 실측 40~50%). 상세는 이 사이트에서 가장
+많이 열리는 화면이라 그 위험을 다시 들일 수 없다.
+
+대신 **공개 뒤 바로 배포한다** — `ai-apply.yml` 마지막에 `last_apply.json` 의 `published` 건수를 보고 0건이 아니면
+`cloudflare-deploy.yml` 을 부르는 단계를 둔다(`docs/workflows/ai-apply.yml`). 배포 판(build id)이 바뀌면
+R2 캐시 키·엣지 캐시 키가 함께 바뀌므로 옛 404 항목은 그 순간 쓰이지 않는다.
+
+- 공개가 없던 날은 배포하지 않는다(수집·DB 반영만 도는 회차는 그대로).
+- 배포에 3~5분 걸리므로 "공개 직후"의 404 창은 하루가 아니라 몇 분으로 줄어든다.
+- **이 환경의 GitHub 앱 토큰은 워크플로 파일을 쓸 수 없다**(`workflows` 권한 없음). `.github/workflows/ai-apply.yml`
+  에는 사본(`docs/workflows/ai-apply.yml`)의 같은 단계를 GitHub 웹에서 운용자가 직접 넣어야 한다.
+
 ## 배포 직후에 남는 것 — 옛 캐시 항목
 
 OpenNext 의 R2 ISR 캐시 키에는 buildId 가 들어가지만, 복지모아에서는 배포를 넘겨 옛 항목이 남는 것을
