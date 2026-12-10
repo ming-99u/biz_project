@@ -15,7 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from biz_data import ai_refine, cli, pipeline  # noqa: E402
+from biz_data import ai_refine, attachments, cli, pipeline, source  # noqa: E402
 from biz_data.models import NormalizedProgram  # noqa: E402
 
 TODAY = dt.date(2026, 12, 7)
@@ -66,14 +66,32 @@ def _item(program_id: str = "bizinfo:1", **guide) -> dict:
         "targets": ["시설을 바꾸려는 소상공인"],
     }
     written.update(guide)
-    return {"id": program_id, "content_hash": "h1", "guide": written}
+    # 원문(NOTICE) 조각을 끝까지 읽었다는 확인표 — 대기열이 준 값을 그대로 돌려준다
+    receipts = [part["receipt"] for part in source.parts(program_id, NOTICE)]
+    return {"id": program_id, "content_hash": "h1", "receipts": receipts, "guide": written}
+
+
+def _full(program_id: str, text: str, **extra) -> dict:
+    """biz_program_sources 한 행 — 새 방식으로 읽은 전문."""
+    return {
+        "program_id": program_id,
+        "text": text,
+        "meta": [{"name": "공고문.hwp", "chars": len(text), "full": True, "ok": bool(text)}],
+        "attachment_hash": f"full-{len(text)}" if text else "",
+        **extra,
+    }
+
+
+ATTACHED = [{"name": "공고문.hwp", "url": "https://example.test/a.hwp"}]
 
 
 class FakeDb:
-    def __init__(self, rows: list[dict]):
+    def __init__(self, rows: list[dict], sources: list[dict] | None = None):
         self.rows = {row["id"]: row for row in rows}
+        self.sources = {row["program_id"]: row for row in sources or []}
         self.applied: list[dict] = []
         self.upserts: list[dict] = []
+        self.source_reads: list[list[str]] = []
 
     def program_states(self, ids=None):
         return [
@@ -87,6 +105,8 @@ class FakeDb:
                 "refined_by": (row.get("guide") or {}).get("refined_by"),
                 "ai_content_hash": (row.get("guide") or {}).get("content_hash"),
                 "ai_attachment_hash": (row.get("guide") or {}).get("attachment_hash"),
+                "ai_source_hash": (row.get("guide") or {}).get("source_hash"),
+                "attachment": ((row.get("attachments") or [{}])[0]).get("name"),
             }
             for row in self.rows.values()
             if ids is None or row["id"] in ids
@@ -94,6 +114,16 @@ class FakeDb:
 
     def programs_by_ids(self, ids):
         return [dict(self.rows[i]) for i in ids if i in self.rows]
+
+    def source_states(self):
+        return [{key: row[key] for key in ("program_id", "attachment_hash", "meta")} for row in self.sources.values()]
+
+    def sources_by_ids(self, ids):
+        self.source_reads.append(list(ids))
+        return [dict(self.sources[i]) for i in ids if i in self.sources]
+
+    def upsert_source(self, row):
+        self.sources[row["program_id"]] = dict(row)
 
     def public_programs(self):
         """화면에 나가는 글 — pending·skipped 는 빼고, 실제 DB 처럼 모든 칸을 실어 준다."""
@@ -409,19 +439,327 @@ class SnapshotTest(unittest.TestCase):
         self.assertNotIn("refined_by", queued["bizinfo:NEW"]["guide"])
 
 
+# 조각 3개짜리 전문 — 맨 끝(3번 조각)에만 있는 금액이 하나 들어 있다
+LONG = NOTICE + "".join(f"{n}. 시설개선 자금 세부 안내 {n}번째 줄입니다.\n" for n in range(1, 1300)) + "[별표] 우대 한도는 최대 7,000만원입니다.\n"
+LONG_PARTS = source.parts("bizinfo:1", LONG)
+
+
+def _attached(program_id: str = "bizinfo:1", **overrides) -> dict:
+    """첨부가 있는 글 — biz_programs 에는 발췌(1,500자)만 있다."""
+    return {**_row(program_id), "attachments": ATTACHED, "attachment_text": LONG[:1500].rstrip() + "…", **overrides}
+
+
+class SourceQueueTest(unittest.TestCase):
+    """대기열은 발췌가 아니라 전문을 조각으로 싣고, 글자 수 예산만큼만 담는다."""
+
+    def test_item_carries_the_full_source_in_parts(self):
+        db = FakeDb([_attached()], sources=[_full("bizinfo:1", LONG)])
+        payload = ai_refine.queue(db, today=TODAY)
+        item = payload["items"][0]
+        self.assertEqual(payload["schema"], "biz-data/refine-queue@2")
+        self.assertNotIn("attachment_text", item)
+        self.assertEqual(len(LONG_PARTS), 3)
+        self.assertEqual(item["source_parts"], LONG_PARTS)
+        self.assertEqual("".join(part["text"] for part in item["source_parts"]), LONG.strip(), "이어 붙이면 원문(앞뒤 공백 제외)")
+        self.assertEqual(item["source"], {
+            "chars": len(LONG), "parts": 3, "files": [{"name": "공고문.hwp", "chars": len(LONG), "ok": True}], "truncated": False,
+        })
+        self.assertIn("receipts", payload["spec"])
+
+    def test_row_without_full_source_falls_back_to_the_excerpt(self):
+        db = FakeDb([_attached()])
+        item = ai_refine.queue(db, today=TODAY)["items"][0]
+        self.assertEqual([part["text"] for part in item["source_parts"]], [db.rows["bizinfo:1"]["attachment_text"]])
+        # 전문 행이 있어도 본문이 비었으면(파일을 못 읽음) 발췌로 내려가고, 못 읽은 파일은 그대로 알린다
+        db = FakeDb([_attached()], sources=[_full("bizinfo:1", "")])
+        item = ai_refine.queue(db, today=TODAY)["items"][0]
+        self.assertEqual(item["source"]["chars"], len(db.rows["bizinfo:1"]["attachment_text"]))
+        self.assertEqual(item["source"]["files"], [{"name": "공고문.hwp", "chars": 0, "ok": False}])
+
+    def _db(self, sizes: list[int]) -> FakeDb:
+        ids = [f"s:{index:02d}" for index in range(len(sizes))]
+        return FakeDb(
+            [_attached(program_id, views=100 - index) for index, program_id in enumerate(ids)],
+            sources=[_full(program_id, "가" * size) for program_id, size in zip(ids, sizes)],
+        )
+
+    def test_budget_stops_the_batch(self):
+        # 짧은 글 여러 건 — 예산 안이면 다 담는다
+        payload = ai_refine.queue(self._db([10_000, 10_000, 10_000]), budget_chars=300_000, today=TODAY)
+        self.assertEqual([item["id"] for item in payload["items"]], ["s:00", "s:01", "s:02"])
+        # 합이 예산을 넘는 글에서 멈춘다 — 뒤에 짧은 글이 있어도 순서를 건너뛰지 않는다
+        payload = ai_refine.queue(self._db([200_000, 200_000, 10_000]), budget_chars=300_000, today=TODAY)
+        self.assertEqual([item["id"] for item in payload["items"]], ["s:00"])
+        self.assertEqual(payload["counts"]["exported"], 1)
+        self.assertEqual(payload["counts"]["new"], 3, "남은 글은 다음 묶음에서 이어 나온다")
+
+    def test_one_long_row_is_still_exported(self):
+        payload = ai_refine.queue(self._db([500_000, 10_000]), budget_chars=300_000, today=TODAY)
+        self.assertEqual([item["id"] for item in payload["items"]], ["s:00"], "예산보다 긴 글도 최소 1건은 담는다")
+        self.assertEqual(payload["items"][0]["source"]["parts"], len(source.split("가" * 500_000)))
+
+    def test_limit_still_caps_the_count_and_sources_are_read_lazily(self):
+        db = self._db([1_000] * 12)
+        self.assertEqual(len(ai_refine.queue(db, limit=4, today=TODAY)["items"]), 4)
+        db = self._db([200_000] * 12)
+        ai_refine.queue(db, limit=12, budget_chars=300_000, today=TODAY)
+        self.assertEqual(db.source_reads, [[f"s:{index:02d}" for index in range(5)]], "예산을 넘긴 뒤에는 전문을 더 읽지 않는다")
+
+    def test_inline_chars_sends_only_leading_parts_with_text(self):
+        db = FakeDb(
+            [_attached("s:a", views=9), _attached("s:b", views=1)],
+            sources=[_full("s:a", LONG), _full("s:b", NOTICE)],
+        )
+        payload = ai_refine.queue(db, inline_chars=20_000, today=TODAY)
+        first, second = payload["items"]
+        self.assertEqual(first["source_parts"][0], source.parts("s:a", LONG)[0])
+        # 20,000자를 넘는 조각부터는 번호만 — 확인표는 본문과 함께만 나간다
+        self.assertEqual(first["source_parts"][1:], [{"n": 2}, {"n": 3}])
+        self.assertEqual(second["source_parts"], [{"n": 1}])
+        self.assertEqual(first["source"]["parts"], 3)
+
+    def test_source_part_returns_one_part(self):
+        db = FakeDb([_attached()], sources=[_full("bizinfo:1", LONG)])
+        part = ai_refine.source_part(db, "bizinfo:1", 3)
+        self.assertEqual(part, {"id": "bizinfo:1", "n": 3, "of": 3, "receipt": LONG_PARTS[2]["receipt"], "text": LONG_PARTS[2]["text"]})
+        for bad in (0, 4):
+            with self.assertRaises(ValueError):
+                ai_refine.source_part(db, "bizinfo:1", bad)
+        with self.assertRaises(ValueError):
+            ai_refine.source_part(db, "bizinfo:none", 1)
+
+
+class ReceiptTest(unittest.TestCase):
+    """원문 조각을 끝까지 읽은 글만 반영한다 — 확인표는 지금 DB 전문으로 다시 계산해 맞춰 본다."""
+
+    def _db(self) -> FakeDb:
+        return FakeDb([_attached()], sources=[_full("bizinfo:1", LONG)])
+
+    def _item(self, receipts, **guide) -> dict:
+        return {**_item(**guide), "receipts": receipts}
+
+    def test_missing_receipt_is_rejected(self):
+        db = self._db()
+        receipts = [part["receipt"] for part in LONG_PARTS]
+        for given, shown in ((receipts[:2], "2/3"), (None, "0/3"), ([], "0/3"), ("문자열", "0/3")):
+            report = ai_refine.apply(db, {"items": [self._item(given)]})
+            self.assertEqual(report["rejected"][0]["problems"], [f"원문을 끝까지 읽지 않음 (확인표 {shown})"])
+        self.assertEqual(db.rows["bizinfo:1"]["status"], "pending")
+        self.assertEqual(db.applied, [])
+
+    def test_wrong_order_is_rejected(self):
+        receipts = [part["receipt"] for part in LONG_PARTS]
+        report = ai_refine.apply(self._db(), {"items": [self._item([receipts[1], receipts[0], receipts[2]])]})
+        self.assertEqual(report["rejected"][0]["problems"], ["원문을 끝까지 읽지 않음 (확인표 1/3)"])
+
+    def test_all_receipts_in_order_are_applied_with_full_source_checks(self):
+        db = self._db()
+        # 7,000만원은 3번 조각(발췌 밖)에만 있다 — 숫자 검사가 전문 기준이라 통과한다
+        item = self._item([part["receipt"] for part in LONG_PARTS], limit_text="우대 최대 7천만원")
+        report = ai_refine.apply(db, {"items": [item]})
+        self.assertEqual(report["published"], ["bizinfo:1"])
+        guide = db.rows["bizinfo:1"]["guide"]
+        self.assertEqual(guide["source_hash"], db.sources["bizinfo:1"]["attachment_hash"])
+        self.assertEqual(guide["quality"]["attachment_chars"], len(LONG))
+
+    def test_number_outside_the_excerpt_needs_the_full_source(self):
+        # 전문이 표에 없으면 발췌로 내려간다 — 확인표도 숫자 검사도 발췌 기준
+        db = FakeDb([_attached()])
+        receipts = [part["receipt"] for part in source.parts("bizinfo:1", db.rows["bizinfo:1"]["attachment_text"])]
+        report = ai_refine.apply(db, {"items": [self._item(receipts, limit_text="우대 최대 7천만원")]})
+        self.assertIn("7천만원", report["rejected"][0]["problems"][0])
+        report = ai_refine.apply(db, {"items": [self._item(receipts)]})
+        self.assertEqual(report["published"], ["bizinfo:1"])
+        self.assertEqual(db.rows["bizinfo:1"]["guide"]["source_hash"], "")
+        self.assertEqual(db.rows["bizinfo:1"]["guide"]["quality"]["attachment_chars"], 800, "발췌일 때는 초안이 적어 둔 길이")
+
+    def test_source_changed_after_export_is_rejected(self):
+        db = self._db()
+        item = self._item([part["receipt"] for part in LONG_PARTS])
+        db.sources["bizinfo:1"] = _full("bizinfo:1", LONG + "정정: 접수 마감일이 바뀌었습니다.\n")
+        report = ai_refine.apply(db, {"items": [item]})
+        self.assertIn("원문을 끝까지 읽지 않음", report["rejected"][0]["problems"][0])
+
+    def test_row_without_source_text_needs_no_receipt(self):
+        db = FakeDb([{**_row(), "attachment_text": ""}])
+        report = ai_refine.apply(db, {"items": [{"id": "bizinfo:1", "content_hash": "h1", "guide": _item()["guide"]}]})
+        self.assertEqual(report["applied"], ["bizinfo:1"])
+
+
+class RefillTest(unittest.TestCase):
+    """리필은 ① 전문 다시 채우기 → ② AI 다시 쓰기. 둘 다 한 번에 조금씩 돌고, 상태는 DB 에 남는다."""
+
+    AI = {"refined_by": "ai", "content_hash": "h1", "attachment_hash": "a1"}
+
+    def _db(self) -> FakeDb:
+        return FakeDb(
+            [
+                _attached("s:new", views=1),
+                _attached("s:upgrade", status="open", views=50),
+                _attached("s:ai", status="open", views=90, guide=self.AI),
+                _attached("s:filled", status="open", views=99),
+                _attached("s:closed", status="closed"),
+                _attached("s:skipped", status="skipped"),
+                _attached("s:expired", status="open", apply_end="2026-12-01"),
+                _row("s:no-file", status="open"),
+            ],
+            sources=[_full("s:filled", LONG)],
+        )
+
+    def test_public_rows_wait_until_the_full_source_is_filled(self):
+        db = self._db()
+        payload = ai_refine.queue(db, today=TODAY)
+        # 새 글은 그대로, 공개 글(upgrade)은 전문이 채워진 것만 — 잘린 원문으로 AI 를 돌리지 않는다
+        self.assertEqual([(item["id"], item["reason"]) for item in payload["items"]],
+                         [("s:new", "new"), ("s:filled", "upgrade"), ("s:no-file", "upgrade")])
+        self.assertEqual(payload["counts"], {"exported": 3, "new": 1, "changed": 0, "upgrade": 2, "source_pending": 2})
+
+    def test_filled_source_puts_ai_row_back_as_changed(self):
+        db = self._db()
+        db.sources["s:ai"] = _full("s:ai", LONG)
+        db.sources["s:upgrade"] = _full("s:upgrade", "")  # 다시 받아도 못 읽은 글 — 기다리게 두지 않는다
+        payload = ai_refine.queue(db, today=TODAY)
+        self.assertEqual([(item["id"], item["reason"]) for item in payload["items"]],
+                         [("s:new", "new"), ("s:ai", "changed"), ("s:filled", "upgrade"), ("s:upgrade", "upgrade"), ("s:no-file", "upgrade")])
+        self.assertEqual(payload["counts"]["source_pending"], 0)
+        # AI 가 전문을 읽고 쓰면 대기열에서 빠진다 — 언제 멈춰도 이어서 돈다
+        item = {"id": "s:ai", "content_hash": "h1", "guide": _item()["guide"],
+                "receipts": [part["receipt"] for part in source.parts("s:ai", LONG)]}
+        self.assertEqual(ai_refine.apply(db, {"items": [item]})["applied"], ["s:ai"])
+        self.assertNotIn("s:ai", [item["id"] for item in ai_refine.queue(db, today=TODAY)["items"]])
+
+    def test_targets_are_unfilled_open_rows_pending_first(self):
+        report = ai_refine.refill(self._db(), dry_run=True, today=TODAY)
+        self.assertEqual(report["targets"], ["s:new", "s:ai", "s:upgrade"])
+        self.assertEqual((report["remaining"], report["filled"], report["failed"]), (3, [], []))
+
+    def _refill(self, db: FakeDb, **kwargs) -> tuple[dict, mock.Mock]:
+        downloaded = attachments.Downloaded(name="공고문.hwp", data=b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", content_type="", url="")
+        with (
+            mock.patch("biz_data.attachments.fetch_attachment", return_value=downloaded) as fetch,
+            mock.patch("biz_data.attachments.extract_text", return_value=attachments.Extraction(text=LONG, method="hwp5")),
+            mock.patch("biz_data.sources.adapter", side_effect=AssertionError("리필은 출처 API 를 부르지 않는다")),
+        ):
+            return ai_refine.refill(db, today=TODAY, **kwargs), fetch
+
+    def test_refill_runs_in_slices_and_resumes(self):
+        db = self._db()
+        report, fetch = self._refill(db, limit=2)
+        self.assertEqual((report["filled"], report["failed"], report["remaining"]), (["s:new", "s:ai"], [], 1))
+        self.assertEqual([call.args[0] for call in fetch.call_args_list], ["https://example.test/a.hwp"] * 2, "저장된 첨부 주소만 받는다")
+        saved = db.sources["s:new"]
+        self.assertEqual(saved["text"], ("[공고문.hwp]\n" + LONG).rstrip("\n"), "발췌가 아니라 자르지 않은 본문")
+        self.assertTrue(saved["meta"][0]["full"] and saved["meta"][0]["ok"])
+        self.assertEqual(saved["attachment_hash"], NormalizedProgram(source="s", source_id="new", name="", attachment_text=saved["text"]).attachment_hash())
+        # 다음 실행이 이어서 한다 — 채운 글은 다시 고르지 않는다
+        report, _ = self._refill(db, limit=2)
+        self.assertEqual((report["filled"], report["remaining"]), (["s:upgrade"], 0))
+        report, fetch = self._refill(db, limit=2)
+        self.assertEqual((report["targets"], fetch.call_count), ([], 0))
+
+    def test_unreadable_row_is_retried_three_times_then_given_up(self):
+        db = FakeDb([_attached("s:scan", status="open", extra={"attach_skip": True, "attach_fail": 3})])
+        self.assertEqual(ai_refine.REFILL_TRIES, 3)
+        with (
+            mock.patch("biz_data.attachments.fetch_attachment", side_effect=attachments.AttachmentError("HTTP 404")),
+            mock.patch("biz_data.enrich._fresh_url", return_value=None),
+        ):
+            # 1·2번째 실패 — full 을 붙이지 않아 대상에 남는다
+            for tries in (1, 2):
+                report = ai_refine.refill(db, today=TODAY)
+                self.assertEqual((report["filled"], report["failed"], report["remaining"]), ([], ["s:scan"], 1))
+                meta = db.sources["s:scan"]["meta"][0]
+                self.assertEqual((meta.get("full"), meta["ok"], meta["tries"]), (None, False, tries))
+                self.assertIn("404", meta["warning"])
+                self.assertEqual(ai_refine.refill(db, dry_run=True, today=TODAY)["targets"], ["s:scan"])
+                payload = ai_refine.queue(db, today=TODAY)
+                self.assertEqual((payload["items"], payload["counts"]["source_pending"]), ([], 1))
+            # 3번째 실패 — '못 읽음'(full·ok=false)으로 굳히고 다시 고르지 않는다
+            report = ai_refine.refill(db, today=TODAY)
+            self.assertEqual((report["failed"], report["remaining"]), (["s:scan"], 0))
+            meta = db.sources["s:scan"]["meta"][0]
+            self.assertEqual((meta["full"], meta["ok"], meta["tries"]), (True, False, 3))
+            self.assertEqual(db.sources["s:scan"]["text"], "")
+            self.assertEqual(ai_refine.refill(db, today=TODAY)["targets"], [])
+        # 굳힌 글은 대기열에 오른다(발췌로) — 리필을 영영 기다리지 않는다
+        self.assertEqual([item["id"] for item in ai_refine.queue(db, today=TODAY)["items"]], ["s:scan"])
+
+    def test_rows_that_failed_before_go_after_untried_rows(self):
+        failed = {"program_id": "s:failed", "text": "", "attachment_hash": "",
+                  "meta": [{"name": "공고문.hwp", "url": "https://example.test/a.hwp", "ok": False, "tries": 1}]}
+        db = FakeDb([_attached("s:failed", views=99), _attached("s:untried", status="open", views=1)], sources=[failed])
+        self.assertEqual(ai_refine.refill(db, dry_run=True, today=TODAY)["targets"], ["s:untried", "s:failed"])
+
+    def test_retry_that_succeeds_leaves_the_targets_at_once(self):
+        db = FakeDb([_attached("s:flaky", status="open")])
+        with (
+            mock.patch("biz_data.attachments.fetch_attachment", side_effect=attachments.AttachmentError("HTTP 503")),
+            mock.patch("biz_data.enrich._fresh_url", return_value=None),
+        ):
+            ai_refine.refill(db, today=TODAY)
+        self.assertEqual(db.sources["s:flaky"]["meta"][0]["tries"], 1)
+        report, _ = self._refill(db)
+        self.assertEqual((report["filled"], report["failed"], report["remaining"]), (["s:flaky"], [], 0))
+        meta = db.sources["s:flaky"]["meta"][0]
+        self.assertEqual((meta["full"], meta["ok"]), (True, True))
+        self.assertNotIn("tries", meta)
+        self.assertEqual(ai_refine.refill(db, dry_run=True, today=TODAY)["targets"], [])
+
+    def test_time_budget_stops_the_run(self):
+        db = self._db()
+        report, fetch = self._refill(db, budget=0)
+        self.assertEqual((report["filled"], report["remaining"], fetch.call_count), ([], 3, 0))
+
+
 class PairTest(unittest.TestCase):
     """피클 경로(cli)와 Claude 경로(MCP)는 ai_refine.queue·apply 만 부른다 — 한쪽에만 판단을 넣지 않는다."""
+
+    def test_file_path_and_mcp_path_read_the_same_parts_and_get_the_same_result(self):
+        def fresh() -> FakeDb:
+            return FakeDb([_attached()], sources=[_full("bizinfo:1", LONG)])
+
+        # 피클: 파일에 모든 조각이 들어 있다
+        db = fresh()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("biz_data.cli._require_db", return_value=db), contextlib.redirect_stdout(io.StringIO()):
+            path = pathlib.Path(tmp) / "pending_refine.json"
+            self.assertEqual(cli.main(["ai-export", "--out", str(path)]), 0)
+            from_file = json.loads(path.read_text(encoding="utf-8"))["items"][0]["source_parts"]
+        # Claude: refine_next 는 앞 조각만 싣고 나머지는 refine_source 로 받는다(mcp_server 는 이 두 함수만 부른다)
+        from_mcp = []
+        for part in ai_refine.queue(fresh(), inline_chars=ai_refine.INLINE_CHARS, today=TODAY)["items"][0]["source_parts"]:
+            if "text" not in part:
+                fetched = ai_refine.source_part(fresh(), "bizinfo:1", part["n"])
+                part = {key: fetched[key] for key in ("n", "receipt", "text")}
+            from_mcp.append(part)
+        self.assertEqual(from_file, from_mcp)
+        self.assertEqual(from_file, LONG_PARTS)
+
+        now = dt.datetime(2026, 12, 8, tzinfo=dt.timezone.utc)
+        reports, guides = [], []
+        for parts in (from_file, from_mcp):
+            db = fresh()
+            item = {**_item(), "receipts": [part["receipt"] for part in parts]}
+            with mock.patch("biz_data.ai_refine.indexnow.submit", return_value={"urls": 1}):
+                reports.append(ai_refine.apply(db, {"items": [item]}, now=now))
+            guides.append(db.rows["bizinfo:1"]["guide"])
+        self.assertEqual(reports[0], reports[1])
+        self.assertEqual(reports[0]["published"], ["bizinfo:1"])
+        self.assertEqual(guides[0], guides[1])
 
     def test_cli_calls_core(self):
         self.assertIn("ai_refine.queue(", inspect.getsource(cli.cmd_ai_export))
         self.assertIn("ai_refine.apply(", inspect.getsource(cli.cmd_ai_apply))
         self.assertIn("ai_refine.snapshot(", inspect.getsource(cli.cmd_ai_snapshot))
+        self.assertIn("ai_refine.refill(", inspect.getsource(cli.cmd_source_refill))
 
     def test_mcp_calls_core_and_nothing_else(self):
         source = (SRC / "mcp_server.py").read_text(encoding="utf-8")
-        self.assertIn("return ai_refine.queue(_db(), limit=limit)", source)
+        self.assertIn(
+            "return ai_refine.queue(_db(), limit=limit, budget_chars=budget_chars, inline_chars=ai_refine.INLINE_CHARS)", source
+        )
+        self.assertIn("return ai_refine.source_part(_db(), id, part)", source)
         self.assertIn("return ai_refine.apply(_db(),", source)
-        for word in ("quality", "pipeline", "refine."):
+        for word in ("quality", "pipeline", "refine.", "source"):
             self.assertNotIn(f"import {word}", source)
             self.assertNotIn(f"{word}check", source)
 

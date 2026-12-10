@@ -123,6 +123,7 @@ _LEAD_ORDINAL = re.compile(r"^\d{1,2}\s+(?![개년월일부명인회차원%])(?=
 _OTHER_DIGIT = re.compile(r"^[૦౦০੦]\s*[.)]?\s*")
 # 바로 이어서 같은 말이 되풀이된 덩어리 — `공고공고공고`, `참여기업 모집 공고(3차)참여기업 …` (2026-12-07)
 _REPEATED_PHRASE = re.compile(r"(.{2,40}?)\1{1,}")
+_HANGUL = re.compile(r"[가-힣]")
 # 띄어쓰기 없이 붙은 긴 한글 — 표 열이 붙어 버린 조각(`민간에이전트를통해참가할경우`)
 _STUCK_HANGUL = re.compile(r"[가-힣]{14,}")
 LIST_ITEM_MAX = 160
@@ -135,7 +136,9 @@ def collapse_repeats(text: str) -> str:
     원문에 없는 말을 만들지 않는다 — 지우기만 한다.
     """
     for _ in range(3):
-        trimmed = _REPEATED_PHRASE.sub(r"\1", text)
+        # 한글이 든 덩어리만 줄인다 — 숫자·기호만 되풀이된 것은 값이다(`1,000,000원`·`02-000-0000`·`2026.11.11` 을
+        # `1,000원`·`02-00`·`2026.11` 로 깎아 금액·연락처·날짜가 틀어졌다, 2026-12-10)
+        trimmed = _REPEATED_PHRASE.sub(lambda m: m.group(1) if _HANGUL.search(m.group(1)) else m.group(0), text)
         if trimmed == text:
             break
         text = trimmed

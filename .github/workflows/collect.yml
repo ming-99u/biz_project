@@ -4,9 +4,11 @@ name: 매일 공고 수집
 # web/data/programs.json(공개)에는 이미 공개된 공고와 **AI 가 써서 공개된 공고**만 들어가고,
 # 수집한 전부는 web/data/queue.json(대기열)에 남는다 — 새 글은 AI 가 쓴 뒤에만 공개한다(docs/ai-refine.md).
 # 파일이 바뀌면 커밋·푸시 → cloudflare-deploy 가 이어서 배포한다.
-# 첨부는 공고당 2개·8MB·전체 15분 예산으로 제한한다(수집이 밀리지 않게). 지난번에 읽은 본문은 다시 받지 않는다.
+# 첨부는 읽을 수 있는 파일을 전부(공고당 12개까지)·파일당 8MB·전체 15분 예산으로 읽는다. 지난번에 읽은 본문은 다시 받지 않는다.
+# 스냅샷에는 발췌(1,500자)만 남기고, 자르지 않은 전문은 DB(biz_program_sources)에만 넣는다 — AI 가 조각으로 읽는다.
+# 예전 글의 전문은 매일 조금씩(기본 10건) 다시 받아 채운다(source-refill — 출처 API 는 부르지 않는다).
 # 필요 시크릿: BIZINFO_API_KEY (기업마당). GOV_API_KEY 는 K-Startup 까지 받을 때.
-# SUPABASE_SERVICE_ROLE_KEY 가 있으면 공개 스냅샷을 DB 의 공개 상태에 맞춘다(없으면 그 단계만 건너뛴다).
+# SUPABASE_SERVICE_ROLE_KEY 가 있으면 공개 스냅샷을 DB 의 공개 상태에 맞추고 전문을 넣는다(없으면 그 단계만 건너뛴다).
 on:
   schedule:
     - cron: "40 22 * * *"
@@ -20,6 +22,10 @@ on:
         description: "첨부 본문을 받을 공고 수 (0 이면 첨부 생략)"
         required: false
         default: "120"
+      refill:
+        description: "전문을 다시 받아 채울 예전 글 수 (0 이면 생략)"
+        required: false
+        default: "10"
 
 concurrency:
   group: collect
@@ -85,12 +91,12 @@ jobs:
             --pages "${{ github.event.inputs.pages || '3' }}" \
             --limit 120 \
             --attachments "${{ github.event.inputs.attachments || '120' }}" \
-            --attachment-files 2 \
             --budget 900 \
             --store-chars 1500 \
             --cache-dir tmp/attachments \
             --out ../web/data/programs.json \
-            --queue-out ../web/data/queue.json
+            --queue-out ../web/data/queue.json \
+            --sources-out "$RUNNER_TEMP/sources.json"
 
       # 공개 스냅샷을 DB 의 공개 상태에 맞춘다 — AI 가 써서 공개된 글을 넣고, DB 가 숨긴(pending·skipped) 글은 뺀다.
       # 새 글이 programs.json 에 들어오는 길은 여기뿐이다(ai_refine.snapshot — docs/ai-refine.md).
@@ -122,3 +128,36 @@ jobs:
           git add web/data/programs.json web/data/queue.json
           git commit -m "chore(data): 공고 스냅샷(공개)·대기열 갱신 $(date -u +%Y-%m-%d)"
           git push
+
+      # 이번에 읽은 첨부 전문(자르지 않은 본문)을 DB 에만 넣는다 — 스냅샷(git)에는 발췌만 있다.
+      # 커밋 뒤에 돌린다(여기서 실패해도 스냅샷은 이미 올라갔다). 못 넣은 글은 source-refill 이 다시 채운다.
+      # 사전 준비: pipeline/sql/007_biz_program_sources.sql
+      - name: 전문 저장 (biz_program_sources)
+        if: steps.check.outputs.ready == 'true'
+        env:
+          PYTHONPATH: src
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::notice::SUPABASE_SERVICE_ROLE_KEY 가 없어 전문 저장을 건너뜁니다."
+            exit 0
+          fi
+          python -m biz_data sources-apply --in "$RUNNER_TEMP/sources.json" \
+            || echo "::warning::전문을 DB 에 넣지 못했습니다 — source-refill 이 다시 채웁니다."
+
+      # 전문이 안 채워진 예전 글을 조금씩 다시 받는다 — 한 번에 정해진 건수·시간만 쓰고, 다음 실행이 이어서 한다.
+      # 채워진 글은 AI 대기열(changed·upgrade)에 올라 전문으로 다시 쓰인다(docs/ai-refine.md).
+      - name: 전문 리필 (예전 글 — 하루 조금씩)
+        if: steps.check.outputs.ready == 'true' && (github.event.inputs.refill || '10') != '0'
+        env:
+          PYTHONPATH: src
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::notice::SUPABASE_SERVICE_ROLE_KEY 가 없어 전문 리필을 건너뜁니다."
+            exit 0
+          fi
+          python -m biz_data source-refill --limit "${{ github.event.inputs.refill || '10' }}" --budget 240 --cache-dir tmp/attachments \
+            || echo "::warning::전문 리필이 끝까지 돌지 못했습니다 — 다음 실행이 이어서 합니다."

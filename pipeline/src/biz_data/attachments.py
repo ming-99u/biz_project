@@ -29,7 +29,7 @@ from xml.etree import ElementTree
 from . import hwp5
 
 USER_AGENT = "biz-data/0.2 (+https://mmooaa.com)"
-MAX_TEXT_CHARS = 60_000
+MAX_TEXT_CHARS = 300_000  # 파일 하나에서 뽑는 글자 상한 — 폭주 방지용(전문 저장)
 DEFAULT_MAX_BYTES = 8_000_000
 _PRIVATE_USE = re.compile("[\ue000-\uf8ff\U000f0000-\U000ffffd\U00100000-\U0010fffd]")
 
@@ -40,6 +40,7 @@ class Extraction:
     method: str = ""
     warnings: list[str] = field(default_factory=list)
     tables: int = 0
+    truncated: bool = False  # max_chars 상한에 걸려 잘렸다
 
     @property
     def ok(self) -> bool:
@@ -105,6 +106,7 @@ def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS)
     result.text = drop_nul(result.text)
     if len(result.text) > max_chars:
         result.text = result.text[:max_chars].rstrip() + "…"
+        result.truncated = True
         result.warnings.append(f"텍스트가 길어 {max_chars:,}자에서 잘랐습니다.")
     return result
 

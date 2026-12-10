@@ -123,7 +123,8 @@ pip install "pypdf>=6.0" "olefile>=0.46"
 python -m unittest discover -s tests -v
 
 # 1) 수집(+앞쪽 30건은 첨부 공고문 텍스트까지) → 2차 가공(해설)까지 한 번에
-#    해설은 전문(최대 8천자)으로 계산하고 파일에는 --store-chars(기본 1,500자)만 저장한다
+#    규칙 해설은 앞 8천자로 계산하고 파일에는 --store-chars(기본 1,500자)만 저장한다.
+#    자르지 않은 전문은 --sources-out 파일 → sources-apply 로 DB(biz_program_sources)에만 넣는다(AI 가 조각으로 읽는다)
 BIZINFO_API_KEY=... PYTHONPATH=src python -m biz_data collect --source bizinfo \
   --pages 3 --limit 120 --attachments 30 --out ../web/data/programs.json
 

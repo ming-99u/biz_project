@@ -130,6 +130,68 @@ class EnrichTest(unittest.TestCase):
             enrich.enrich([item], config=enrich.AttachConfig(max_chars=100, budget_seconds=5))
         self.assertLessEqual(len(item.attachment_text), 130)
 
+    def test_long_file_is_stored_whole_and_marked_full(self):
+        """전문 저장 — 예전 한도(파일당·공고당 8,000자)로 자르지 않는다. 읽은 파일에는 full·ok 표시가 붙는다."""
+        body = "".join(f"{n}번째 줄입니다.\n" for n in range(6000))
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            extract.return_value = attachments.Extraction(text=body, method="hwpx")
+            item = program("A")
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertGreater(len(body), 50_000)
+        self.assertEqual(item.attachment_text, "[공고문0.hwp]\n" + body.rstrip("\n"))  # 줄 정리(_collapse_repeats_in_text)가 끝 줄바꿈을 뗀다
+        meta = item.attachment_meta[0]
+        self.assertEqual((meta["full"], meta["ok"], meta["chars"]), (True, True, len(body)))
+        self.assertNotIn("truncated", meta)
+        self.assertEqual(extract.call_args.kwargs, {}, "파일당 상한은 attachments.MAX_TEXT_CHARS(폭주 방지)뿐이다")
+        self.assertEqual((attachments.MAX_TEXT_CHARS, enrich.AttachConfig().max_chars, enrich.AttachConfig().max_files), (300_000, 600_000, 12))
+
+    def test_reads_every_file(self):
+        item = program("A", files=5)
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            extract.return_value = attachments.Extraction(text="본문", method="hwpx")
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertEqual(self.fetch.call_count, 5)
+        self.assertEqual([meta["name"] for meta in item.attachment_meta], [f"공고문{i}.hwp" for i in range(5)])
+        self.assertEqual(item.attachment_text.count("본문"), 5)
+
+    def test_same_document_in_another_format_is_read_only_if_the_first_failed(self):
+        names = ["공고문.hwp", "공고문.pdf", "신청서.hwp"]
+        files = [{"name": name, "url": f"https://example.test/{index}"} for index, name in enumerate(names)]
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            extract.return_value = attachments.Extraction(text="본문", method="hwpx")
+            item = program("A", attachments=files)
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+            self.assertEqual([meta["name"] for meta in item.attachment_meta], ["공고문.hwp", "신청서.hwp"])
+            # 앞의 것(hwp)을 못 읽었으면 같은 문서의 pdf 를 읽는다 — 못 읽은 파일도 처리했으니 full, ok 만 false
+            extract.side_effect = [attachments.Extraction(warnings=["깨진 파일"]), extract.return_value, extract.return_value]
+            item = program("B", attachments=files)
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertEqual([(meta["name"], meta["full"], meta["ok"]) for meta in item.attachment_meta],
+                         [("공고문.hwp", True, False), ("공고문.pdf", True, True), ("신청서.hwp", True, True)])
+        self.assertEqual(item.attachment_meta[0]["warning"], "깨진 파일")
+
+    def test_caps_mark_truncated(self):
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            # 파일당 상한에 걸린 파일
+            extract.return_value = attachments.Extraction(text="본문", method="hwpx", truncated=True)
+            item = program("A")
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+            self.assertTrue(item.attachment_meta[0]["truncated"])
+            # 공고당 상한 — 넘긴 파일에 표시하고, 그 뒤 파일은 받지 않는다
+            extract.return_value = attachments.Extraction(text="가" * 80, method="hwpx")
+            item = program("B", files=4)
+            self.fetch.reset_mock()
+            enrich.enrich([item], config=enrich.AttachConfig(max_chars=150, budget_seconds=5))
+        self.assertEqual([meta.get("truncated", False) for meta in item.attachment_meta], [False, True])
+        self.assertEqual(self.fetch.call_count, 2)
+        self.assertLessEqual(len(item.attachment_text), 151)
+
+    def test_download_failure_is_full_but_not_ok(self):
+        self.fetch.side_effect = attachments.AttachmentError("HTTP 404 — https://example.test/a.hwp")
+        item = program("A")
+        enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertEqual((item.attachment_meta[0]["full"], item.attachment_meta[0]["ok"]), (True, False))
+
     def test_skips_program_without_attachments(self):
         item = program("A", files=0)
         stats = enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))

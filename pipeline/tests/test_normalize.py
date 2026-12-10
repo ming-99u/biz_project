@@ -256,6 +256,9 @@ class DoubleNumberAndRepeatTest(unittest.TestCase):
 
     def test_repeated_phrase_is_collapsed(self):
         self.assertEqual(n.collapse_repeats("2026년 공고공고공고 안내"), "2026년 공고 안내")
+        # 숫자·기호만 되풀이된 것은 값이다 — 깎지 않는다 (2026-12-10: 1,000,000원 → 1,000원 으로 나갔다)
+        for value in ("지원금 1,000,000원", "문의 02-000-0000 (평일)", "2026.11.11 까지", "사업자등록번호 111-11-11111", "1010번째 줄"):
+            self.assertEqual(n.collapse_repeats(value), value)
         self.assertEqual(
             n.tidy_list_item("참여기업 모집 공고(3차)참여기업 모집 공고(3차)참여기업 모집 공고(3차)"),
             "참여기업 모집 공고(3차)",

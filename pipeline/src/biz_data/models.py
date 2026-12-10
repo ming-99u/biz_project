@@ -10,8 +10,10 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-# 첨부 본문에서 뽑은 텍스트의 저장 길이 한도 — 스냅샷·DB 가 커지지 않게
-MAX_ATTACHMENT_CHARS = 8_000
+# 공고 하나의 첨부 본문(전문) 상한 — 자르려는 한도가 아니라 폭주 방지용이다(2026-12-08, 전문 저장)
+MAX_ATTACHMENT_CHARS = 600_000
+# 규칙 가공(refine.build_guide)과 행(to_dict)에 넘기는 분량 — 예전 저장 한도 그대로. 전문은 AI 가 읽는다
+RULE_CHARS = 8_000
 
 
 @dataclass
@@ -50,12 +52,12 @@ class NormalizedProgram:
         data["id"] = self.id
         data["content_hash"] = self.content_hash()
         data["attachment_hash"] = self.attachment_hash()
-        if len(data.get("attachment_text") or "") > MAX_ATTACHMENT_CHARS:
-            data["attachment_text"] = data["attachment_text"][:MAX_ATTACHMENT_CHARS].rstrip() + "…"
+        if len(data.get("attachment_text") or "") > RULE_CHARS:
+            data["attachment_text"] = data["attachment_text"][:RULE_CHARS].rstrip() + "…"
         return data
 
     def attachment_hash(self) -> str:
-        """첨부 본문 해시 — 첨부가 바뀌면 2차 가공을 다시 돌리라는 신호."""
+        """첨부 본문 해시(전문 기준) — 첨부가 바뀌면 2차 가공을 다시 돌리라는 신호."""
         text = (self.attachment_text or "").strip()
         return hashlib.sha256(text.encode("utf-8")).hexdigest()[:32] if text else ""
 

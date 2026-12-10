@@ -148,6 +148,38 @@ class SupabaseTest(unittest.TestCase):
         self.assertIn("apply_end=lt.2026-12-02", patch_call["path"])
         self.assertEqual(patch_call["body"], {"status": "closed"})
 
+    def test_expire_programs_also_prunes_sources_of_closed_programs(self):
+        Handler.reply["biz_programs"] = (200, [])
+        self.assertEqual(self.db.expire_programs("2026-12-02"), 0)
+        # 내릴 글이 없어도 정리는 돈다. 007 을 실행하지 않은 DB(404)여도 마감 처리는 실패하지 않는다
+        self.assertEqual([(call["method"], call["path"]) for call in Handler.calls[1:]],
+                         [("POST", "/rest/v1/rpc/biz_prune_program_sources")])
+
+    def test_sources_table(self):
+        # 007 을 실행하지 않은 DB(표 없음 = 404) — 전문이 없는 것으로 본다
+        self.assertEqual(self.db.source_states(), [])
+        self.assertEqual(self.db.sources_by_ids(["bizinfo:A"]), [])
+        # 그 밖의 실패는 그대로 올린다 — 전문이 있는데 발췌로 쓰게 두지 않는다
+        Handler.reply["biz_program_sources"] = (500, {"message": "boom"})
+        with self.assertRaises(SupabaseError):
+            self.db.sources_by_ids(["bizinfo:A"])
+
+        Handler.reply["biz_program_sources"] = (200, [{"program_id": "bizinfo:A", "text": "본문"}])
+        Handler.calls.clear()
+        ids = [f"bizinfo:{index}" for index in range(7)]
+        self.assertEqual(len(self.db.sources_by_ids(ids)), 2)
+        self.assertEqual(len(Handler.calls), 2, "전문은 5건씩 읽는다")
+        self.assertIn("program_id=in.(bizinfo%3A0,", Handler.calls[0]["path"])
+        self.assertIn("select=program_id,attachment_hash,meta", (self.db.source_states(), Handler.calls[-1]["path"])[1])
+
+        Handler.reply["biz_program_sources"] = (201, "")
+        Handler.calls.clear()
+        self.db.upsert_source({"program_id": "bizinfo:A", "text": "본문", "meta": [], "attachment_hash": "h"})
+        body = Handler.calls[0]["body"]
+        self.assertEqual({key: body[key] for key in ("program_id", "text", "attachment_hash")},
+                         {"program_id": "bizinfo:A", "text": "본문", "attachment_hash": "h"})
+        self.assertTrue(body["updated_at"])
+
     def test_expire_programs_dry_run_does_not_patch(self):
         Handler.reply["biz_programs"] = (200, [{"id": "bizinfo:A"}])
         self.assertEqual(self.db.expire_programs("2026-12-02", dry_run=True), 1)

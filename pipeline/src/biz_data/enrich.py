@@ -2,9 +2,11 @@
 
 가드(기업마당 첨부는 수 MB 짜리 HWPX·PDF 가 흔하다):
 
-  * 공고당 파일 수(max_files, 기본 2개) · 파일당 용량(max_file_bytes, 기본 8MB)
+  * 공고당 파일 수(max_files, 기본 12개 — 읽을 수 있는 첨부는 전부) · 파일당 용량(max_file_bytes, 기본 8MB)
   * 파일당 타임아웃(timeout, 기본 30초) · 전체 시간 예산(budget_seconds, 기본 240초)
-  * 저장 글자수(max_chars, 기본 8,000자)
+  * 글자수는 자르지 않는다 — 폭주 방지 상한만 둔다(파일당 attachments.MAX_TEXT_CHARS, 공고당 max_chars).
+    상한에 걸린 파일은 meta 에 `truncated: true`
+  * 읽은(또는 읽으려다 실패한) 파일의 meta 에는 `full: true` · `ok` 가 붙는다 — 옛 한도로 잘린 본문과 구분한다
   * 디스크 캐시(cache_dir) — 같은 파일을 다시 받지 않는다(토큰 만료에도 강함)
 
 첨부 URL 의 downloadToken 은 시간이 지나면 만료된다. 만료되면 공고 상세 페이지를
@@ -36,10 +38,13 @@ USER_AGENT = attachments.USER_AGENT
 # 첨부 예산(시간·트래픽)을 쓰지 않게(2026-12-05).
 SCAN_RETRY_LIMIT = 3
 
+# 공고 하나에서 읽는 첨부 파일 수 상한
+MAX_FILES = 12
+
 
 @dataclass
 class AttachConfig:
-    max_files: int = 2
+    max_files: int = MAX_FILES
     max_file_bytes: int = 8_000_000
     max_chars: int = MAX_ATTACHMENT_CHARS
     timeout: float = 30
@@ -103,12 +108,24 @@ def enrich(
         stats.tried += 1
         texts: list[str] = []
         metas: list[dict] = []
-        for attachment in program.attachments[: config.max_files]:
+        read: set[str] = set()  # 본문을 읽은 문서 이름(확장자 제외)
+        length = 0
+        for attachment in program.attachments:
+            if len(metas) >= config.max_files or length > config.max_chars:
+                break
+            # 같은 문서의 hwp·pdf(이름이 같고 확장자만 다름)는 하나만 읽는다 — 앞의 것을 못 읽었을 때만 다음 것을 받는다
+            stem = Path((attachment.get("name") or "").strip()).stem.lower()
+            if stem and stem in read:
+                continue
             meta = _one(program, attachment, config)
             text = meta.pop("_text", "")
             metas.append(meta)
             if text:
+                read.add(stem)
                 texts.append(f"[{meta.get('name', '첨부')}]\n{text}")
+                length += len(texts[-1]) + (2 if len(texts) > 1 else 0)
+                if length > config.max_chars:
+                    meta["truncated"] = True  # 공고당 상한에 걸려 이 파일(부터)이 잘린다
             if progress:
                 progress(program, meta)
         program.attachment_meta = metas
@@ -171,7 +188,8 @@ def _note_extraction_failure(program: NormalizedProgram) -> None:
 def _one(program: NormalizedProgram, attachment: dict[str, str], config: AttachConfig) -> dict:
     name = (attachment.get("name") or "").strip()
     url = (attachment.get("url") or "").strip()
-    meta: dict[str, object] = {"name": name, "url": url}
+    # full = 옛 한도(8,000자·파일 2개)가 아닌 새 방식으로 처리했다는 표시. 못 읽은 파일도 처리했으면 full 이다(ok=false)
+    meta: dict[str, object] = {"name": name, "url": url, "full": True, "ok": False}
     if not url:
         meta["warning"] = "첨부 URL 이 없습니다."
         return meta
@@ -182,15 +200,19 @@ def _one(program: NormalizedProgram, attachment: dict[str, str], config: AttachC
         return meta
 
     meta["bytes"] = len(data)
-    extraction = attachments.extract_text(name or resolved, data, max_chars=config.max_chars)
+    extraction = attachments.extract_text(name or resolved, data)
     meta["kind"] = attachments.kind_of(name or resolved, data)
     meta["method"] = extraction.method
     meta["chars"] = len(extraction.text)
     meta["tables"] = extraction.tables
     if extraction.warnings:
         meta["warnings"] = extraction.warnings[:4]
+    if extraction.truncated:
+        meta["truncated"] = True
     if extraction.ok:
-        meta["_text"] = extraction.text  # 본문은 attachment_text 로 모으고 meta 에는 남기지 않는다
+        meta["ok"] = True
+        # 본문은 attachment_text 로 모으고 meta 에는 남기지 않는다. NUL 은 뺀다 — Postgres text 가 담지 못해 저장이 통째로 실패한다
+        meta["_text"] = extraction.text.replace("\x00", "")
     else:
         meta["warning"] = (extraction.warnings[0] if extraction.warnings else "텍스트를 찾지 못했습니다.")
     return meta

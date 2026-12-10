@@ -31,7 +31,10 @@
                                                                       │
                                        apply-refined(Secrets 있을 때) ─┴─> Supabase biz_programs ──> lib/programs.ts
                                          새 글은 status='pending'(비공개)   └─> IndexNow (공개된 글의 URL, NEXT_PUBLIC_SITE_URL)
-AI 2차 가공(ai_refine.py) ── 피클: ai-export → pipeline/queue 브랜치 → ai-apply / Claude: MCP refine_next → refine_save
+첨부 전문(자르지 않은 본문) ── collect --sources-out → sources-apply ──> Supabase biz_program_sources (DB 전용 — 스냅샷·biz_programs 에는 발췌 1,500자만)
+                          └─ 예전 글은 source-refill 이 하루 조금씩 다시 받아 채운다(출처 API 는 부르지 않는다)
+AI 2차 가공(ai_refine.py) ── 피클: ai-export → pipeline/queue 브랜치 → ai-apply / Claude: MCP refine_next → refine_source → refine_save
+                          └─> 전문을 조각으로 끝까지 읽고 확인표(receipts)를 돌려준 글만 반영한다
                           └─> 검사 통과한 글만 공개(status=공고 상태) ──> 다음 collect 의 ai-snapshot 이 programs.json 에 넣는다
 정책자금 금리표(분기 1회 수동) ──> web/data/calc-rules.json ──> biz_calc_rules ──> /funds · /me · /calculator · /compare
 ```
@@ -56,12 +59,13 @@ AI 2차 가공(ai_refine.py) ── 피클: ai-export → pipeline/queue 브랜�
 |---|---|
 | `attachments.py` | 형식 판별·내려받기 가드·HWPX/HWPML/PDF 추출(복지알리미와 같은 파일 — 고칠 때 양쪽 맞춤) |
 | `hwp5.py` | HWP5(OLE) 레코드 파서 — 본문과 **표 셀**을 행 단위로 펼친다 |
-| `enrich.py` | 공고당 파일 수·용량·시간 예산·캐시, 실패는 경고로 |
+| `enrich.py` | 읽을 수 있는 첨부를 전부(공고당 12개·자르지 않음 — 폭주 방지 상한만)·용량·시간 예산·캐시, 실패는 경고로. meta 에 `full`·`ok` |
+| `source.py` | 공고문 전문을 조각(15,000자)으로 나누기·확인표(receipt)·전문 표시(`is_full`) — 모아 시리즈 공통 |
 | `refine.py` | 한도·금리·제외·서류·함정 TOP3·해설(규칙 기반, `missing` 표시) |
 | `reviews.py` | 웹 후기 규격(1인칭·1후기=1글·700자·headline 50자)·후기 게시판 글 맞추기(`docs/refine-rules.md` 7항) |
 | `pipeline.py` | `collect` → `export-pending` → `refine` → `merge-refined` / `apply-refined` (새 글은 `pending`) |
-| `ai_refine.py` | AI 2차 가공 코어 — `queue`(가공할 글·규칙·초안) · `apply`(검사·반영·공개) · `snapshot`(공개 스냅샷 맞추기) |
-| `mcp_server.py` | MCP 도구 `refine_next`·`refine_save` — `ai_refine` 만 부른다 |
+| `ai_refine.py` | AI 2차 가공 코어 — `queue`(가공할 글·규칙·초안·원문 조각, 글자 수 예산) · `source_part` · `apply`(확인표·검사·반영·공개) · `refill`(전문 다시 채우기) · `snapshot`(공개 스냅샷 맞추기) |
+| `mcp_server.py` | MCP 도구 `refine_next`·`refine_source`·`refine_save` — `ai_refine` 만 부른다 |
 | `collect_guard.py` | 하루 한 번만 수집 — 오늘(KST) 이미 정상 수집한 출처는 건너뛴다(상태: 첨부 캐시 폴더 `.collect-state.json`, `--force` 로 넘김) |
 | `supabase.py` | RPC 2개 + 대기열 뷰 읽기(service_role 전용) |
 

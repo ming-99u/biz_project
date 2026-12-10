@@ -22,6 +22,10 @@ on:
         description: "반영할 최대 건수"
         required: false
         default: "200"
+      budget_chars:
+        description: "AI 가공 대기열 한 묶음의 원문 글자 수 (비우면 변수 AI_BUDGET_CHARS, 없으면 300000)"
+        required: false
+        default: ""
 
 concurrency:
   group: apply-refined
@@ -96,5 +100,8 @@ jobs:
           QUEUE_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          python -m biz_data ai-export --limit 20 --out "$RUNNER_TEMP/pending_refine.json"
+          # 한 묶음은 원문 글자 수 예산만큼만 담는다(긴 공고는 한 건만) — 줄이려면 저장소 변수 AI_BUDGET_CHARS
+          python -m biz_data ai-export --limit 20 \
+            --budget-chars "${{ github.event.inputs.budget_chars || vars.AI_BUDGET_CHARS || '300000' }}" \
+            --out "$RUNNER_TEMP/pending_refine.json"
           ../tools/queue/queue.sh put pending_refine.json "$RUNNER_TEMP/pending_refine.json" "chore(queue): AI 가공 대기열 갱신"

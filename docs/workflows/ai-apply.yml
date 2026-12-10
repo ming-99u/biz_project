@@ -3,6 +3,8 @@ name: AI 2차 가공 반영 (피클 결과 → 공개)
 # 피클이 pipeline/queue 브랜치에 올린 refined_ready.json 을 검사·반영한다. 통과한 새 공고만 공개된다.
 # Claude 가 MCP(refine_save)로 저장할 때와 같은 함수(ai_refine.apply)가 돈다 — docs/ai-refine.md
 #
+# 반영한 뒤에는 다음 묶음을 바로 내보낸다 — 대기열은 글자 수 예산만큼씩 나오므로, 피클이 이어서 받아 간다.
+#
 # 트리거: ① 피클이 올린 뒤 보내는 repository_dispatch(refined-ready)  ② 손으로  ③ 매일 09:30 KST 안전망
 on:
   repository_dispatch:
@@ -99,3 +101,18 @@ jobs:
       - name: 처리한 결과 파일 비우기
         if: steps.apply.outcome == 'success'
         run: tools/queue/queue.sh clear "$RUNNER_TEMP/refined_ready.json"
+
+      # 반영된 글은 대기열에서 빠진다 — 남은 글로 다음 묶음을 바로 만든다(하루 한 번 수집 때만 나오면 리필이 못 돈다)
+      - name: 다음 묶음 내보내기 (pipeline/queue 브랜치)
+        if: always() && steps.fetch.outputs.items != '0'
+        working-directory: pipeline
+        env:
+          PYTHONPATH: src
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          python -m biz_data ai-export --limit 20 \
+            --budget-chars "${{ vars.AI_BUDGET_CHARS || '300000' }}" \
+            --out "$RUNNER_TEMP/pending_refine.json"
+          ../tools/queue/queue.sh put pending_refine.json "$RUNNER_TEMP/pending_refine.json" "chore(queue): AI 가공 대기열 갱신"
