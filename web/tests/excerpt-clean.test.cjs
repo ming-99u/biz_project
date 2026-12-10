@@ -62,6 +62,21 @@ assert.ok(!cleaned.some((q) => q.includes("청년창업자 모집 공고청년�
 assert.ok(!cleaned.some((q) => q.includes("공고 제 호")), "게시 번호 머리줄은 뺄다");
 assert.equal(cleaned.length, 2, "남는 문장 두 줄만 보여 준다");
 
+// ── 발췌: 공고문 머리말·깨진 글자 (2026-12-10 라이브 128274) ────────
+const noisy = [
+  "제 목 아랍에미리트 두바이 가구 판로확대 수출컨소시엄 한국관 참여기업 모집의 건 2027 「 」",
+  "귀 사의 무궁한 발전을 기원합니다1. .",
+  "2. 우리 연합회는 국내 가구 관련 중소기업의 해외 마케팅 활동을 지원하고자 한국관을 구성합니다.",
+  "구 인 테리어 ß¶ 로 마감된 부스는 사전 협의가 필요합니다.",
+  "「 」",
+].join("\n");
+const noiseCleaned = programs.excerpt(withText(noisy, "2027 두바이 가구 한국관 참여기업 모집"), 4);
+assert.ok(!noiseCleaned.some((q) => q.startsWith("제 목")), "문서 머리표(제 목) 줄은 뺀다");
+assert.ok(!noiseCleaned.some((q) => q.includes("기원합니다")), "인사말(기원합니다) 줄은 뺀다");
+assert.ok(!noiseCleaned.some((q) => q.includes("ß¶")), "한글 인코딩이 깨진 줄은 뺀다");
+assert.ok(!noiseCleaned.some((q) => /^[\s「」]+$/.test(q)), "빈 인용부호만 남은 줄은 뺀다");
+assert.equal(noiseCleaned.length, 1, "남는 문장 한 줄");
+
 // ── 해설 리스트: ž 로 나뉜 항목·머리 기호·빠진 번호 ───────────────
 const exclusions = text.cleanGuideList([
   "ž 출발국이 한국이아닌해외국가간(해외→해외)운송일 경우 ž 운임청구서(INVOICE)상세내역이확인되지않는경우",
@@ -95,5 +110,28 @@ assert.equal(
 );
 // 기간이 적혀 있으면 날짜가 이긴다
 assert.equal(filter.statusOf({ name: "상시 모집 공고", apply_start: null, apply_end: "2026-12-20" }, "2026-12-05"), "open");
+
+// ── '확인 필요' 판정 (2026-12-10 127845·127749) ─────────────────
+assert.equal(
+  programs.needsNoticeCheck({ limit_text: "", apply_start: null, apply_end: null }),
+  true,
+  "금액·기간·서류가 다 비면 공고문을 봐야 하는 공고다",
+);
+assert.equal(
+  programs.needsNoticeCheck({ limit_text: "", apply_start: "2026-12-04", apply_end: "2026-12-18" }),
+  false,
+  "기간이 있으면 확인 필요가 아니다",
+);
+assert.equal(
+  programs.needsNoticeCheck({ limit_text: "1,000만원", apply_start: null, apply_end: null }),
+  false,
+  "금액이 있으면 확인 필요가 아니다",
+);
+// 재수집에서 첨부가 채워져 해설이 생기면 자동으로 사라진다(B1-c)
+assert.equal(
+  programs.needsNoticeCheck({ limit_text: "", apply_start: null, apply_end: null, guide: { documents: ["사업자등록증"] } }),
+  false,
+  "서류가 뽑히면 확인 필요가 아니다",
+);
 
 console.log("excerpt-clean.test 통과");

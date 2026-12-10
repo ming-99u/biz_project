@@ -98,6 +98,14 @@ _PER_UNIT_RATE = re.compile(
 _TOTAL_SCALE = re.compile(
     r"총\s*사업비|총\s*사업\s*규모|총\s*규모|총\s*액|조\s*성|운\s*용|융자\s*규\s*모|융자\s*금\s*액|지원\s*규\s*모|자금\s*규\s*모|사업\s*규\s*모|예산(?:\s*규\s*모)?"
 )
+# 금액 바로 앞에 붙으면 '받는 돈'이 아닌 말 — 비용·분담금 (2026-12-10 라이브).
+#   삼척 "월 사무관리비 50만원"(실제 지원 1,000만원) · 경남 "기업부담금 167만원"(월 120만원 지원)
+#   · 하동 "총사업비 140억원"(실제 기업당 6억원) 이 '지원 금액'으로 나갔다.
+# 28자 창으로 보면 같은 문장의 다른 금액까지 걸러 내므로, 숫자 앞 14자만 본다.
+_COST_LABEL = re.compile(
+    r"(?:기업\s*부담금|자기\s*부담금|참가\s*부담금|사업\s*부담금|부담금|자부담|사무\s*관리비|관리비|"
+    r"운영비|임차료|수수료|사업비|예산)\s*$"
+)
 
 _PHONE = re.compile(r"\d{2,4}\s?[-–~]\s?\d{3,4}\s?[-–~]\s?\d{4}")
 _SIGNATURE = re.compile(
@@ -487,6 +495,10 @@ def _pick_limit(sections, lines: list[str], evidence: list[str]) -> str:
             window = line[max(0, match.start() - 28):match.end() + 10]
             per_unit = bool(_PER_UNIT.search(window))
             total_scale = bool(_TOTAL_SCALE.search(window))
+            # 바로 앞이 비용·분담금 이름이면 한도가 아니다 — "기업부담금 167만원", "월 사무관리비 50만원"
+            prefix_text = line[max(0, match.start(1) - 14):match.start(1)]
+            if _COST_LABEL.search(prefix_text.rstrip(" :：\t")):
+                continue
             # 단가(1인당·건당)는 한도가 아니다 — 기업당 한도가 함께 적혀 있을 때만 그 값을 쓴다
             if _PER_UNIT_RATE.search(window) and not per_unit:
                 continue

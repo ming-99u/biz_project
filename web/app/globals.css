@@ -272,19 +272,33 @@ button, [role="button"] { cursor: pointer; }
 .brand-mark span { position: absolute; width: 6px; height: 6px; background: #A9C2E8; border: 2px solid white; border-radius: 50%; right: -2px; top: -2px; }
 
 .mobile-nav { display: none; }
+/* 더보기 패널 — 휴대폰 하단 메뉴의 '더보기'로 열리는 나머지 메뉴 (2026-12-10) */
+.mobile-more { display: none; }
 @media (max-width: 767px) {
   .mobile-nav {
     display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
     background: #fffffffa; border-top: 1px solid var(--border);
     justify-content: space-around; padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
   }
-  .mobile-nav a {
+  .mobile-nav a, .mobile-nav button {
     display: flex; flex-direction: column; align-items: center; gap: 3px;
     font-size: 12px; color: var(--text-subtle); min-width: 0; flex: 1 1 0;
+    background: none; border: 0; padding: 0; font-family: inherit;
   }
   /* 하단 메뉴 아이콘 — 글자 기호 대신 선 아이콘(SVG)이라 칸 폭이 좁아도 잘리지 않게 */
-  .mobile-nav a > svg { flex: 0 0 auto; width: 22px; height: 22px; }
+  .mobile-nav a > svg, .mobile-nav button > svg { flex: 0 0 auto; width: 22px; height: 22px; }
   .mobile-nav a[aria-current] { color: var(--accent); font-weight: 700; }
+  /* 더보기 패널은 하단 메뉴 바로 위에 붙는다 — 배경을 눌러도 닫히도록 화면 폭을 다 쓴다 */
+  .mobile-more {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 39;
+    padding: 10px 12px; background: white; border-top: 1px solid var(--border);
+  }
+  .mobile-more a {
+    display: block; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 13.5px; font-weight: 600; color: var(--text);
+  }
+  .mobile-more a[aria-current] { color: var(--accent); border-color: var(--accent-border); background: var(--accent-soft); }
   body { padding-bottom: 64px; }
 }
 

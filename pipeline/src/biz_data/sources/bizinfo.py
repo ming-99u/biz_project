@@ -83,6 +83,8 @@ class Bizinfo:
         attachment_name = n.clean(item.get("printFileNm"))
         attachment_url = n.clean(item.get("printFlpthNm"))
         attachments = [{"name": attachment_name, "url": attachment_url}] if attachment_name and attachment_url else []
+        # 지역 — 제목 표시([경북])·소관 광역자치단체를 해시태그보다 먼저 본다(2026-12-09)
+        region = n.region_for_notice(name, provider, tags)
         return NormalizedProgram(
             source=self.name,
             source_id=n.clean(item.get("pblancId")),
@@ -91,7 +93,7 @@ class Bizinfo:
             category=category,
             subcategory=n.clean(item.get("pldirSportRealmMlsfcCodeNm")),
             # 지역 — 제목 표시([경북])·소관 광역자치단체를 해시태그보다 먼저 본다(2026-12-09)
-            region=n.region_for_notice(name, provider, tags),
+            region=region,
             provider=provider,
             agency=n.clean(item.get("excInsttNm")),
             contact=n.clean(item.get("refrncNm")),
@@ -103,7 +105,7 @@ class Bizinfo:
             apply_end=end,
             status=n.recruit_status(start, end),
             views=n.views(item.get("inqireCo")),
-            hashtags=tags,
+            hashtags=n.tidy_hashtags(tags, region),
             attachments=attachments,
             updated_at=n.clean(item.get("updtPnttm")) or None,
             extra={

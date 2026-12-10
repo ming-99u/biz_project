@@ -126,6 +126,11 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const guide = guideOf(program);
   const reviews = reviewsOf(guide);
   const limit = limitAmount(filled(guide?.limit_text, program.limit_text));
+  // 금액·기간을 못 뽑은 공고 — 빈 칸에 '공고 확인'을 써 넣는 대신 '공고문 확인 필요'로 안내한다 (2026-12-10)
+  const hasAmount = Boolean(filled(guide?.limit_text, program.limit_text));
+  const hasPeriod = Boolean(program.apply_start || program.apply_end);
+  const needsNotice = !hasAmount && !hasPeriod;
+  const periodLabel = program.apply_start && program.apply_end && program.apply_start !== program.apply_end ? "신청 기간" : "신청 마감";
   const forms = formsOf(guide, list(program.attachments));
   // 이 공고가 융자라면 첫 화면에서 월 상환액을 미리 보여 준다(보조금·바우처 공고에는 붙이지 않는다)
   const calcRules = await loadCalcRules();
@@ -317,19 +322,25 @@ export default async function ProgramDetailPage({ params }: PageProps) {
                   {guide?.targets?.[0] || program.target || "공고문 확인"}
                 </dd>
               </div>
+              {hasAmount ? (
+                <div className="stat-card">
+                  <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 금액</dt>
+                  <dd className="text-[14px] font-extrabold leading-snug">{filled(guide?.limit_text, program.limit_text)}</dd>
+                </div>
+              ) : null}
               <div className="stat-card">
-                <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 금액</dt>
-                <dd className="text-[14px] font-extrabold leading-snug">
-                  {filled(guide?.limit_text, program.limit_text) || "공고 확인"}
-                </dd>
-              </div>
-              <div className="stat-card">
-                <dt className="text-[12px] font-bold text-[var(--text-subtle)]">신청 마감</dt>
+                <dt className="text-[12px] font-bold text-[var(--text-subtle)]">{periodLabel}</dt>
                 <dd className="text-[14px] font-extrabold leading-snug">
                   <DeadlineFact applyStart={program.apply_start} applyEnd={program.apply_end} status={program.status} today={today} />
                 </dd>
               </div>
             </dl>
+            {needsNotice ? (
+              // 금액·기간을 공고문에서 못 뽑은 글 — '공고 확인'만 남기지 말고 무엇을 봐야 하는지 알려 준다
+              <p className="mt-2.5 rounded-[10px] bg-[var(--surface-subtle)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+                이 공고는 지원 금액과 신청 기간을 첨부 공고문에서 확인해야 합니다. 아래 공고문 원문·서식에서 직접 확인하세요.
+              </p>
+            ) : null}
             {guide?.rate_text ? (
               <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">금리 {guide.rate_text}</p>
             ) : null}

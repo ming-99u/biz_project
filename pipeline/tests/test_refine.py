@@ -579,3 +579,35 @@ class DocumentNoiseTest(unittest.TestCase):
         self.assertNotIn("구비서류", joined)
         self.assertNotIn("융자일로부터", joined)
         self.assertNotIn("법인등록번호", joined)
+
+
+class CostLabelLimitTest(unittest.TestCase):
+    """비용·분담금·총사업비를 지원 한도로 올리지 않는다 (2026-12-10 통합 점검).
+
+    라이브: 삼척 '월 사무관리비 50만원'(실제 1,000만원), 경남 '기업부담금 167만원'(월 120만원),
+    하동 '총사업비 140억원'(실제 기업당 6억원)이 카드의 '지원 금액'으로 나갔다.
+    """
+
+    def test_monthly_admin_cost_is_not_a_limit(self):
+        notice = (
+            "지원내용\n"
+            "○ 월 사무관리비 50만원, 지원금은 기업당 최대 1,000만원\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "1,000만원")
+
+    def test_company_share_is_not_a_limit(self):
+        notice = "지원내용\n○ 기업부담금 167만원, 지원금은 월 120만원\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "120만원")
+
+    def test_total_project_cost_is_not_a_limit(self):
+        notice = "지원내용\n○ 총사업비 140억원, 기업당 지원 한도 6억원\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "6억원")
+
+    def test_cost_only_line_leaves_limit_empty(self):
+        # 한도가 없으면 '공고 확인'으로 비워 두는 것이 맞다 — 비용을 한도로 쓰지 않는다
+        notice = "사업개요\n○ 월 사무관리비 50만원\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "")

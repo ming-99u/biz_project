@@ -264,3 +264,25 @@ class DoubleNumberAndRepeatTest(unittest.TestCase):
             "참여기업 모집 공고(3차)",
         )
         self.assertEqual(n.tidy_notice("사업자등록증사업자등록증"), "사업자등록증")
+
+
+class TidyHashtagsTest(unittest.TestCase):
+    """키워드는 8개까지만, 전국 공고에서는 지역 태그를 뺀다 (2026-12-10 `128274` 등)."""
+
+    ALL_REGIONS = ["서울", "부산", "대구", "인천", "전남광주", "대전", "울산", "세종",
+                   "경기", "강원", "충북", "충남", "전북", "경북", "경남", "제주"]
+
+    def test_national_notice_drops_region_tags(self):
+        tags = ["경영"] + self.ALL_REGIONS + ["상가임대차", "퇴직금", "현장상담", "소상공인"]
+        tidied = n.tidy_hashtags(tags, "전국")
+        self.assertLessEqual(len(tidied), n.HASHTAG_LIMIT)
+        for region in self.ALL_REGIONS:
+            self.assertNotIn(region, tidied)
+
+    def test_local_notice_keeps_one_region_tag(self):
+        tidied = n.tidy_hashtags(["금융", "강원", "강원특별자치도", "산재보험", "고용보험"], "강원")
+        self.assertEqual(tidied.count("강원"), 1)
+        self.assertNotIn("강원특별자치도", tidied)
+
+    def test_duplicates_are_removed_in_order(self):
+        self.assertEqual(n.tidy_hashtags(["창업", "경기", "청년", "경기", " 창업 "], "경기"), ["창업", "경기", "청년"])

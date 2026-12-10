@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -22,8 +23,15 @@ import { scrollToTop } from "@/lib/scroll";
  *    줄바꿈을 막아(whitespace-nowrap) 320px 폭에서도 헤더 한 줄에 들어가게 했다.
  *    자리가 모자라면 사이트 이름만 줄어들고 버튼은 그대로 남는다(로고에 min-w-0, 이름에 truncate).
  */
+/**
+ * 휴대폰 하단 메뉴 — 8개를 다 늘어놓으면 390px 에서 9~10칸·10~11px 이 되어 손가락으로 누르기 어렵다(2026-12-10 점검).
+ * 자금·신청·공고·비교 네 칸만 남기고 나머지(상환·대환·진단·후기)는 `더보기` 패널로 접는다.
+ */
+const MOBILE_TABS = ["/funds", "/open", "/programs", "/compare"];
+
 export default function NavBar() {
   const pathname = usePathname() || "/";
+  const [moreOpen, setMoreOpen] = useState(false);
   const { data: session, status } = useSession();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const isCurrent = (href: string) => pathname === href;
@@ -89,8 +97,18 @@ export default function NavBar() {
         </div>
       </header>
 
+      {moreOpen ? (
+        <div className="mobile-more" role="menu" aria-label="더보기 메뉴">
+          {NAV_ITEMS.filter((item) => !MOBILE_TABS.includes(item.href)).map((item) => (
+            <Link key={item.href} href={item.href} role="menuitem" aria-current={isActive(item.href) ? "page" : undefined} onClick={() => setMoreOpen(false)}>
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      ) : null}
+
       <nav aria-label="휴대폰 메뉴" className="mobile-nav">
-        {NAV_ITEMS.map((item) => (
+        {NAV_ITEMS.filter((item) => MOBILE_TABS.includes(item.href)).map((item) => (
           <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined} onClick={onTabClick(item.href)} aria-label={item.label}>
             {/* 글자 기호(₩ ↺ ⇄ ✓ ✓ ☰ ✎) 대신 선 아이콘 — 다른 세 사이트와 같은 모양 (2026-12-04) */}
             <svg
@@ -109,6 +127,17 @@ export default function NavBar() {
             {item.short}
           </Link>
         ))}
+        <button
+          type="button"
+          aria-expanded={moreOpen}
+          aria-label="메뉴 더보기"
+          onClick={() => setMoreOpen((open) => !open)}
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+          더보기
+        </button>
       </nav>
     </>
   );
