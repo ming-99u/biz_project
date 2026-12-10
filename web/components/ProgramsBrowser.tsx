@@ -49,6 +49,8 @@ export interface ProgramCardItem extends FilterableProgram {
   limit_text: string;
   /** 공고문 정리(첨부에서 뽑은 서류·조건)가 있는지 — 한도 문구가 없을 때 대신 보여 준다 */
   hasDocuments: boolean;
+  /** 금액도 기간도 문서도 못 뽑은 공고 — '확인 필요' 배지 (2026-12-10) */
+  needsCheck?: boolean;
 }
 
 function statusBadge(program: ProgramCardItem, today: string) {
@@ -274,6 +276,8 @@ export default function ProgramsBrowser({
                     <span className="badge badge-muted">한도 {program.limit_text}</span>
                   ) : program.hasDocuments ? (
                     <span className="badge badge-muted">공고문 정리</span>
+                  ) : program.needsCheck ? (
+                    <span className="badge badge-warn">확인 필요</span>
                   ) : null}
                   <span className="break-keep text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
                   <span className="ml-auto text-[12px] text-[var(--text-subtle)]">조회 {program.views.toLocaleString("ko-KR")}</span>

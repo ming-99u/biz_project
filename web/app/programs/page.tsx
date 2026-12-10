@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { facets, getPrograms, isExpired, todayKst } from "@/lib/programs";
+import { facets, getPrograms, isExpired, needsNoticeCheck, todayKst } from "@/lib/programs";
 import ProgramsBrowser, { type ProgramCardItem } from "@/components/ProgramsBrowser";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -53,6 +53,8 @@ export default async function ProgramsPage() {
     updated_at: program.updated_at,
     limit_text: program.limit_text || program.guide?.limit_text || "",
     hasDocuments: Boolean(program.documents?.length || program.guide?.documents?.length),
+    // 금액·기간·문서를 못 뽑은 공고 — 카드에 '확인 필요' (2026-12-10)
+    needsCheck: needsNoticeCheck(program),
   }));
   const { categories, regions } = facets(items);
 

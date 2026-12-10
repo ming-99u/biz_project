@@ -30,6 +30,8 @@ export interface OpenHubItem extends FilterableProgram {
   views: number;
   limit_text: string;
   hasDocuments: boolean;
+  /** 금액도 기간도 문서도 못 뽑은 공고 — 카드에 '확인 필요' 배지를 단다 (2026-12-10) */
+  needsCheck?: boolean;
 }
 
 function badgeClass(status: ReturnType<typeof statusOf>): string {
@@ -52,6 +54,9 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
             <span className="badge badge-muted">한도 {program.limit_text}</span>
           ) : program.hasDocuments ? (
             <span className="badge badge-muted">공고문 정리</span>
+          ) : program.needsCheck ? (
+            // 금액·기간을 못 뽑은 공고 — 숫자가 없는데 카드에 아무 표시도 없으면 빈 칸을 보게 된다
+            <span className="badge badge-warn">확인 필요</span>
           ) : null}
           <span className="break-keep text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
           <span className="ml-auto text-[12px] text-[var(--text-subtle)]">조회 {(program.views ?? 0).toLocaleString("ko-KR")}</span>

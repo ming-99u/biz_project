@@ -306,6 +306,26 @@ export function updatedOn(
   return dates.length ? dates[dates.length - 1] : null;
 }
 
+/**
+ * 공고문을 직접 봐야 하는 공고인가 — 금액도 기간도 못 뽑은 글 (2026-12-10).
+ *
+ * 라이브 사례(127845·127749): 첨부가 0바이트로 내려와 `지원 금액`이 문자 그대로 '공고 확인',
+ * 마감이 '기간 확인'인 채 공개됐다. 목록 카드에는 '확인 필요' 배지를 달아, 숫자를 보러 들어온
+ * 사람이 빈 칸만 보는 일을 줄인다. **재수집에서 금액·기간이 채워지면 자동으로 사라진다** —
+ * 값이 아니라 저장된 공고 데이터로 판단하기 때문이다(B1-c).
+ */
+export function needsNoticeCheck(
+  program: Pick<Program, "limit_text" | "apply_start" | "apply_end"> & {
+    guide?: ProgramGuide | null;
+    documents?: string[];
+  },
+): boolean {
+  const amount = (program.guide?.limit_text || program.limit_text || "").trim();
+  const hasPeriod = Boolean(program.apply_start || program.apply_end);
+  const hasDocs = Boolean(program.documents?.length || program.guide?.documents?.length);
+  return !amount && !hasPeriod && !hasDocs;
+}
+
 /** 첨부에서 뽑은 발췌 — 문단 단위로 잘라 화면에 보여 준다 */
 export function excerpt(program: Program, limit = 3): string[] {
   const text = (program.attachment_text || "").trim();
@@ -322,6 +342,8 @@ export function excerpt(program: Program, limit = 3): string[] {
     .filter((line) => line.length >= 20)
     // HWP 표를 글자로 풀면 같은 어구·숫자가 여러 번 이어 붙는다 — 문장이 아니므로 뺀다(2026-12-09)
     .filter((line) => !looksLikeTableJunk(line))
+    // 공고문 머리말·깨진 글자 — `제 목 … 「 」`, `기원합니다1. .`, `구 인ß¶ 테리어` (2026-12-10 128274)
+    .filter((line) => !isNoticeNoise(line))
     // 제목과 같은 줄·제목으로 시작하는 머리말은 본문이 아니다
     .filter((line) => {
       const compact = line.replace(/\s+/g, "");
@@ -362,7 +384,27 @@ function looksLikeTableJunk(line: string): boolean {
   return false;
 }
 
-/** 파일명 머리 한 줄 — 대괄호 1~2겹 · 확장자 포함 */
+/**
+ * 공고문 PDF/HWP 머리말·깨진 글자인가 — 발췌에 남기면 글이 깨졌다고 느끼게 된다(2026-12-10).
+ *
+ * 라이브 사례(128274): 첫 줄이 `제 목 아랍에미리트 두바이 가구 … 2027 「 」`, 다음 줄이
+ * `귀 사의 무궁한 발전을 기원합니다1. .`, 본문 중간에 `구 인ß¶ 테리어`(한글 인코딩이 깨진 조각).
+ */
+function isNoticeNoise(line: string): boolean {
+  const text = line.trim();
+  if (!text) return true;
+  // 문서 머리표 — `제 목`, `제목`, `문서번호`, `시행일자` 로 시작하는 줄
+  if (/^(?:제\s*목|제목|문서\s*번호|시행\s*일자|접수\s*번호)\s*[:：]?/.test(text)) return true;
+  // 인사말·서식 문구
+  if (/기원합니다|무궁한\s*발전을|아래와\s*같이\s*공고(?:합니다|하오니)/.test(text)) return true;
+  // 빈 인용부호만 남은 줄 — `「 」`
+  if (/^[\s「」『』\[\]()<>·ㆍ,.\-ー~]*$/.test(text)) return true;
+  // 한글 인코딩이 깨진 조각 — 라틴 보충문자(ß ¶ Ã Â)가 한글 문장에 섞인 줄
+  if (/[\u00A0-\u00FF]/.test(text) && /[가-힣]/.test(text)) return true;
+  if (/[\uFFFD]/.test(text)) return true;
+  return false;
+}
+
 const FILE_HEAD = /^\[{1,2}[^\n]{0,100}\.(hwp|hwpx|pdf|docx?|xlsx?|pptx?)\]{1,2}$/i;
 
 export async function getProgram(id: string): Promise<Program | undefined> {
