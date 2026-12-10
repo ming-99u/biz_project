@@ -323,6 +323,46 @@ def split_hashtags(value: object) -> list[str]:
     return [tag.strip() for tag in re.split(r"[,\n]", raw) if tag.strip()]
 
 
+# 키워드는 8개까지만 — 기업마당 원문은 전국 공고에 지역 17개를 다 붙이고 낱말까지 더해 35개가 된다.
+# 카드 아래 키워드로는 정보가 아니라 소음이라(2026-12-10 `128274` 등) 지역 태그는 따로 다룬다.
+HASHTAG_LIMIT = 8
+
+
+def tidy_hashtags(tags: Iterable[str], region: str = "") -> list[str]:
+    """공개 키워드 — 지역 태그를 정리하고 중복을 빼 8개로 줄인다 (2026-12-10).
+
+    * 전국 공고이거나 시도 태그가 8곳 이상이면 지역 태그는 모두 버린다(지역은 `region` 칸이 말한다).
+    * 한 지역 공고면 그 지역 태그는 남긴다 — 목록에서 지역으로 찾을 때 도움이 된다.
+    * 같은 낱말(공백·대소문자 무시)은 한 번만, 순서는 원문 그대로.
+    """
+    region_tags = [tag for tag in tags if sido_of(tag)]
+    distinct = {sido_of(tag) for tag in region_tags}
+    drop_regions = region == "전국" or len(distinct) >= 8
+    out: list[str] = []
+    seen: set[str] = set()
+    seen_regions: set[str] = set()
+    for tag in tags:
+        clean_tag = clean(tag)
+        if not clean_tag:
+            continue
+        tag_region = sido_of(clean_tag)
+        if drop_regions and tag_region:
+            continue
+        if tag_region:
+            # `강원`·`강원특별자치도` 처럼 같은 지역을 두 번 붙이지 않는다
+            if tag_region in seen_regions:
+                continue
+            seen_regions.add(tag_region)
+        key = clean_tag.replace(" ", "").lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(clean_tag)
+        if len(out) >= HASHTAG_LIMIT:
+            break
+    return out
+
+
 # ── 지역: 제목·소관기관이 해시태그보다 정확하다 ───────────────────
 # 기업마당 원문은 지역 태그(hashtags)가 실제 대상 지역과 어긋나는 일이 있다(2026-12-09 라이브).
 #   127153 [경북] 김천시 공고 — 태그 #전북 · 소관기관 "전북특별자치도"(원문 등록 실수)
