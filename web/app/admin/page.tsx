@@ -155,6 +155,7 @@ export default async function AdminHome() {
                 <Row label="마감임박" hint="7일 이내" value={fmt(o.programs.soon)} href="/programs?status=soon" />
                 <Row label="마감" value={fmt(o.programs.closed)} href="/programs?status=closed" />
                 <Row label="상시 접수" hint="이름·본문에 상시 모집" value={fmt(o.programs.always)} href="/programs?status=always" />
+                <Row label="선착순" hint="예산 소진 시까지 마감" value={fmt(o.programs.firstcome)} href="/programs?status=firstcome" />
                 <Row label="기간 확인" hint="마감일 없음" value={fmt(o.programs.unknown)} href="/programs?status=unknown" />
                 <Row label="첨부 있음" value={fmt(o.programs.withAttachment)} />
                 <Row label="첨부 본문 파싱" value={fmt(o.attachmentText)} />

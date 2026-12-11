@@ -23,6 +23,7 @@ import {
   daysLeftLabel,
   type FilterableProgram,
 } from "@/lib/program-filter";
+import { limitBadge } from "@/lib/fact-labels";
 
 /** 카드가 그리는 값 — ProgramCardItem 과 같은 모양(허브는 카드 필드를 그대로 받는다) */
 export interface OpenHubItem extends FilterableProgram {
@@ -50,8 +51,9 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={`badge ${badgeClass(status)}`}>{deadlineBadgeText(status, left)}</span>
           <span className="badge badge-muted">{program.category || "분야"}</span>
-          {program.limit_text ? (
-            <span className="badge badge-muted">한도 {program.limit_text}</span>
+          {limitBadge(program.limit_text) ? (
+            // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
+            <span className="badge badge-muted">{limitBadge(program.limit_text)}</span>
           ) : program.hasDocuments ? (
             <span className="badge badge-muted">공고문 정리</span>
           ) : program.needsCheck ? (
@@ -68,7 +70,7 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
         </p>
         <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.summary}</p>
         <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--text-subtle)]">
-          {periodText(program)}
+          {periodText(program, status)}
           {status === "soon" && left !== null ? ` · ${daysLeftLabel(left)}` : ""}
         </p>
       </Link>
@@ -146,8 +148,10 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
     const open = sortPrograms(live.filter((program) => statusOf(program, day) === "open"), "deadline");
     // '상시 접수'(이름·본문에 상시 모집·상시 공고)와 '기간 확인'(기간 표기가 아예 없음)을 나눈다 (2026-12-05)
     const always = sortPrograms(live.filter((program) => statusOf(program, day) === "always"), "deadline");
+    // 선착순·예산 소진 시까지 — 마감 압박을 배지로 먼저 보여 준다(2026-12-11)
+    const firstcome = sortPrograms(live.filter((program) => statusOf(program, day) === "firstcome"), "deadline");
     const unknown = sortPrograms(live.filter((program) => statusOf(program, day) === "unknown"), "deadline");
-    return { soon, open, always, unknown, total: live.length };
+    return { soon, open, firstcome, always, unknown, total: live.length };
   }, [items, day]);
 
   return (
@@ -156,6 +160,7 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
         지금 신청할 수 있는 공고 <strong className="figure-inline">{groups.total}</strong>건
         {" · "}마감임박 <strong className="figure-inline">{groups.soon.length}</strong>건
         {" · "}접수 중 <strong className="figure-inline">{groups.open.length}</strong>건
+        {" · "}선착순 <strong className="figure-inline">{groups.firstcome.length}</strong>건
         {" · "}상시 접수 <strong className="figure-inline">{groups.always.length}</strong>건
         {" · "}기간 확인 <strong className="figure-inline">{groups.unknown.length}</strong>건
       </p>
@@ -177,6 +182,15 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
         day={day}
         moreHref="/programs?status=open"
         moreLabel="접수 중 공고 전체 →"
+      />
+      <Group
+        id="open-firstcome"
+        title="선착순 — 예산 소진 시까지"
+        hint="마감일은 없지만 공고문이 '선착순'·'예산 소진 시 마감'이라고 적은 공고입니다. 오늘이 늦을 수 있으니 서류를 갖춘 뒤 바로 접수하세요."
+        rows={groups.firstcome}
+        day={day}
+        moreHref="/programs?status=firstcome"
+        moreLabel="선착순 공고 전체 →"
       />
       <Group
         id="open-always"

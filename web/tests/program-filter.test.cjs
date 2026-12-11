@@ -102,3 +102,26 @@ assert.equal(
 );
 assert.equal(filter.statusOf({ apply_start: "2026-10-21", apply_end: null, status: "unknown" }, TODAY), "open");
 console.log("program-filter: always status ok");
+
+// ── 선착순·예산 소진 시까지 (2026-12-11) ─────────────────────────
+// 127733 전남광주 수산 수출: 공고문이 "선착순 모집이라 예산이 소진되면 조기 마감"인데
+// 마감일이 없어 '기간 확인' 배지가 달렸다 → 마감 압박이 사라져 우선순위에서 밀렸다.
+const firstCome = {
+  name: "[전남광주] 2026년 2차 프로젝트형 수산 수출기업 육성사업 참여기업 모집 연장 공고",
+  summary: "수출 초보기업 6개사를 선착순으로 모집합니다. 선착순 모집이라 예산이 소진되면 조기 마감될 수 있습니다.",
+  apply_start: null,
+  apply_end: null,
+};
+assert.equal(filter.statusOf(firstCome, "2026-12-11"), "firstcome");
+assert.equal(filter.deadlineBadgeText("firstcome", null), "예산 소진 시까지(선착순)");
+assert.equal(filter.periodText(firstCome, "firstcome"), "예산 소진 시까지(선착순)");
+assert.equal(filter.statusBadgeClass("firstcome"), "badge-warn", "지금 접수 중이지만 서두르라고 색으로도 알린다");
+
+// DB 에 상태값이 들어 있으면 그 값을 따른다(파이프라인이 공고문에서 읽은 값)
+assert.equal(filter.statusOf({ ...firstCome, summary: "", status: "firstcome" }, "2026-12-11"), "firstcome");
+// 선착순이 아닌 글은 예전처럼 '기간 확인'
+assert.equal(filter.statusOf({ name: "기간 미상 공고", summary: "공고문 확인", apply_start: null, apply_end: null }, "2026-12-11"), "unknown");
+assert.equal(filter.periodText({ apply_start: null, apply_end: null }, "unknown"), "기간 확인(예산 소진 시 마감 등)");
+// 날짜가 있으면 선착순 표기를 덮지 않는다
+assert.equal(filter.statusOf({ ...firstCome, apply_end: "2026-12-20" }, "2026-12-11"), "open");
+console.log("program-filter: firstcome ok");

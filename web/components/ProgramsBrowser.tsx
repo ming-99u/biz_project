@@ -33,6 +33,7 @@ import {
   type FilterableProgram,
   type ProgramSort,
 } from "@/lib/program-filter";
+import { limitBadge } from "@/lib/fact-labels";
 
 /**
  * 한 번에 그리는 카드 수 — 146건을 한 화면에 다 늘어놓아 모바일 페이지가 32,000px 이 되던 문제(2026-12-04).
@@ -213,6 +214,7 @@ export default function ProgramsBrowser({
             { value: undefined, label: "전체" },
             { value: "open", label: "접수중" },
             { value: "soon", label: "마감임박" },
+            { value: "firstcome", label: "선착순" },
             { value: "always", label: "상시 접수" },
             { value: "closed", label: "마감" },
           ].map((item) => (
@@ -272,8 +274,9 @@ export default function ProgramsBrowser({
                 <div className="flex flex-wrap items-center gap-1.5">
                   {statusBadge(program, day)}
                   <span className="badge badge-muted">{program.category || "분야"}</span>
-                  {program.limit_text ? (
-                    <span className="badge badge-muted">한도 {program.limit_text}</span>
+                  {limitBadge(program.limit_text) ? (
+                    // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
+                    <span className="badge badge-muted">{limitBadge(program.limit_text)}</span>
                   ) : program.hasDocuments ? (
                     <span className="badge badge-muted">공고문 정리</span>
                   ) : program.needsCheck ? (
@@ -288,7 +291,7 @@ export default function ProgramsBrowser({
                   {program.agency ? ` · ${program.agency}` : ""}
                 </p>
                 <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.summary}</p>
-                <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--text-subtle)]">{periodText(program)}</p>
+                <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--text-subtle)]">{periodText(program, statusOf(program, day))}</p>
               </Link>
             </li>
             {/* 4번째 카드 뒤 — 목록 흐름을 네 개쯤 읽은 쉼표 (2026-12-04) */}
