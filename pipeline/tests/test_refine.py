@@ -448,6 +448,28 @@ class ApplyPeriodTest(unittest.TestCase):
         self.assertEqual(guide["apply_status"], "always")
         self.assertIn("소진", guide["apply_note"])
 
+    def test_first_come_without_dates_becomes_firstcome(self):
+        """마감일 없이 '선착순·예산 소진'만 적은 공고 — 127733 이 '기간 확인'으로 밀렸다(2026-12-11)."""
+        notice = (
+            "○ 모집 규모 : 수산물 수출 초보기업 6개사(장흥 1·진도 1·완도 4)\n"
+            "○ 접수 방법 : 이메일 접수(선착순 모집이라 예산이 소진되면 조기 마감될 수 있음)\n"
+        )
+        guide = refine.build_guide(
+            program(apply_start="", apply_end="", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["apply_status"], "firstcome")
+        self.assertEqual(guide["apply_note"], "예산 소진 시까지(선착순)")
+        self.assertEqual(refine.columns_from_guide(guide)["status"], "firstcome")
+
+    def test_first_come_does_not_touch_dated_notice(self):
+        """날짜가 있는 공고는 선착순 문구가 섞여 있어도 그대로 — 화면이 D-day 로 센다."""
+        notice = "○ 신청기간 : 2026. 12. 1. ~ 12. 20.\n○ 선착순 접수(예산 소진 시 조기 마감)\n"
+        guide = refine.build_guide(
+            program(apply_start="", apply_end="", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["apply_end"], "2026-12-20")
+        self.assertEqual(guide["apply_status"], "")
+
     def test_api_dates_win_over_attachment(self):
         guide = refine.build_guide(
             program(attachment_text="[공고문.hwp]\n○ (신청기간) 2020. 1. 1. ~ 2020. 1. 31.\n")

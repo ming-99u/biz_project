@@ -42,11 +42,17 @@ ensure_branch() {
 }
 
 # 저장소의 파일 하나를 커밋한다 (있으면 덮어쓰기)
+#
+# 2026-12-11: ai-apply 가 도는 동안 피클이 같은 대기열 파일을 동시에 올리면 GitHub 이
+# 409("sha isn't a match")를 돌려주고 반영 단계가 exit 1 로 끝났다. sha 를 받은 뒤 커밋 사이에
+# 다른 실행이 먼저 올리는 경합이라, 409 일 때만 sha 를 다시 읽어 짧은 백오프로 재시도한다.
 put_file() { # $1 = 이름, $2 = 올릴 파일, $3 = 커밋 메시지
   ensure_branch
-  local path="pipeline/queue/$1" sha
-  sha=$(gh api "repos/$REPO/contents/$path?ref=$BRANCH" --jq .sha 2>/dev/null || true)
-  python3 - "$BRANCH" "$2" "$3" "$sha" <<'PY' | gh api -X PUT "repos/$REPO/contents/$path" --input - >/dev/null
+  local path="pipeline/queue/$1" sha err attempt=1 delay=2 max=4
+  while [ "$attempt" -le "$max" ]; do
+    sha=$(gh api "repos/$REPO/contents/$path?ref=$BRANCH" --jq .sha 2>/dev/null || true)
+    err=$(mktemp)
+    if python3 - "$BRANCH" "$2" "$3" "$sha" <<'PY' | gh api -X PUT "repos/$REPO/contents/$path" --input - >/dev/null 2>"$err"
 import base64, json, sys
 branch, src, msg, sha = sys.argv[1:5]
 body = {"message": msg, "content": base64.b64encode(open(src, "rb").read()).decode(), "branch": branch}
@@ -54,6 +60,23 @@ if sha:
     body["sha"] = sha
 print(json.dumps(body))
 PY
+    then
+      rm -f "$err"
+      return 0
+    fi
+    if grep -qiE "409|sha isn't a match|does not match" "$err" && [ "$attempt" -lt "$max" ]; then
+      echo "! 대기열 커밋 충돌(409) — ${delay}초 뒤 다시 올립니다 (${attempt}/${max}): $1" >&2
+      sleep "$delay"
+      delay=$((delay * 2))
+      attempt=$((attempt + 1))
+      rm -f "$err"
+      continue
+    fi
+    cat "$err" >&2
+    rm -f "$err"
+    return 1
+  done
+  return 1
 }
 
 counts() { # $1 = json 파일

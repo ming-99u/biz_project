@@ -211,12 +211,8 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         # 신청기간은 API 값이 있으면 그대로 두고, 비어 있을 때만 공고문에서 읽은 값을 쓴다.
         "apply_start": str(program.get("apply_start") or period.get("start") or "")[:10],
         "apply_end": str(program.get("apply_end") or period.get("end") or "")[:10],
-        "apply_status": (
-            "always"
-            if period.get("always") and not (program.get("apply_end") or period.get("end"))
-            else ""
-        ),
-        "apply_note": period.get("note") or "",
+        "apply_status": _apply_status(program, period, text),
+        "apply_note": _apply_note(program, period, text),
         "missing": missing,
         "source": "attachment" if best else ("attachment-other" if text else ("notice" if notice_text else "none")),
         "attachment_chars": len(text),
@@ -581,7 +577,37 @@ _FULL_DATE = re.compile(
 _MONTH_DAY = re.compile(r"(?<![\d.])(?P<m>\d{1,2})\s*[.]\s*(?P<d>\d{1,2})(?!\s*\.?\s*\d)")
 _RANGE_MARK = re.compile(r"~|～|〜")
 _ALWAYS_PHRASE = re.compile(r"소진\s*시|상시|연중|수시|예산\s*소진|충원\s*시|모집\s*완료|마감\s*시|조기\s*마감")
+# 선착순·예산 소진 마감 — 공고문이 "선착순 모집이라 예산이 소진되면 조기 마감"처럼 적은 글(2026-12-11).
+# 마감일이 없어 status 가 unknown 이 되면 화면이 '기간 확인' 배지를 달아 마감 압박이 사라진다.
+_FIRST_COME = re.compile(r"선착순|예산\s*(?:소진|범위|한도)|자금\s*소진|소진\s*시(?:까지)?|조기\s*마감")
 
+
+
+def _first_come(program: dict[str, Any], text: str) -> bool:
+    """마감일 없이 '선착순·예산 소진'으로 끝나는 공고인가 — 해설 요약·공고문 본문 앞부분만 본다."""
+    haystack = f"{program.get('summary') or ''}\n{text[:4000]}"
+    return bool(_FIRST_COME.search(haystack))
+
+
+def _apply_status(program: dict[str, Any], period: dict[str, Any], text: str) -> str:
+    """화면 상태 — 'always'(상시 접수) · 'firstcome'(선착순·예산 소진 시까지) · 빈 값(날짜·DB 상태 그대로).
+
+    날짜가 있는 공고는 건드리지 않는다(수집값 apply_end 가 있으면 화면이 D-day 로 센다).
+    """
+    if program.get("apply_end") or period.get("end"):
+        return ""
+    if period.get("always"):
+        return "always"
+    return "firstcome" if _first_come(program, text) else ""
+
+
+def _apply_note(program: dict[str, Any], period: dict[str, Any], text: str) -> str:
+    """마감 칸에 함께 보여 줄 한 줄 — '예산 소진 시까지(선착순)' 같은 원문 표기."""
+    if period.get("note"):
+        return str(period["note"])
+    if not (program.get("apply_end") or period.get("end")) and _first_come(program, text):
+        return "예산 소진 시까지(선착순)"
+    return ""
 
 def _pick_period(program: dict[str, Any], lines: list[str], evidence: list[str]) -> dict[str, Any]:
     """공고문에서 신청기간을 읽는다. API 에 시작·마감이 다 있으면 빈 dict(API 값을 그대로 둔다)."""

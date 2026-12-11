@@ -33,6 +33,8 @@ export interface ProgramStats {
   closed: number;
   /** 이름·본문에 '상시 모집'처럼 적힌 공고 — 날짜 없이 늘 접수 중 */
   always: number;
+  /** 선착순·예산 소진 시까지 — 날짜는 없지만 지금 접수 중(2026-12-11) */
+  firstcome: number;
   unknown: number;
   /** 첨부 파일이 1개 이상 달린 공고 */
   withAttachment: number;
@@ -54,6 +56,7 @@ export function summarizePrograms(rows: AdminProgramRow[], today = todayKst()): 
     soon: 0,
     closed: 0,
     always: 0,
+    firstcome: 0,
     unknown: 0,
     withAttachment: 0,
     withGuide: 0,

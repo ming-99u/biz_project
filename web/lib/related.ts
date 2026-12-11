@@ -73,7 +73,7 @@ function isNationwide(region: string | null | undefined): boolean {
 export function isOpenCandidate(program: Program, today = todayKst()): boolean {
   if (isExpired(program, today)) return false;
   const status = statusOf(program, today);
-  return status === "open" || status === "soon" || status === "always" || status === "unknown";
+  return status === "open" || status === "soon" || status === "always" || status === "firstcome" || status === "unknown";
 }
 
 /** 동점 정렬 — 마감 임박(날짜 있는 것 먼저, 가까운 순) → 인기(조회수) → 최신 */

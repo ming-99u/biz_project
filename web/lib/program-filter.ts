@@ -48,12 +48,29 @@ export function statusOf(
   if (left === null) {
     // 파이프라인이 공고문의 "자금 소진 시까지"를 읽어 status='always' 로 넣은 공고(2026-12-06).
     // 시작일만 있으면 '접수 중'이 되는데, 끝이 없는 상시 접수는 그렇게 부르는 편이 정확하다.
-    if ((program.status ?? "").toLowerCase() === "always") return "always";
+    const stored = (program.status ?? "").toLowerCase();
+    if (stored === "always") return "always";
+    // 선착순·예산 소진 시까지 — 상시 접수와 구분해 배지에 그대로 적는다(2026-12-11)
+    if (stored === "firstcome") return "firstcome";
     if (program.apply_start) return "open";
-    return isAlwaysOpen(program) ? "always" : "unknown";
+    if (isAlwaysOpen(program)) return "always";
+    return isFirstCome(program) ? "firstcome" : "unknown";
   }
   if (left < 0) return "closed";
   return left <= 7 ? "soon" : "open";
+}
+
+/**
+ * '선착순·예산 소진 시까지' 공고인가 — 마감일 없이 본문에 그렇게 적힌 공고(2026-12-11).
+ *
+ * 127733 전남광주 수산 수출 공고는 공고문 "선착순 모집이라 예산이 소진되면 조기 마감"이라 적혀
+ * 있는데도 `기간 확인` 배지를 달아, 마감 압박이 사라지고 우선순위에서 밀렸다.
+ * `소속 소진` 뿐 아니라 `자금 소진·조기 마감`도 같은 뜻으로 본다.
+ */
+export function isFirstCome(
+  program: Partial<Pick<FilterableProgram, "name" | "summary">> & { apply_method?: string | null },
+): boolean {
+  return FIRST_COME.test(`${program.name ?? ""} ${program.summary ?? ""} ${program.apply_method ?? ""}`);
 }
 
 /**
@@ -71,6 +88,8 @@ export function isAlwaysOpen(
 /** 배지 색 — 상시 접수도 접수 중과 같은 색으로 본다 */
 export function statusBadgeClass(status: ProgramStatus): string {
   if (status === "soon") return "badge-danger";
+  // 선착순 — 지금 접수 중이지만 "서둘러라"를 색으로도 알린다
+  if (status === "firstcome") return "badge-warn";
   return status === "open" || status === "always" ? "badge-ok" : "badge-muted";
 }
 
@@ -78,15 +97,19 @@ export const STATUS_LABEL: Record<string, string> = {
   open: "접수중",
   soon: "마감임박",
   always: "상시 접수",
+  firstcome: "예산 소진 시까지(선착순)",
   closed: "마감",
   unknown: "기간 확인",
 };
 
 /** 공고 상태 — 목록·상세·추천이 같은 값을 쓴다 */
-export type ProgramStatus = "open" | "soon" | "always" | "closed" | "unknown";
+export type ProgramStatus = "open" | "soon" | "always" | "firstcome" | "closed" | "unknown";
 
 // `상시 모집`·`상시 공고`·`상시 접수` 만 — `상시근로자`·`상시고용` 은 제외
 const ALWAYS_OPEN = /상시\s*(?:모집|공고|접수|신청|지원)/;
+
+// 선착순·예산 소진 — 공고문이 "선착순 모집이라 예산이 소진되면 조기 마감" 처럼 적는 말
+const FIRST_COME = /선착순|예산\s*(?:소진|범위|한도)|자금\s*소진|소진\s*시(?:까지)?|조기\s*마감/;
 
 /** 남은 날 표시 — '오늘 마감' · 'D-3' */
 export function daysLeftLabel(left: number | null): string {
@@ -116,7 +139,7 @@ export function deadlineText(
 ): string {
   if (status === "closed") return "마감";
   if (status === "soon" && left !== null) return `${program.apply_end ?? "확인"} (${daysLeftLabel(left)})`;
-  return periodText(program);
+  return periodText(program, status);
 }
 
 /**
@@ -297,9 +320,18 @@ export function facets(rows: Pick<FilterableProgram, "category" | "region">[]): 
  * 한쪽 날짜만 있는 공고에 `?` 를 채우지 않는다(2026-12-08). `2026-12-01 ~ ?` 는 "끝이 정해지지 않은
  * 접수"가 아니라 **깨진 화면**으로 읽혔다 — 시작일만 있으면 `~ 상시 접수`, 끝만 있으면 `~ 2026-12-31`.
  * 둘 다 없을 때만 `기간 확인(예산 소진 시 마감 등)` 으로 남긴다.
+ *
+ * 2026-12-11: 공고문이 선착순·예산 소진 마감이라고 적었으면 상태(firstcome)를 받아
+ * `예산 소진 시까지(선착순)` 으로 쓴다 — `기간 확인`은 "기간을 못 찾았다"는 뜻이지
+ * "선착순"과 같은 말이 아니다.
  */
-export function periodText(p: Pick<FilterableProgram, "apply_start" | "apply_end">): string {
-  if (!p.apply_start && !p.apply_end) return "기간 확인(예산 소진 시 마감 등)";
+export function periodText(
+  p: Pick<FilterableProgram, "apply_start" | "apply_end">,
+  status?: ProgramStatus,
+): string {
+  if (!p.apply_start && !p.apply_end) {
+    return status === "firstcome" ? STATUS_LABEL.firstcome : "기간 확인(예산 소진 시 마감 등)";
+  }
   if (!p.apply_end) return `${p.apply_start} ~ 상시 접수`;
   if (!p.apply_start) return `~ ${p.apply_end}`;
   return `${p.apply_start} ~ ${p.apply_end}`;

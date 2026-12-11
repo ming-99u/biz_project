@@ -6,6 +6,7 @@ import {
   getPrograms,
   periodText,
   isExpired,
+  statusOf,
   guideOf,
   excerpt,
   reviewsOf,
@@ -28,6 +29,7 @@ import CrossSiteHint from "@/components/CrossSiteHint";
 import TrustBox from "@/components/TrustBox";
 import { pickRelated } from "@/lib/related";
 import { limitAmount } from "@/lib/limit-amount";
+import { amountFact, rateFact } from "@/lib/fact-labels";
 import { SITE_URL, metaDescription } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
 import { SITE_NAME } from "@/lib/site";
@@ -123,6 +125,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   // 마감 배지·마감 칸은 브라우저가 오늘 날짜로 다시 센다(components/Deadline.tsx) —
   // 캐시된 화면에서 이미 끝난 공고가 'D-3' 로 남지 않게.
   const today = todayKst();
+  // 화면 안 모든 마감 문구가 같은 값을 쓰게 한다(선착순은 '기간 확인'이 아니라 예산 소진 표기)
+  const status = statusOf(program, today);
   const guide = guideOf(program);
   const reviews = reviewsOf(guide);
   const limit = limitAmount(filled(guide?.limit_text, program.limit_text));
@@ -259,7 +263,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             마감된 공고입니다
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-muted)]">
-            신청 기간({periodText(program)})이 끝나 목록·검색에서 내려갔습니다. 내용은 참고용으로 남겨 두었으니,
+            신청 기간({periodText(program, status)})이 끝나 목록·검색에서 내려갔습니다. 내용은 참고용으로 남겨 두었으니,
             지금 신청할 수 있는 비슷한 공고를 함께 확인해 보세요.
           </p>
           {related.length > 0 ? (
@@ -324,7 +328,10 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               </div>
               {hasAmount ? (
                 <div className="stat-card">
-                  <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 금액</dt>
+                  {/* 금액이 아닌 값(`점포 입점 자격 + 임차료 지원`)은 '지원 금액'이 아니라 '지원 내용'으로 부른다 (2026-12-11) */}
+                  <dt className="text-[12px] font-bold text-[var(--text-subtle)]">
+                    {(amountFact(filled(guide?.limit_text, program.limit_text))?.label ?? "지원 금액")}
+                  </dt>
                   <dd className="text-[14px] font-extrabold leading-snug">{filled(guide?.limit_text, program.limit_text)}</dd>
                 </div>
               ) : null}
@@ -341,9 +348,15 @@ export default async function ProgramDetailPage({ params }: PageProps) {
                 이 공고는 지원 금액과 신청 기간을 첨부 공고문에서 확인해야 합니다. 아래 공고문 원문·서식에서 직접 확인하세요.
               </p>
             ) : null}
-            {guide?.rate_text ? (
-              <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">금리 {guide.rate_text}</p>
-            ) : null}
+            {(() => {
+              // 금리 칸 — 값이 금리가 아니면 `지원 비율`·`지원 조건`으로 라벨을 바꾼다 (2026-12-11)
+              const rate = rateFact(guide?.rate_text);
+              return rate ? (
+                <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">
+                  {rate.label} {rate.value}
+                </p>
+              ) : null;
+            })()}
           </section>
 
           {/* 융자 공고라면 첫 화면에서 월 상환액까지 — 계산기로 내려가지 않아도 감이 잡히게(2026-12-07) */}
@@ -378,7 +391,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <AddToCalendar
                 title={program.name}
                 date={program.apply_end}
-                deadlineText={periodText(program)}
+                deadlineText={periodText(program, status)}
                 url={`${SITE_URL}/programs/${encodeURIComponent(program.id)}`}
                 siteName={SITE_NAME}
               />
