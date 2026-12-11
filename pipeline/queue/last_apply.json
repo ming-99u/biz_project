@@ -1,23 +1,93 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-10T23:28:40+00:00",
+  "applied_at": "2026-12-11T23:25:42+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 1,
-    "published": 0,
+    "applied": 14,
+    "published": 14,
     "stale": 0,
     "missing": 0,
-    "rejected": 0,
-    "skipped": 0,
+    "rejected": 5,
+    "skipped": 1,
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000127427"
+    "bizinfo:PBLN_000000000126760",
+    "bizinfo:PBLN_000000000126978",
+    "bizinfo:PBLN_000000000126815",
+    "bizinfo:PBLN_000000000126930",
+    "bizinfo:PBLN_000000000126734",
+    "bizinfo:PBLN_000000000126910",
+    "bizinfo:PBLN_000000000126939",
+    "bizinfo:PBLN_000000000126715",
+    "bizinfo:PBLN_000000000126941",
+    "bizinfo:PBLN_000000000126743",
+    "bizinfo:PBLN_000000000126911",
+    "bizinfo:PBLN_000000000126712",
+    "bizinfo:PBLN_000000000126716",
+    "bizinfo:PBLN_000000000126914"
   ],
-  "published": [],
+  "published": [
+    "bizinfo:PBLN_000000000126760",
+    "bizinfo:PBLN_000000000126978",
+    "bizinfo:PBLN_000000000126815",
+    "bizinfo:PBLN_000000000126930",
+    "bizinfo:PBLN_000000000126734",
+    "bizinfo:PBLN_000000000126910",
+    "bizinfo:PBLN_000000000126939",
+    "bizinfo:PBLN_000000000126715",
+    "bizinfo:PBLN_000000000126941",
+    "bizinfo:PBLN_000000000126743",
+    "bizinfo:PBLN_000000000126911",
+    "bizinfo:PBLN_000000000126712",
+    "bizinfo:PBLN_000000000126716",
+    "bizinfo:PBLN_000000000126914"
+  ],
   "stale": [],
   "missing": [],
-  "rejected": [],
-  "skipped": [],
-  "errors": []
+  "rejected": [
+    {
+      "id": "bizinfo:PBLN_000000000126997",
+      "problems": [
+        "원문·초안에서 확인되지 않는 숫자: 10% — 확인하지 못한 값은 비운다"
+      ]
+    },
+    {
+      "id": "bizinfo:PBLN_000000000126877",
+      "problems": [
+        "원문·초안에서 확인되지 않는 숫자: 1,000만원, 500만원 — 확인하지 못한 값은 비운다"
+      ]
+    },
+    {
+      "id": "bizinfo:PBLN_000000000126818",
+      "problems": [
+        "원문·초안에서 확인되지 않는 숫자: 35,000원, 15만, 25만원, 5,000원, 10,000원 — 확인하지 못한 값은 비운다"
+      ]
+    },
+    {
+      "id": "bizinfo:PBLN_000000000126850",
+      "problems": [
+        "원문·초안에서 확인되지 않는 숫자: 12억 , 6천만원 — 확인하지 못한 값은 비운다"
+      ]
+    },
+    {
+      "id": "bizinfo:PBLN_000000000126884",
+      "problems": [
+        "원문·초안에서 확인되지 않는 숫자: 2만원, 15,000원 — 확인하지 못한 값은 비운다"
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "id": "bizinfo:PBLN_000000000126822",
+      "reason": "지원 대상이 되는 수출활동 기간이 2026년 4월~11월로 끝나 12월에는 지원받을 실적을 만들 수 없음"
+    }
+  ],
+  "errors": [],
+  "indexnow": {
+    "urls": 14,
+    "status": 200,
+    "skipped": null,
+    "error": null
+  }
 }
