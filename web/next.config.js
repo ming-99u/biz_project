@@ -45,6 +45,13 @@ const PUBLIC_PATHS = [
 const PERSONAL_PATHS = ["/me", "/me/:path*", "/calculator/:path*"];
 
 /**
+ * 검색엔진·AI 에이전트가 반복해서 가져가는 목록 파일 — 화면과 같은 기준(하루 한 번 바뀜)으로 CDN 에 둔다.
+ * 2026-12-12: 이 세 경로에 캐시 머리표가 없어(`public, max-age=0, must-revalidate`) 크롤러가 올 때마다
+ * Worker 가 다시 그렸다. 사이트맵·RSS·llms.txt 는 검색 유입이 늘면 가장 먼저 반복 요청이 붙는 파일이다.
+ */
+const CRAWLER_PATHS = ["/sitemap.xml", "/rss.xml", "/llms.txt"];
+
+/**
  * 공개 읽기 API 의 CORS — 허용 출처는 요청 Origin 을 보고 응답 코드(lib/api-guard.ts)가 정한다.
  * 여기서는 프리플라이트에 필요한 메서드·헤더만 알려 준다 — `Access-Control-Allow-Origin: *` 는
  * 어느 사이트든 목록 JSON 을 읽어 갈 수 있어 처음부터 두지 않는다.
@@ -79,6 +86,7 @@ const nextConfig = {
     return [
       { source: "/:path*", headers: [...securityHeaders, { key: "x-build-id", value: BUILD_ID }] },
       ...PUBLIC_PATHS.map((source) => ({ source, headers: publicCache })),
+      ...CRAWLER_PATHS.map((source) => ({ source, headers: publicCache })),
       { source: "/api/:route(programs|post)/:path*", headers: publicCors },
       ...PERSONAL_PATHS.map((source) => ({ source, headers: noStore })),
     ];
