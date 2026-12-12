@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  if (q.length < 2) return NextResponse.json({ items: [] }, { headers: corsHeaders(req) });
+  if (q.length < 2) return NextResponse.json({ items: [] }, { headers: { ...corsHeaders(req), "Cache-Control": "no-store" } });
 
   try {
     const all = await getPrograms();
@@ -42,9 +42,17 @@ export async function GET(req: NextRequest) {
         region: program.region,
         provider: program.provider,
       }));
-    return NextResponse.json({ items }, { headers: corsHeaders(req) });
+    return NextResponse.json(
+      { items },
+      {
+        // 2026-12-12: 공개 정보(이름·분야·지역·기관)만 내려가므로 CDN·브라우저에 둘 수 있다.
+        // 공고는 하루 한 번만 바뀌므로 1시간이면 충분하고, 짧은 캐시는 같은 검색어를 거듭 부르는
+        // 자동 트래픽이 매번 테이블을 다시 읽게 만들었다(Supabase 전송량).
+        headers: { ...corsHeaders(req), "Cache-Control": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400" },
+      }
+    );
   } catch (err) {
     console.error("[api/programs GET]", err);
-    return NextResponse.json({ items: [] });
+    return NextResponse.json({ items: [] }, { headers: { "Cache-Control": "no-store" } });
   }
 }

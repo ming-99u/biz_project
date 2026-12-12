@@ -148,8 +148,58 @@ const LIST_COLUMNS = [
   "id", "source", "source_id", "name", "url", "category", "subcategory", "region", "provider", "agency",
   "contact", "target", "summary", "apply_method", "apply_start", "apply_end", "status", "views",
   "hashtags", "attachments", "updated_at", "attachment_summary", "limit_text", "rate_text",
-  "exclusions", "documents", "pitfalls", "guide",
+  "exclusions", "documents", "pitfalls",
 ].join(",");
+
+/**
+ * 목록이 guide 에서 보는 칸만 꺼낸다 — 해설 본문(guide_text·sections·evidence·reviews)은 상세에만 둔다.
+ *
+ * biz_programs 행당 14KB 의 중심이 guide(해설 전문·근거·후기)였고, 목록 조회가 그걸 통째로 받았다.
+ * 화면이 실제로 보는 다섯 칸만 JSON 경로로 꺼내면 같은 목록을 훨씬 적은 전송량으로 받는다.
+ *  - headline    : guideOf 가 "해설 있음"을 판단하는 첫 신호
+ *  - limit_text  : 카드 한도·금액, `서류` 배지, llms.txt 금액, 추천 점수
+ *  - documents   : 카드의 `서류` 배지
+ *  - forms       : 서식 다운로드 안내를 미리 그릴 대상 고르기(guideOf → formsOf)
+ *  - generated_at: 사이트맵·구조화 데이터의 최종 수정일(updatedOn)
+ * PostgREST 의 JSON 경로 선택(`칸->키`)이다 — 비즈 파이프라인 supabase.py 의 STATE_SELECT 와 같은 문법.
+ */
+const GUIDE_KEYS = [
+  "headline:guide->>headline",
+  "limit:guide->>limit_text",
+  "doc_docs:guide->documents",
+  "doc_forms:guide->forms",
+  "doc_generated_at:guide->>generated_at",
+].join(",");
+
+/** 목록용 경량 select — 해설은 위 다섯 칸만 JSON 으로 꺼낸다 */
+const LIST_SELECT = `${LIST_COLUMNS},${GUIDE_KEYS}`;
+/** 예전 방식 — JSON 경로를 못 쓰는 DB(PostgREST 구버전)에서만 물러서는 경로 */
+const LIST_SELECT_FULL = `${LIST_COLUMNS},guide`;
+
+/** JSON 경로로 꺼낸 해설 조각이 붙은 행 */
+type ListedProgram = Program & {
+  headline?: string | null;
+  limit?: string | null;
+  doc_docs?: string[] | null;
+  doc_forms?: ProgramForm[] | null;
+  doc_generated_at?: string | null;
+};
+
+/**
+ * JSON 으로 꺼낸 해설 조각을 `guide` 객체로 되돌린다 — 화면은 예전처럼 `program.guide?.limit_text` 를 본다.
+ * 꺼낸 칸이 하나도 없으면 guide 는 null 이다(해설이 없는 공고).
+ */
+function attachGuideBits(row: ListedProgram): Program {
+  const { headline, limit, doc_docs, doc_forms, doc_generated_at, ...rest } = row;
+  const bits: ProgramGuide = {};
+  if (headline) bits.headline = headline;
+  if (limit) bits.limit_text = limit;
+  if (Array.isArray(doc_docs) && doc_docs.length) bits.documents = doc_docs;
+  if (Array.isArray(doc_forms) && doc_forms.length) bits.forms = doc_forms;
+  if (doc_generated_at) bits.generated_at = doc_generated_at;
+  const guide = Object.keys(bits).length ? { ...(rest.guide ?? {}), ...bits } : rest.guide ?? null;
+  return { ...rest, guide };
+}
 
 async function dbGet(query: URLSearchParams): Promise<Program[] | null> {
   if (!SUPABASE_URL || !SUPABASE_KEY) return null;
@@ -178,24 +228,36 @@ async function dbGet(query: URLSearchParams): Promise<Program[] | null> {
  */
 async function loadFromDb(): Promise<Program[] | null> {
   const today = todayKst();
-  const base = { select: LIST_COLUMNS, deleted_at: "is.null", status: VISIBLE_STATUS_FILTER };
-  const [open, closed] = await Promise.all([
-    dbGet(
-      new URLSearchParams({
-        ...base,
-        or: `(apply_end.gte.${today},apply_end.is.null)`,
-        order: "apply_end.asc", // 기본이 nulls last — 상시·기간 미상은 뒤로
-        limit: "500",
-      }),
-    ),
-    dbGet(
-      new URLSearchParams({ ...base, apply_end: `lt.${today}`, order: "apply_end.desc", limit: "200" }),
-    ),
-  ]);
-  const rows = [...(open ?? []), ...(closed ?? [])];
-  const seen = new Set<string>();
-  const unique = rows.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)));
-  return unique.length > 0 ? unique : null;
+  /** 한 select 로 목록 두 번(접수 중·마감) — ok=false 는 '읽지 못했다'(환경변수 없음·HTTP 오류)만이다 */
+  const read = async (select: string): Promise<{ ok: boolean; rows: Program[] }> => {
+    const base = { select, deleted_at: "is.null", status: VISIBLE_STATUS_FILTER };
+    const [open, closed] = await Promise.all([
+      dbGet(
+        new URLSearchParams({
+          ...base,
+          or: `(apply_end.gte.${today},apply_end.is.null)`,
+          order: "apply_end.asc", // 기본이 nulls last — 상시·기간 미상은 뒤로
+          limit: "500",
+        }),
+      ),
+      dbGet(
+        new URLSearchParams({ ...base, apply_end: `lt.${today}`, order: "apply_end.desc", limit: "200" }),
+      ),
+    ]);
+    const rows = [...(open ?? []), ...(closed ?? [])];
+    const seen = new Set<string>();
+    return {
+      ok: open !== null || closed !== null,
+      rows: rows.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true))),
+    };
+  };
+
+  // 1) 경량 목록(guide 는 다섯 칸만) — 행당 14KB 의 중심이 해설 JSON 이었다
+  const light = await read(LIST_SELECT);
+  if (light.ok) return light.rows.length > 0 ? light.rows.map((row) => attachGuideBits(row as ListedProgram)) : null;
+  // 2) JSON 경로를 못 쓰는 DB(PostgREST 구버전)에서만 예전처럼 guide 전문으로 물러선다
+  const full = await read(LIST_SELECT_FULL);
+  return full.ok && full.rows.length > 0 ? full.rows : null;
 }
 
 /**
