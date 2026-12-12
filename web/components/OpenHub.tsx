@@ -55,7 +55,7 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
             // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
             <span className="badge badge-muted">{limitBadge(program.limit_text)}</span>
           ) : program.hasDocuments ? (
-            <span className="badge badge-muted">공고문 정리</span>
+            <span className="badge badge-muted">한도 공고문 확인</span>
           ) : program.needsCheck ? (
             // 금액·기간을 못 뽑은 공고 — 숫자가 없는데 카드에 아무 표시도 없으면 빈 칸을 보게 된다
             <span className="badge badge-warn">확인 필요</span>

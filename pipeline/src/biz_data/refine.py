@@ -227,7 +227,8 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         # 규격에 못 미친 후기는 싣지 않았음을 남긴다 — 조용히 사라지면 다시 채울 수 없다
         guide["review_errors"] = review_errors
     # 공개 여부 판정 — 수집 직후 바로 공개하지 않고 이 검증을 통과한 것만 사이트에 올린다
-    return quality.annotate(guide, attachment_chars=len(text), attachment_text=text)
+    # 검사 시각도 generated_at 으로 맞춘다 — 같은 원문으로 두 번 만들면 같은 결과가 나와야 한다(테스트가 고정 비교)
+    return quality.annotate(guide, attachment_chars=len(text), attachment_text=text, checked_at=generated_at)
 
 
 _MISSING_LABEL = {

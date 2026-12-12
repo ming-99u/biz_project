@@ -279,11 +279,16 @@ def annotate(
     *,
     attachment_chars: int | None = None,
     attachment_text: str | None = None,
+    checked_at: dt.datetime | None = None,
 ) -> dict[str, Any]:
-    """guide 에 quality 를 붙여 돌려준다(같은 dict 를 고친다)."""
+    """guide 에 quality 를 붙여 돌려준다(같은 dict 를 고친다).
+
+    checked_at 을 넘기면 검사 시각도 그 값으로 찍힌다 — 같은 원문·같은 시각으로 만든 해설이
+    두 번 만들 때 달라지지 않게(tests/test_cli.py 가 이 값을 고정해 비교한다).
+    """
     # 상한을 넘는 목록은 검사 전에 상한까지 자른다 — 넘었다고 공고를 통째로 버리지 않는다
     fit_lists(guide)
-    guide["quality"] = check(guide, attachment_chars=attachment_chars, attachment_text=attachment_text)
+    guide["quality"] = check(guide, attachment_chars=attachment_chars, attachment_text=attachment_text, checked_at=checked_at)
     return guide
 
 

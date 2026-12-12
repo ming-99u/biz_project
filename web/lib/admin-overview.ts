@@ -47,7 +47,7 @@ export interface AdminOverview {
 }
 
 const PROGRAM_COLUMNS =
-  "id,name,category,apply_start,apply_end,views,attachments,attachment_summary,limit_text,refined_at,updated_at";
+  "id,name,category,apply_start,apply_end,status,views,attachments,attachment_summary,limit_text,refined_at,updated_at";
 
 /** 오류 메시지 짧게 — 화면 아래 경고 줄에 쓴다 */
 function shortError(err: unknown): string {

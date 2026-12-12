@@ -71,6 +71,21 @@ def _item(program_id: str = "bizinfo:1", **guide) -> dict:
     return {"id": program_id, "content_hash": "h1", "receipts": receipts, "guide": written}
 
 
+def _table_item(limit_text: str, notice: str, program_id: str = "bizinfo:1") -> dict:
+    """표 공고문을 읽은 AI 결과 — 표에서 옮긴 금액을 한도로 쓸 수 있는지 본다."""
+    return {
+        "id": program_id,
+        "content_hash": "h1",
+        "receipts": [part["receipt"] for part in source.parts(program_id, notice)],
+        "guide": {
+            "headline": "단체관광객을 데려온 여행사에 1인당 인센티브를 줘요",
+            "limit_text": limit_text,
+            "targets": ["관광진흥법에 따라 등록한 여행업체"],
+            "documents": ["여행계획서", "지급신청서"],
+        },
+    }
+
+
 def _full(program_id: str, text: str, **extra) -> dict:
     """biz_program_sources 한 행 — 새 방식으로 읽은 전문."""
     return {
@@ -83,6 +98,33 @@ def _full(program_id: str, text: str, **extra) -> dict:
 
 
 ATTACHED = [{"name": "공고문.hwp", "url": "https://example.test/a.hwp"}]
+
+# 표 공고문(126818 산청 단체관광) — 셀에 단위가 없고 머리줄 `지원금액(1인당/원)` 이 단위를 밝힌다
+TABLE_NOTICE = """[공고문.hwp]
+2026년 하반기 단체관광객 유치 인센티브 지원 공고
+산청군에서는 단체관광객을 유치한 여행업체에 인센티브를 지급합니다. 여행 3일 전까지 계획서를 내고 여행이 끝난 뒤 30일 안에
+지급 신청해야 합니다. 예산을 초과하는 신청은 청구 순서대로 지원합니다.
+□ 지원내용
+구분 | 지원기준 | 구분 | 지원금액(1인당/원) | 지원조건(모두충족)
+당일 | 1박 | 2박 | 당일 | 1박 | 2박
+일반 관광 | 내국인 | 15명이상 | 관외 여행사 | 5,000 | 10,000 | 20,000 | 지정관광지 2개소
+관내 여행사 | 10,000 | 15,000 | 25,000
+관광버스 임차료 지원 | 150,000 | 200,000 | 250,000 | 1일 1회 지원
+□ 산청 일정표(보기) | 시간 | 내용 | 비고
+07:00 | 10:00 | 180
+□ 신청방법: 우편·이메일 접수(사전 여행계획서는 이메일)
+"""
+
+# 총사업비와 개인 지원 한도가 같이 적힌 공고문
+TOTAL_NOTICE = """[공고문.hwp]
+2027년 청년창업농 맞춤형 지원사업 신청 공고
+청년농업인들의 농산업분야 창농 아이디어를 지원하는 사업을 아래와 같이 공고합니다. 신청은 주민등록주소지 관할 읍면사무소로
+방문해 접수하며, 서류 검토 뒤 지원 여부를 결정합니다. 문의는 산청군 농축산과로 하면 됩니다.
+❍ 사업기간: 2027. 1. ~ 2027. 12.
+❍ 총사업비: 6억원
+❍ 지원한도: 개소당 2억원 이내(50% 지원)
+❍ 지원대상: 18세 이상 ~ 50세 미만 청년농업인 및 농업법인
+"""
 
 
 class FakeDb:
@@ -229,6 +271,46 @@ class ApplyTest(unittest.TestCase):
         self.assertIn("1.9%", problem)
         self.assertEqual(db.rows["bizinfo:1"]["status"], "pending")
         self.assertEqual(set(ai_refine.figures("5,000만원 · 5천만원 · 연 2.5 %")), {"50000000원", "2.5%"})
+
+    def test_table_cell_number_is_read_with_the_header_unit(self):
+        # 공고문 표는 `관외 여행사 | 5,000 | 10,000` 처럼 단위 없이 숫자만 온다 — 머리줄의 `(1인당/원)` 을 따른다(2026-12-12)
+        found = ai_refine.table_figures(TABLE_NOTICE)
+        self.assertEqual((found["5000원"], found["20000원"], found["200000원"]), ("5,000", "20,000", "200,000"))
+        self.assertNotIn("180원", found, "숫자 없는 새 머리줄 뒤(일정표)의 시간·개수는 금액이 아니다")
+        # 단위가 만원이면 만원으로 읽는다
+        self.assertEqual(
+            ai_refine.table_figures("(단위: 만원)\n구분 | 지원금액 | 비고\nA | 5,000 | 10,000"),
+            {"50000000원": "5,000", "100000000원": "10,000"},
+        )
+        # 단위를 모르는 표는 읽지 않는다 — 지어낸 값을 통과시키지 않게
+        self.assertEqual(ai_refine.table_figures("구분 | 값 | 비고\nA | 5,000 | 10,000"), {})
+        # 숫자 없는 머리줄(다른 표) 뒤로는 앞 표의 단위를 물려받지 않는다
+        self.assertEqual(ai_refine.table_figures(TABLE_NOTICE + "시간 | 내용 | 비고\n07:00 | 10:00 | 180").get("180원"), None)
+
+    def test_table_cell_number_is_accepted_in_the_guide(self):
+        db = FakeDb([{**_row(), "attachment_text": TABLE_NOTICE, "guide": {}}])
+        item = _table_item("1인당 5,000원", TABLE_NOTICE)
+        report = ai_refine.apply(db, {"items": [item]})
+        self.assertEqual(report["rejected"], [], "표 셀 숫자를 옮긴 금액은 근거가 있다 — 반려되면 안 된다")
+        self.assertEqual(db.rows["bizinfo:1"]["guide"]["limit_text"], "1인당 5,000원")
+
+    def test_table_cell_number_is_still_checked(self):
+        # 표에 없는 숫자(7,000)는 지금도 반려한다
+        db = FakeDb([{**_row(), "attachment_text": TABLE_NOTICE, "guide": {}}])
+        report = ai_refine.apply(db, {"items": [_table_item("1인당 7,000원", TABLE_NOTICE)]})
+        self.assertIn("7,000원", report["rejected"][0]["problems"][0])
+
+    def test_total_budget_is_not_accepted_as_the_support_limit(self):
+        # 총사업비·전체 사업 규모는 '내가 받는 돈'이 아니다 — 한도 칸에 쓰면 반려(2026-12-12)
+        db = FakeDb([{**_row(), "attachment_text": TOTAL_NOTICE, "guide": {}}])
+        report = ai_refine.apply(db, {"items": [_table_item("6억원", TOTAL_NOTICE)]})
+        problem = report["rejected"][0]["problems"][0]
+        self.assertIn("6억원", problem)
+        self.assertIn("총사업비", problem)
+        # 공고문이 밝힌 지원 한도(개소당 2억원)는 그대로 통과한다
+        db = FakeDb([{**_row(), "attachment_text": TOTAL_NOTICE, "guide": {}}])
+        report = ai_refine.apply(db, {"items": [_table_item("개소당 2억원 이내", TOTAL_NOTICE)]})
+        self.assertEqual(report["rejected"], [])
 
     def test_cleared_number_is_marked_missing(self):
         db = FakeDb([_row()])

@@ -319,18 +319,25 @@ export function facets(rows: Pick<FilterableProgram, "category" | "region">[]): 
  *
  * 한쪽 날짜만 있는 공고에 `?` 를 채우지 않는다(2026-12-08). `2026-12-01 ~ ?` 는 "끝이 정해지지 않은
  * 접수"가 아니라 **깨진 화면**으로 읽혔다 — 시작일만 있으면 `~ 상시 접수`, 끝만 있으면 `~ 2026-12-31`.
- * 둘 다 없을 때만 `기간 확인(예산 소진 시 마감 등)` 으로 남긴다.
+ * 둘 다 없을 때만 상태로 가른다 — 선착순·예산 소진 마감이면 `예산 소진 시까지(선착순)`, 아니면 `기간 확인`.
  *
  * 2026-12-11: 공고문이 선착순·예산 소진 마감이라고 적었으면 상태(firstcome)를 받아
  * `예산 소진 시까지(선착순)` 으로 쓴다 — `기간 확인`은 "기간을 못 찾았다"는 뜻이지
  * "선착순"과 같은 말이 아니다.
+ * 2026-12-12: 상태를 안 넘기는 화면(추천 카드·RSS·llms.txt)은 여기서 직접 statusOf 로 다시 센다 —
+ * 같은 공고가 화면마다 다른 기간 문구로 읽히지 않게.
  */
 export function periodText(
-  p: Pick<FilterableProgram, "apply_start" | "apply_end">,
+  p: Pick<FilterableProgram, "apply_start" | "apply_end"> &
+    Partial<Pick<FilterableProgram, "name" | "summary" | "status">> & { apply_method?: string | null },
   status?: ProgramStatus,
 ): string {
   if (!p.apply_start && !p.apply_end) {
-    return status === "firstcome" ? STATUS_LABEL.firstcome : "기간 확인(예산 소진 시 마감 등)";
+    // 상태를 안 넘긴 화면(추천 카드·RSS·llms.txt)도 배지와 같은 말을 쓰게 — 저장된 status·이름·본문으로 다시 센다.
+    // 2026-12-12: 같은 공고가 상세에서는 `기간 확인(예산 소진 시 마감 등)`, 추천 카드에서는 `예산 소진 시까지(선착순)` 로
+    // 달리 읽혔다. `예산 소진 시까지`는 선착순 공고만의 말이고, 기간을 못 찾은 공고는 `기간 확인` 한 마디로 둔다.
+    const state = status ?? statusOf(p);
+    return state === "firstcome" ? STATUS_LABEL.firstcome : STATUS_LABEL.unknown;
   }
   if (!p.apply_end) return `${p.apply_start} ~ 상시 접수`;
   if (!p.apply_start) return `~ ${p.apply_end}`;
