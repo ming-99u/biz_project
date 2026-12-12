@@ -121,7 +121,14 @@ assert.equal(filter.statusBadgeClass("firstcome"), "badge-warn", "지금 접수 
 assert.equal(filter.statusOf({ ...firstCome, summary: "", status: "firstcome" }, "2026-12-11"), "firstcome");
 // 선착순이 아닌 글은 예전처럼 '기간 확인'
 assert.equal(filter.statusOf({ name: "기간 미상 공고", summary: "공고문 확인", apply_start: null, apply_end: null }, "2026-12-11"), "unknown");
-assert.equal(filter.periodText({ apply_start: null, apply_end: null }, "unknown"), "기간 확인(예산 소진 시 마감 등)");
+assert.equal(filter.periodText({ apply_start: null, apply_end: null }, "unknown"), "기간 확인");
+// 상태를 안 넘기는 화면(추천 카드·RSS)도 상태를 직접 세서 같은 말을 쓴다 (2026-12-12)
+assert.equal(filter.periodText(firstCome), "예산 소진 시까지(선착순)", "추천 카드도 선착순은 선착순으로 읽힌다");
+assert.equal(
+  filter.periodText({ name: "기간 미상 공고", summary: "공고문 확인", apply_start: null, apply_end: null }),
+  "기간 확인",
+  "선착순이 아닌 글은 `예산 소진 시까지`로 읽히지 않는다",
+);
 // 날짜가 있으면 선착순 표기를 덮지 않는다
 assert.equal(filter.statusOf({ ...firstCome, apply_end: "2026-12-20" }, "2026-12-11"), "open");
 console.log("program-filter: firstcome ok");

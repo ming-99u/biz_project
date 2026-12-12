@@ -70,6 +70,9 @@ SPEC = """\
 - 숫자는 근거와 함께: 금액(…원)·비율(%)은 받은 글(name·summary·target·apply_method·source_parts)이나
   초안(draft)에 적힌 값만 쓴다. 거기서 확인되지 않는 숫자가 하나라도 있으면 반려된다.
   확인하지 못한 한도·금리는 빈 문자열로 둔다 — 화면이 "공고 확인"으로 보여 준다(추측값 금지).
+- 표(`|`) 행의 셀 숫자도 근거다 — 머리줄이 밝힌 단위(`지원금액(1인당/원)`·`(단위: 만원)`)를 붙여 쓴다
+  (예: 표 셀 `5,000` → `1인당 5,000원`). 단, **총사업비·전체 사업 규모·예산**은 지원 한도가 아니다 —
+  limit_text 에 쓰면 반려된다. 받는 돈(업체당·개소당·1인당)인 금액만 한도로 쓴다.
 - 승인·선정·수익을 보장하는 말("무조건", "100% 승인", "누구나 받을 수 있어요")을 쓰지 않는다.
   대출 중개·신청 대행으로 읽힐 말도 쓰지 않는다. 결과는 심사에 따라 달라진다.
 - 공고문 문장을 통째로 옮기지 않는다 — 사장님이 읽는 말로 짧게 다시 쓴다(~해요체, 숫자 먼저, 이모지·상투구 없이).
@@ -269,14 +272,105 @@ def source_part(db: Any, program_id: str, n: int) -> dict[str, Any]:
 _FIGURE = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(?:(조|억|천만|백만|만|천)\s*원?|(원|%))")
 
 
+# 표 셀 숫자 — 공고문 표는 `구분 | 지원금액(1인당/원) | 비고` 같은 머리줄 아래 `관외 여행사 | 5,000 | 10,000`
+# 처럼 **단위 없이** 숫자만 온다. 2026-12-12: _FIGURE 가 단위 붙은 숫자만 인정해, AI 가 표에서 그대로 옮긴
+# 금액(산청 단체관광 1인당 5,000원)이 '원문에서 확인되지 않는 숫자'로 반려됐다.
+_BRACKET = re.compile(r"[\(\[]([^\)\]]{0,24})[\)\]]")
+_TABLE_UNIT_WORDS = ("억원", "천만원", "백만원", "만원", "천원", "원")  # 긴 단위부터 본다
+_TABLE_UNIT_WON = {"억원": 10**8, "천만원": 10**7, "백만원": 10**6, "만원": 10**4, "천원": 10**3, "원": 1}
+_TABLE_MONEY_LABEL = re.compile(r"금액|한도|단가|지원금|지급액|보조금|융자|대출|비용|요금|임차료|인센티브|수당")
+_CELL_NUMBER = re.compile(r"^(\d[\d,]*(?:\.\d+)?)\s*(억원|천만원|백만원|만원|천원|원)?$")
+
+
+def _table_unit(line: str) -> str | None:
+    """이 줄이 밝힌 금액 단위 — `(단위: 만원)` · `지원금액(1인당/원)` → 만원·원.
+
+    괄호 안과 `단위:` 뒤만 본다 — `지원금액` 의 '지원' 에 들어 있는 '원' 을 단위로 잘못 읽지 않게.
+    """
+    found = re.search(r"단위\s*[:：]?\s*(억원|천만원|백만원|만원|천원|원)", line)
+    if found:
+        return found.group(1)
+    if not _TABLE_MONEY_LABEL.search(line):
+        return None
+    for inner in _BRACKET.findall(line):
+        for word in _TABLE_UNIT_WORDS:
+            if word in inner:
+                return word
+    return None
+
+
+def table_figures(text: str) -> dict[str, str]:
+    """파이프(`|`) 구분 표의 **셀 숫자**를 금액으로 읽는다 — 머리줄이 밝힌 단위를 따른다.
+
+    단위를 알 수 없으면 읽지 않는다(추측하지 않는다). 숫자 없는 새 머리줄(일정표처럼 다른 표가 시작)에서는
+    앞 표의 단위를 놓아, `180` 같은 시간·개수가 금액으로 둔갑하지 않게 한다.
+    """
+    out: dict[str, str] = {}
+    unit: str | None = None
+    declared_at: int | None = None
+    for index, line in enumerate((text or "").splitlines()):
+        declared = _table_unit(line)
+        if declared:
+            unit, declared_at = declared, index
+        cells = [cell.strip() for cell in line.split("|")]
+        if len(cells) < 3:
+            continue
+        if not declared and not re.search(r"\d", line):
+            # 금액 머리줄이 아닌 새 머리줄 — 다만 바로 위에서 단위를 밝혔으면(`(단위: 만원)` + 머리줄) 잇는다
+            if declared_at is None or index - declared_at > 2:
+                unit = None
+        if not unit:
+            continue
+        for cell in cells:
+            found = _CELL_NUMBER.match(cell)
+            if not found:
+                continue
+            number, own = found.group(1), found.group(2)
+            # 단위도 쉼표도 없는 한두 자리(순번·개수)는 금액으로 보지 않는다
+            if not own and "," not in number and len(number) <= 2:
+                continue
+            value = float(number.replace(",", "")) * _TABLE_UNIT_WON[own or unit]
+            out.setdefault(f"{value:.0f}원", cell)
+    return out
+
+
+def _figure_key(found: re.Match[str]) -> str:
+    number, unit, tail = found.groups()
+    value = float(number.replace(",", ""))
+    return f"{value:g}%" if tail == "%" else f"{value * refine._UNIT_WON[unit or '']:.0f}원"
+
+
 def figures(text: str) -> dict[str, str]:
     """글에 적힌 금액(…원)·비율(%) → {값: 적힌 그대로}. 표기가 달라도(5,000만원 = 5천만원) 같은 값으로 본다."""
     out: dict[str, str] = {}
     for found in _FIGURE.finditer(text):
-        number, unit, tail = found.groups()
-        value = float(number.replace(",", ""))
-        key = f"{value:g}%" if tail == "%" else f"{value * refine._UNIT_WON[unit or '']:.0f}원"
-        out.setdefault(key, found.group(0))
+        out.setdefault(_figure_key(found), found.group(0))
+    return out
+
+
+def scale_figures(text: str, pattern: re.Pattern[str]) -> set[str]:
+    """금액 중 **바로 옆 말이 pattern**(총사업비·전체 규모 …)인 것의 값 집합 — 한도인지 아닌지 가르는 데 쓴다."""
+    keys: set[str] = set()
+    for found in _FIGURE.finditer(text):
+        start = text.rfind("\n", 0, found.start()) + 1
+        end = text.find("\n", found.end())
+        line = text[start : end if end != -1 else len(text)]
+        window = line[max(0, found.start() - start - 28) : found.end() - start + 10]
+        if pattern.search(window):
+            keys.add(_figure_key(found))
+    return keys
+
+
+def _table_figures_of_item(item: dict[str, Any]) -> dict[str, str]:
+    """받은 글(queue item) 안의 표 셀 숫자 — 원문 조각과 공고 요약 칸에서 읽는다."""
+    out: dict[str, str] = {}
+    for part in item.get("source_parts") or []:
+        if isinstance(part, dict) and isinstance(part.get("text"), str):
+            out.update({key: shown for key, shown in table_figures(part["text"]).items() if key not in out})
+    for field in ("name", "summary", "target", "apply_method"):
+        value = item.get(field)
+        if isinstance(value, str):
+            out.update({key: shown for key, shown in table_figures(value).items() if key not in out})
     return out
 
 
@@ -314,10 +408,24 @@ def build_guide(
     if len(written.get("guide_text") or "") > GUIDE_TEXT_MAX:
         return {}, [f"guide_text 가 {len(written['guide_text'])}자 (최대 {GUIDE_TEXT_MAX}자)"]
     # 숫자는 근거와 함께 — AI 가 받은 글·초안에 없는 금액·비율은 받지 않는다(CLAUDE.md 4항, 추측값 금지)
-    shown = figures(json.dumps(queue_item(row, "", held), ensure_ascii=False))
+    received = queue_item(row, "", held)
+    shown = figures(json.dumps(received, ensure_ascii=False))
+    # 표 셀 숫자는 단위가 셀에 없다 — 머리줄의 단위를 붙여 함께 인정한다(2026-12-12)
+    for key, cell in _table_figures_of_item(received).items():
+        shown.setdefault(key, cell)
     unverified = [text for key, text in figures(json.dumps(written, ensure_ascii=False)).items() if key not in shown]
     if unverified:
         return {}, [f"원문·초안에서 확인되지 않는 숫자: {', '.join(unverified[:5])} — 확인하지 못한 값은 비운다"]
+    # 지원 한도 칸에 총사업비(전체 사업 규모)를 쓰지 않게 — 원문이 "총사업비 6억원 · 개소당 2억원"처럼 적었을 때
+    # 6억원을 '내가 받는 돈'으로 쓰면 3배 부품려 읽힌다(2026-12-12). 받는 돈(업체당·개소당·1인당)인 금액만 한도로 인정한다.
+    limit_claimed = figures(str(written.get("limit_text") or ""))
+    total_scale = scale_figures(text, refine._TOTAL_SCALE) - scale_figures(text, refine._PER_UNIT)
+    off_limit = [shown_text for key, shown_text in limit_claimed.items() if key in total_scale]
+    if off_limit:
+        return {}, [
+            f"지원 한도로 쓸 수 없는 숫자: {', '.join(off_limit[:3])} — 원문에서 총사업비·전체 사업 규모로 보입니다. "
+            "공고문이 밝힌 지원 한도(업체당·개소당 …)를 쓰고, 없으면 비운다"
+        ]
 
     base = dict(row.get("guide") or {})
     guide = {**base, **written}
@@ -336,7 +444,7 @@ def build_guide(
     chars = len(text) if text != excerpt else int(
         (base.get("quality") or {}).get("attachment_chars") or base.get("attachment_chars") or len(text)
     )
-    quality.annotate(guide, attachment_chars=chars, attachment_text=text)
+    quality.annotate(guide, attachment_chars=chars, attachment_text=text, checked_at=now or _now())
     if quality.publishable(guide):
         return guide, []
     return guide, list(guide["quality"].get("problems") or ["공개 검사를 통과하지 못함"])

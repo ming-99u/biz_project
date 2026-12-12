@@ -48,7 +48,7 @@ export interface ProgramCardItem extends FilterableProgram {
   views: number;
   /** 한도 문구(해설에서 뽑은 값 포함) — 없으면 빈 문자열 */
   limit_text: string;
-  /** 공고문 정리(첨부에서 뽑은 서류·조건)가 있는지 — 한도 문구가 없을 때 대신 보여 준다 */
+  /** 공고문을 정리해 뒀는지(첨부에서 뽑은 서류·조건) — 한도 문구가 없을 때 대신 보여 준다 */
   hasDocuments: boolean;
   /** 금액도 기간도 문서도 못 뽑은 공고 — '확인 필요' 배지 (2026-12-10) */
   needsCheck?: boolean;
@@ -216,6 +216,8 @@ export default function ProgramsBrowser({
             { value: "soon", label: "마감임박" },
             { value: "firstcome", label: "선착순" },
             { value: "always", label: "상시 접수" },
+            // 기간을 못 찾은 공고 — 선착순과 섞이지 않게 따로 고를 수 있다(2026-12-12)
+            { value: "unknown", label: "기간 확인" },
             { value: "closed", label: "마감" },
           ].map((item) => (
             <Link
@@ -278,7 +280,7 @@ export default function ProgramsBrowser({
                     // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
                     <span className="badge badge-muted">{limitBadge(program.limit_text)}</span>
                   ) : program.hasDocuments ? (
-                    <span className="badge badge-muted">공고문 정리</span>
+                    <span className="badge badge-muted">한도 공고문 확인</span>
                   ) : program.needsCheck ? (
                     <span className="badge badge-warn">확인 필요</span>
                   ) : null}

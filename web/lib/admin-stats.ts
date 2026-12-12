@@ -6,6 +6,8 @@
  *
  * 상태(접수중·마감)는 DB `status` 칸이 아니라 **날짜로 다시 계산**한다. 파이프라인이 마감 공고를
  * 내려도 status 칸이 늦게 따라오기 때문에 화면과 같은 규칙(lib/programs.ts statusOf)을 쓴다.
+ * 다만 마감일이 없는 공고(`always`·`firstcome`)는 날짜로 가릴 수 없어 저장된 status 를 넘겨야 한다 —
+ * 2026-12-12 이 값을 넘기지 않아 /admin 선착순이 늘 0 이었다.
  */
 import { statusOf, todayKst, type Program } from "./programs";
 
@@ -18,6 +20,11 @@ export interface AdminProgramRow {
   category: string | null;
   apply_start: string | null;
   apply_end: string | null;
+  /**
+   * DB status 칸 — 날짜가 없을 때(`always`·`firstcome`)만 판정에 쓴다.
+   * 2026-12-12: 이 값을 넘기지 않아 저장된 `firstcome` 분기를 탈 수 없었고, /admin 선착순이 늘 0 이었다.
+   */
+  status?: string | null;
   views: number | null;
   attachments: { name?: string; url?: string }[] | null;
   attachment_summary: string | null;
@@ -66,7 +73,13 @@ export function summarizePrograms(rows: AdminProgramRow[], today = todayKst()): 
   for (const row of rows) {
     stats.total += 1;
     const state = statusOf(
-      { apply_start: row.apply_start, apply_end: row.apply_end, name: row.name ?? "", summary: row.summary ?? "" } as unknown as Program,
+      {
+        apply_start: row.apply_start,
+        apply_end: row.apply_end,
+        name: row.name ?? "",
+        summary: row.summary ?? "",
+        status: row.status ?? null,
+      } as unknown as Program,
       today,
     );
     stats[state] += 1;

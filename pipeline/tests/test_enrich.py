@@ -170,6 +170,46 @@ class EnrichTest(unittest.TestCase):
                          [("공고문.hwp", True, False), ("공고문.pdf", True, True), ("신청서.hwp", True, True)])
         self.assertEqual(item.attachment_meta[0]["warning"], "깨진 파일")
 
+    def test_broken_hwp_is_replaced_by_the_pdf_of_the_same_document(self):
+        # 배포용 HWP 는 파일은 멀쩡한데 글꼴이 깨져 160자만 풀린다 — 같은 문서의 pdf 원본을 더 읽어 고른다(2026-12-12)
+        files = [
+            {"name": "공고문.hwp", "url": "https://example.test/1"},
+            {"name": "공고문.pdf", "url": "https://example.test/2"},
+        ]
+        self.fetch.return_value = attachments.Downloaded(
+            name="공고문.hwp", data=b"x" * 60_000, content_type="application/octet-stream", url="https://example.test/1"
+        )
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            extract.side_effect = [
+                attachments.Extraction(text="지원 한도는 " + "가" * 150, method="hwp5"),
+                attachments.Extraction(text="지원 한도는 개소당 6억원 이내(50% 지원)\n" * 40, method="pypdf"),
+            ]
+            item = program("A", attachments=files)
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertIn("[공고문.pdf]", item.attachment_text)
+        self.assertNotIn("가가가", item.attachment_text, "부실 추출 본문은 저장하지 않는다")
+        self.assertEqual([meta["name"] for meta in item.attachment_meta], ["공고문.hwp", "공고문.pdf"])
+        self.assertEqual(item.attachment_meta[0]["superseded"], "공고문.pdf")
+        self.assertEqual(item.attachment_meta[1]["method"], "pypdf")
+
+    def test_healthy_hwp_keeps_the_pdf_unread(self):
+        # 멀쩡히 읽힌 hwp 는 그대로 쓴다 — 같은 문서의 pdf 를 또 받아 트래픽을 쓰지 않는다
+        files = [
+            {"name": "공고문.hwp", "url": "https://example.test/1"},
+            {"name": "공고문.pdf", "url": "https://example.test/2"},
+        ]
+        self.fetch.return_value = attachments.Downloaded(
+            name="공고문.hwp", data=b"x" * 60_000, content_type="application/octet-stream", url="https://example.test/1"
+        )
+        body = "지원 한도는 개소당 6억원 이내입니다. 신청 기간은 2026. 12. 1. ~ 12. 22. 까지입니다.\n" * 20
+        with mock.patch("biz_data.attachments.extract_text") as extract:
+            extract.return_value = attachments.Extraction(text=body, method="hwp5")
+            item = program("A", attachments=files)
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertEqual([meta["name"] for meta in item.attachment_meta], ["공고문.hwp"])
+        self.assertEqual(self.fetch.call_count, 1)
+        self.assertIn("[공고문.hwp]", item.attachment_text)
+
     def test_caps_mark_truncated(self):
         with mock.patch("biz_data.attachments.extract_text") as extract:
             # 파일당 상한에 걸린 파일

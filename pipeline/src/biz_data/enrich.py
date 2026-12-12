@@ -8,6 +8,8 @@
     상한에 걸린 파일은 meta 에 `truncated: true`
   * 읽은(또는 읽으려다 실패한) 파일의 meta 에는 `full: true` · `ok` 가 붙는다 — 옛 한도로 잘린 본문과 구분한다
   * 디스크 캐시(cache_dir) — 같은 파일을 다시 받지 않는다(토큰 만료에도 강함)
+  * 같은 문서의 hwp·pdf 가 같이 올라왔을 때, hwp 추출이 부실(글꼴 깨짐·큰 파일인데 몇백 자)하면 pdf 를 더 읽어
+    나은 쪽을 쓴다 — 배포용 HWP 가 일부만 풀려도 예전에는 pdf 를 건너뛰었다(2026-12-12)
 
 첨부 URL 의 downloadToken 은 시간이 지나면 만료된다. 만료되면 공고 상세 페이지를
 한 번 다시 받아 새 링크를 찾는다(웹 다운로드 링크의 atchFileId 로 매칭).
@@ -40,6 +42,41 @@ SCAN_RETRY_LIMIT = 3
 
 # 공고 하나에서 읽는 첨부 파일 수 상한
 MAX_FILES = 12
+
+# 부실 추출 판정 — 같은 문서에 pdf 가 같이 올라왔을 때 '이 hwp 부터 다시 읽어야 하나'를 가른다(2026-12-12).
+# 글꼴이 깨진 배포용 HWP 는 파일은 멀쩡한데 글자가 100여 자만 풀린다 — 예전에는 글자가 조금이라도 나오면
+# 같은 문서의 pdf 를 건너뛰어, 원본 pdf 를 영영 읽지 않았다.
+MIN_USEFUL_CHARS = 400
+BIG_FILE_BYTES = 40_000
+_REPLACEMENT = re.compile(r"[\ufffd\u0000]")
+_GARBLED_WARNING = re.compile(r"글꼴|인코딩|깨")
+
+
+def _garbled(text: str) -> bool:
+    """글자가 깨져 읽을 수 없는가 — 깨진 글자(·NUL)가 많거나, 한글이 거의 없을 때."""
+    sample = (text or "")[:4000]
+    if not sample.strip():
+        return True
+    if len(_REPLACEMENT.findall(sample)) / len(sample) > 0.02:
+        return True
+    letters = [ch for ch in sample if ch.isalpha()]
+    if len(letters) >= 40:
+        hangul = sum(1 for ch in letters if "가" <= ch <= "힣")
+        if hangul / len(letters) < 0.35:
+            return True
+    return False
+
+
+def _weak(meta: dict, text: str) -> bool:
+    """이 추출을 믿기 어려운가 — 읽히긴 했지만 부실하면 같은 문서의 다른 형식을 더 읽어 본다."""
+    if not meta.get("ok") or not (text or "").strip():
+        return True
+    if any(_GARBLED_WARNING.search(str(warning)) for warning in meta.get("warnings") or []):
+        return True
+    # 큰 파일에서 몇백 자밖에 안 나왔다 — 표·본문 대부분이 안 풀린 것으로 본다
+    if int(meta.get("chars") or 0) < MIN_USEFUL_CHARS and int(meta.get("bytes") or 0) >= BIG_FILE_BYTES:
+        return True
+    return _garbled(text)
 
 
 @dataclass
@@ -108,22 +145,33 @@ def enrich(
         stats.tried += 1
         texts: list[str] = []
         metas: list[dict] = []
-        read: set[str] = set()  # 본문을 읽은 문서 이름(확장자 제외)
+        # 본문을 채택한 문서(확장자 제외) — 같은 문서의 다른 형식으로 바꿔 끼울 수 있게 자리를 기억한다
+        read: dict[str, dict] = {}
         length = 0
         for attachment in program.attachments:
             if len(metas) >= config.max_files or length > config.max_chars:
                 break
-            # 같은 문서의 hwp·pdf(이름이 같고 확장자만 다름)는 하나만 읽는다 — 앞의 것을 못 읽었을 때만 다음 것을 받는다
+            # 같은 문서의 hwp·pdf(이름이 같고 확장자만 다름)는 하나만 읽는다 — 앞의 것을 못 읽었거나
+            # 부실하게 읽었을 때만 다음 것을 받는다(2026-12-12: 글꼴 깨진 hwp 가 160자만 풀려도 통과했다)
             stem = Path((attachment.get("name") or "").strip()).stem.lower()
-            if stem and stem in read:
+            held = read.get(stem) if stem else None
+            if held is not None and not _weak(held["meta"], held["text"]):
                 continue
             meta = _one(program, attachment, config)
             text = meta.pop("_text", "")
             metas.append(meta)
             if text:
-                read.add(stem)
-                texts.append(f"[{meta.get('name', '첨부')}]\n{text}")
-                length += len(texts[-1]) + (2 if len(texts) > 1 else 0)
+                entry = f"[{meta.get('name', '첨부')}]\n{text}"
+                if held is None:
+                    read[stem] = {"meta": meta, "index": len(texts), "text": text, "entry": entry}
+                    texts.append(entry)
+                    length += len(entry) + (2 if len(texts) > 1 else 0)
+                elif len(text) > len(held["text"]):
+                    # 같은 문서의 다른 형식(pdf)이 더 잘 읽혔다 — 앞의 부실 추출을 바꿔 끼우고 표시를 남긴다
+                    texts[held["index"]] = entry
+                    length += len(entry) - len(held["entry"])
+                    held["meta"]["superseded"] = meta.get("name") or ""
+                    read[stem] = {"meta": meta, "index": held["index"], "text": text, "entry": entry}
                 if length > config.max_chars:
                     meta["truncated"] = True  # 공고당 상한에 걸려 이 파일(부터)이 잘린다
             if progress:

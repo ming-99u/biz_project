@@ -10,6 +10,7 @@ const row = (over) => ({
   category: over.category ?? '금융',
   apply_start: over.apply_start ?? null,
   apply_end: over.apply_end ?? null,
+  status: over.status ?? null,
   views: 0,
   attachments: over.attachments ?? [],
   attachment_summary: over.attachment_summary ?? '',
@@ -52,6 +53,21 @@ assert.equal(Object.keys(s.byCategory)[0], '금융', '가장 많은 분야가 �
 const empty = summarizePrograms([], today);
 assert.equal(empty.total, 0);
 assert.deepEqual(Object.keys(empty.byCategory), []);
+
+// 마감일 없는 공고 — 저장된 status 로 '상시 접수'·'선착순'을 가른다 (2026-12-12)
+const stored = summarizePrograms(
+  [
+    row({ id: 'i', status: 'firstcome' }), // 선착순·예산 소진 시까지 → firstcome
+    row({ id: 'j', status: 'always' }), // 상시 접수 → always
+    row({ id: 'k', status: 'firstcome', apply_end: '2026-12-05' }), // 마감일이 있으면 날짜가 이긴다 → soon
+    row({ id: 'l', status: 'open' }), // 날짜도 상태도 애매 → unknown
+  ],
+  today,
+);
+assert.equal(stored.firstcome, 1, '저장된 firstcome 을 넘겨야 선착순이 0 이 아니다');
+assert.equal(stored.always, 1, '상시 접수');
+assert.equal(stored.soon, 1, '마감일이 있으면 날짜로 센다');
+assert.equal(stored.unknown, 1, '기간을 알 수 없는 공고');
 
 // 분야 링크 — (미분류)는 필터 링크가 없다
 assert.equal(categoryHref('금융'), '/programs?category=%EA%B8%88%EC%9C%B5');
