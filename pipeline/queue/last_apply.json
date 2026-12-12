@@ -1,47 +1,41 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-12T07:31:16+00:00",
+  "applied_at": "2026-12-12T07:33:18+00:00",
   "dry_run": false,
   "counts": {
     "applied": 15,
     "published": 0,
     "stale": 0,
     "missing": 0,
-    "rejected": 2,
+    "rejected": 1,
     "skipped": 0,
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000127545",
-    "bizinfo:PBLN_000000000128264",
-    "bizinfo:PBLN_000000000127346",
-    "bizinfo:PBLN_000000000127233",
-    "bizinfo:PBLN_000000000127926",
-    "bizinfo:PBLN_000000000128177",
-    "bizinfo:PBLN_000000000127696",
-    "bizinfo:PBLN_000000000127812",
-    "bizinfo:PBLN_000000000128172",
-    "bizinfo:PBLN_000000000127848",
-    "bizinfo:PBLN_000000000128076",
-    "bizinfo:PBLN_000000000127684",
-    "bizinfo:PBLN_000000000127378",
-    "bizinfo:PBLN_000000000127849",
-    "bizinfo:PBLN_000000000128246"
+    "bizinfo:PBLN_000000000127127",
+    "bizinfo:PBLN_000000000128069",
+    "bizinfo:PBLN_000000000127746",
+    "bizinfo:PBLN_000000000128149",
+    "bizinfo:PBLN_000000000128016",
+    "bizinfo:PBLN_000000000127944",
+    "bizinfo:PBLN_000000000128260",
+    "bizinfo:PBLN_000000000128065",
+    "bizinfo:PBLN_000000000127669",
+    "bizinfo:PBLN_000000000127442",
+    "bizinfo:PBLN_000000000128124",
+    "bizinfo:PBLN_000000000128027",
+    "bizinfo:PBLN_000000000127502",
+    "bizinfo:PBLN_000000000127583",
+    "bizinfo:PBLN_000000000127575"
   ],
   "published": [],
   "stale": [],
   "missing": [],
   "rejected": [
     {
-      "id": "bizinfo:PBLN_000000000127127",
+      "id": "bizinfo:PBLN_000000000127675",
       "problems": [
-        "지원 한도로 쓸 수 없는 숫자: 60,000천원, 40% — 원문에서 총사업비·전체 사업 규모로 보입니다. 공고문이 밝힌 지원 한도(업체당·개소당 …)를 쓰고, 없으면 비운다"
-      ]
-    },
-    {
-      "id": "bizinfo:PBLN_000000000128069",
-      "problems": [
-        "지원 한도로 쓸 수 없는 숫자: 70% — 원문에서 총사업비·전체 사업 규모로 보입니다. 공고문이 밝힌 지원 한도(업체당·개소당 …)를 쓰고, 없으면 비운다"
+        "지원 한도로 쓸 수 없는 숫자: 150만원 — 원문에서 총사업비·전체 사업 규모로 보입니다. 공고문이 밝힌 지원 한도(업체당·개소당 …)를 쓰고, 없으면 비운다"
       ]
     }
   ],
