@@ -3,7 +3,7 @@ name: 매일 공고 수집
 # 매일 07:40 KST(22:40 UTC 전날) 기업마당 공고를 받고, **공고문 첨부 텍스트**까지 뽑아 2차 가공(규칙 — 초안)한다.
 # web/data/programs.json(공개)에는 이미 공개된 공고와 **AI 가 써서 공개된 공고**만 들어가고,
 # 수집한 전부는 web/data/queue.json(대기열)에 남는다 — 새 글은 AI 가 쓴 뒤에만 공개한다(docs/ai-refine.md).
-# 파일이 바뀌면 커밋·푸시 → cloudflare-deploy 가 이어서 배포한다.
+# 파일이 바뀌면 커밋·푸시하고 cloudflare-deploy 를 직접 부른다 — GITHUB_TOKEN 으로 한 푸시는 다른 워크플로(push 트리거)를 깨우지 않는다.
 # 첨부는 읽을 수 있는 파일을 전부(공고당 12개까지)·파일당 8MB·전체 15분 예산으로 읽는다. 지난번에 읽은 본문은 다시 받지 않는다.
 # 스냅샷에는 발췌(1,500자)만 남기고, 자르지 않은 전문은 DB(biz_program_sources)에만 넣는다 — AI 가 조각으로 읽는다.
 # 예전 글의 전문은 매일 조금씩(기본 10건) 다시 받아 채운다(source-refill — 출처 API 는 부르지 않는다).
@@ -33,6 +33,8 @@ concurrency:
 
 permissions:
   contents: write
+  # 스냅샷이 바뀌면 배포 워크플로를 부른다(마지막 단계)
+  actions: write
 
 jobs:
   collect:
@@ -116,6 +118,7 @@ jobs:
             || echo "::warning::공개 스냅샷을 DB 에 맞추지 못했습니다 — 어제 공개분만 남깁니다(새 글은 들어가지 않습니다)."
 
       - name: 바뀐 것이 있으면 커밋
+        id: commit
         if: steps.check.outputs.ready == 'true'
         run: |
           cd ..
@@ -127,7 +130,15 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add web/data/programs.json web/data/queue.json
           git commit -m "chore(data): 공고 스냅샷(공개)·대기열 갱신 $(date -u +%Y-%m-%d)"
-          git push
+          # 수집이 도는 사이 main 에 다른 커밋이 들어왔으면 그 위로 올려 다시 민다(예전에는 푸시가 거절돼 그날 스냅샷이 사라졌다)
+          git push || { git pull --rebase origin "${GITHUB_REF_NAME}" && git push; }
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: 스냅샷이 바뀌었으면 사이트 다시 배포
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run cloudflare-deploy.yml --ref "${GITHUB_REF_NAME}"
 
       # 이번에 읽은 첨부 전문(자르지 않은 본문)을 DB 에만 넣는다 — 스냅샷(git)에는 발췌만 있다.
       # 커밋 뒤에 돌린다(여기서 실패해도 스냅샷은 이미 올라갔다). 못 넣은 글은 source-refill 이 다시 채운다.

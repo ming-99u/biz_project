@@ -84,7 +84,7 @@ AI 는 발췌가 아니라 **공고문 전문**(첨부에서 뽑은 글자 전�
     새 글을 넣지 않는다. `ai-snapshot`(`ai_refine.snapshot`, collect.yml 의 커밋 직전 단계)이 **DB 에서 공개 중인 글을 모두** 가져와
     채우고(2026-12-09 — 2026-12-09 이전에는 지난 파일 + 대기열만 담아 공개 198건인데 파일은 32건이었다),
     수집분(`queue.json`)에서 AI 가 써서 공개된 글을 더하며, DB 가 숨긴 글은 뺀다. 스냅샷의 AI 해설은 다음 수집이 규칙 해설로 덮어쓰지 않는다.
-    파일은 웹 번들에 들어가므로 `ai_refine.trim_snapshot` 이 1.2MB 상한을 넘으면 첨부 본문 → 해설 본문 → 해설 순으로 덜어 낸다(행은 지우지 않는다).
+    파일은 웹 번들에 들어가므로 `ai_refine.trim_snapshot` 이 1.9MB 상한(`SNAPSHOT_BUDGET_BYTES`)을 넘으면 첨부 본문을 먼저 빼고, 그래도 넘치면 마감된 글 → 기간 미상 → 곧 마감·상시 → 접수 중 순으로 해설 본문·해설을 덜어 낸다(행은 지우지 않는다, 2026-12-13).
 - **가공 순서**(`reason`): `new` 새 글 → `changed` AI 가 쓴 뒤 원문·첨부·전문이 바뀐 글 → `upgrade` 규칙 해설만 있는 기존 공개 글.
   AI 도입 전에 공개된 글은 내리지 않고 `upgrade` 로 차례차례 다시 쓴다. 마감된 글은 대기열에 오르지 않는다.
 - **규칙**: `rules` 는 운영자 규칙(`biz_refine_rules` 의 `active` 행) — 부를 때마다 새로 읽으므로 고치면 양쪽에 바로 반영된다.
@@ -98,7 +98,7 @@ AI 는 발췌가 아니라 **공고문 전문**(첨부에서 뽑은 글자 전�
   머리줄이 밝힌 단위(`지원금액(1인당/원)`·`(단위: 만원)`)를 붙여 읽는다(2026-12-12). 단, **총사업비·전체 사업 규모**로
   보이는 금액은 `limit_text` 에 쓰면 반려된다 — 받는 돈(업체당·개소당·1인당)인 금액만 한도다.
   확인하지 못한 한도·금리는 비워 두면 화면이 "공고 확인"으로 보여 준다(CLAUDE.md 4항). 못 미치면 `rejected` 에 이유가 남고 글은 비공개로 남는다.
-- **충돌 방지**: 건마다 반영 직전에 DB 를 다시 읽어 `content_hash` 가 그대로일 때만 쓴다. 피클과 Claude 가 같은 글을 써도 먼저 쓴 쪽이 남고,
+- **충돌 방지**: 건마다 반영 직전에 DB 를 다시 읽어 `content_hash` 가 그대로일 때만 쓴다. 원문이 그대로면 나중에 쓴 쪽이 덮어쓴다(같은 묶음을 피클과 Claude 가 함께 맡지 않는다),
   그사이 원문이 바뀐 글은 `stale` 로 건너뛴다.
 - **규칙 가공(refine.py)의 자리**: AI 가 읽는 초안(`items[].draft`)이다. 규칙 경로(`collect`·`apply-refined`)는 글을 공개로 올리지 못하고,
   AI 가 쓴 해설(`guide.refined_by == "ai"`)을 덮어쓰지 않으며, 공개 전 글 주소를 IndexNow 로 알리지 않는다(공개될 때 `ai_refine.apply` 가 알린다).
@@ -112,7 +112,7 @@ tools/queue/queue.sh pull      # .queue/pending_refine.json — 건수·원문 �
 # 공고를 한 건씩: source_parts 를 1번부터 끝까지 전부 읽는다 → 조각마다 자격·제외·금액·일정·서류·절차·주의를 메모 →
 #   다 읽은 뒤 합쳐서 rules·spec 대로 쓴다(뒤 조각의 별표·붙임·정정이 앞과 다르면 뒤를 따른다)
 # .queue/refined_ready.json 작성 — id·content_hash 는 받은 값 그대로, receipts 에는 읽은 조각의 receipt 를 순서대로 전부
-tools/queue/queue.sh push      # 올리고 ai-apply.yml 을 깨운다 (receipts 가 빠진 항목은 올리기 전에 알려 준다)
+tools/queue/queue.sh push      # 올리고 ai-apply.yml 을 깨운다 (receipts 검사는 반영할 때 ai-apply 가 한다 — 결과는 queue.sh result)
 tools/queue/queue.sh result    # 반영·반려·건너뜀
 tools/queue/queue.sh pull      # ai-apply 가 반영 뒤 내보낸 다음 묶음 — 대기열이 빌 때까지 되풀이
 ```

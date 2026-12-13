@@ -28,7 +28,8 @@ def _redact(url: str) -> str:
     return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, urllib.parse.urlencode(safe), ""))
 
 
-def get_text(url: str, params: dict[str, Any] | None = None, *, timeout: float = 30, retries: int = 2) -> str:
+def get_text(url: str, params: dict[str, Any] | None = None, *, timeout: float = 30, retries: int = 4) -> str:
+    """GET 한 번 — 네트워크 오류·5xx 는 2·4·8·16초 쉬며 다시 한다(2026-12-12 23:15Z 기업마당 일시 URLError 로 수집 실패)."""
     if params:
         query = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None}, doseq=True)
         url = f"{url}{'&' if '?' in url else '?'}{query}"
@@ -46,7 +47,7 @@ def get_text(url: str, params: dict[str, Any] | None = None, *, timeout: float =
         except (urllib.error.URLError, TimeoutError) as error:
             last = error
         if attempt < retries:
-            time.sleep(1.5**attempt)
+            time.sleep(min(16, 2 ** (attempt + 1)))
     raise ApiError(f"요청이 실패했습니다({type(last).__name__}) — {_redact(url)}")
 
 
