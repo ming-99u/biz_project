@@ -11,7 +11,7 @@
 ## 지금 돌아가는 순서 (워크플로 기준)
 
 ```
-07:40  collect.yml      기업마당 수집 → 첨부(HWPX/HWP/PDF) 텍스트 → 2차 가공(규칙) → 검증(quality.py)
+07:15  collect.yml      기업마당 수집 → 첨부(HWPX/HWP/PDF) 텍스트 → 2차 가공(규칙) → 검증(quality.py)
                         ├─ 이미 마감된 공고는 수집 직후 제외 (첨부·limit 자리·대기열을 쓰지 않음)
                         ├─ web/data/programs.json  ← 검증 통과분만 (공개 스냅샷, 마감 지난 공고는 뺌)
                         └─ web/data/queue.json     ← 검증 전 수집분 + 어제 이월분(아래 3항)
