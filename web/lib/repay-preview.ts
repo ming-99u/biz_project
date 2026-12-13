@@ -52,13 +52,25 @@ const MIN_PRINCIPAL = 1_000_000;
 const LOAN_WORDS = /융자|대출|보증/;
 const GRANT_WORDS = /보조금|바우처|지원금|수수료|인센티브|장려금/;
 
-/** 융자(대출) 공고인가 — 분야가 금융이거나, 이름·요약에 융자·대출·보증이 있고 보조금 낱말이 앞서지 않을 때 */
-export function isLoanProgram(program: Pick<RepayPreviewInput, "name" | "category" | "summary">): boolean {
+/**
+ * 융자(대출) 공고인가 — 보조금·바우처가 아니고(이름·요약 모두), 분야가 금융이거나
+ * 이름·요약에 융자·대출·보증이 있으면서 공고문에서 금리를 읽은 글.
+ *
+ * 2026-12-13: 예전에는 `GRANT_WORDS` 를 **이름에만** 봤다. 그래서 "2027년 중소기업 수출지원사업 통합공고"
+ * (수출바우처 기업당 2천만원, 보조 80%)처럼 이름에 보조금 낱말이 없고 요약에 '수출기업융자'가 섞인
+ * 보조금 공고에 '이 자금으로 2천만원을 빌리면 월 68,667원' 카드가 붙었다 — 갚을 돈이 없는 공고다.
+ * 요약에도 보조금 낱말을 적용하고, 금리를 확인하지 못한 공고에는 상환액을 지어내지 않는다.
+ */
+export function isLoanProgram(
+  program: Pick<RepayPreviewInput, "name" | "category" | "summary" | "rateText" | "guide">,
+): boolean {
   const text = `${program.name ?? ""} ${program.summary ?? ""}`;
+  // '보조금으로 대출이자를 지원' 같은 공고는 갚을 돈이 아니다 — 이름·요약 어디에 있어도 대출로 보지 않는다
+  if (GRANT_WORDS.test(text)) return false;
   if (program.category === "금융") return true;
   if (!LOAN_WORDS.test(text)) return false;
-  // '보조금으로 대출이자를 지원' 같은 공고는 갚을 돈이 아니다
-  return !GRANT_WORDS.test(program.name ?? "");
+  // 공고문에서 읽은 금리가 있을 때만 — 금리 없는 '지원'에 월 상환액을 만들어 내지 않는다
+  return rateFromText(program.guide?.rate_text) !== null || rateFromText(program.rateText) !== null;
 }
 
 /** `연 4.12%` · `4.5% 고정` → 4.12 · 4.5 (3% 미만·15% 초과는 금리로 보지 않는다) */

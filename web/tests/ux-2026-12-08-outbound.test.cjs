@@ -36,7 +36,7 @@ assert.match(detail, /target="_blank"[\s\S]{0,120}rel="noopener noreferrer nofol
 assert.match(detail, /closed\s*\n?\s*\? "신청 기간이 끝난 공고입니다/, "마감 공고에도 원문 안내를 남긴다");
 
 // ── 3) 서식 다운로드 버튼은 사이트 안 페이지로 간다(외부 직행 아님) ─────────
-assert.match(detail, /href=\{downloadPath\(program\.id, 0\)\}/, "서식 버튼은 안내 페이지를 거친다");
+assert.match(detail, /href=\{downloadPath\(program\.id, primaryFile\.index\)\}/, "서식 버튼은 안내 페이지를 거친다");
 assert.match(detail, /아래 '공고 원문에서 신청하기'에서 확인하세요/, "신뢰 박스 안내도 글 끝 링크를 가리킨다");
 
 console.log("ux-2026-12-08-outbound: ok");

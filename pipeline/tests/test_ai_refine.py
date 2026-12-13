@@ -699,16 +699,35 @@ class RefillTest(unittest.TestCase):
     def test_filled_source_puts_ai_row_back_as_changed(self):
         db = self._db()
         db.sources["s:ai"] = _full("s:ai", LONG)
-        db.sources["s:upgrade"] = _full("s:upgrade", "")  # 다시 받아도 못 읽은 글 — 기다리게 두지 않는다
+        # 다시 받아도 못 읽은 글(0자·ok=false)은 대기열에서 빠진다 — 매일 upgrade 로 다시 굴러가지 않게(2026-12-13)
+        db.sources["s:upgrade"] = _full("s:upgrade", "")
         payload = ai_refine.queue(db, today=TODAY)
         self.assertEqual([(item["id"], item["reason"]) for item in payload["items"]],
-                         [("s:new", "new"), ("s:ai", "changed"), ("s:filled", "upgrade"), ("s:upgrade", "upgrade"), ("s:no-file", "upgrade")])
+                         [("s:new", "new"), ("s:ai", "changed"), ("s:filled", "upgrade"), ("s:no-file", "upgrade")])
+        self.assertEqual(payload["counts"]["upgrade"], 2)
         self.assertEqual(payload["counts"]["source_pending"], 0)
         # AI 가 전문을 읽고 쓰면 대기열에서 빠진다 — 언제 멈춰도 이어서 돈다
         item = {"id": "s:ai", "content_hash": "h1", "guide": _item()["guide"],
                 "receipts": [part["receipt"] for part in source.parts("s:ai", LONG)]}
         self.assertEqual(ai_refine.apply(db, {"items": [item]})["applied"], ["s:ai"])
         self.assertNotIn("s:ai", [item["id"] for item in ai_refine.queue(db, today=TODAY)["items"]])
+
+    def test_unreadable_attachment_is_not_queued_again(self):
+        """첨부를 다 받아 봤지만 하나도 못 읽은 글은 upgrade 로 매일 다시 오지 않는다(2026-12-13).
+
+        라이브: 127845·127749·128175·127340·128049·127549·127808 가 날마다 upgrade 로 재선정됐다.
+        """
+        db = FakeDb([_attached("s:blind", status="open", views=9)], sources=[_full("s:blind", "")])
+        self.assertEqual(ai_refine.pick(ai_refine._states(db), 0, today=TODAY), [])
+        payload = ai_refine.queue(db, today=TODAY)
+        self.assertEqual((payload["items"], payload["counts"]["upgrade"]), ([], 0))
+        # 반쯤이라도 읽었으면(ok=true 파일이 하나라도 있으면) 그대로 AI 가 쓴다
+        db.sources["s:blind"] = {**_full("s:blind", LONG), "meta": [
+            {"name": "공고문.pdf", "chars": 0, "full": True, "ok": False},
+            {"name": "붙임.hwp", "chars": len(LONG), "full": True, "ok": True},
+        ]}
+        self.assertEqual([(item["id"], item["reason"]) for item in ai_refine.queue(db, today=TODAY)["items"]],
+                         [("s:blind", "upgrade")])
 
     def test_targets_are_unfilled_open_rows_pending_first(self):
         report = ai_refine.refill(self._db(), dry_run=True, today=TODAY)
@@ -763,8 +782,8 @@ class RefillTest(unittest.TestCase):
             self.assertEqual((meta["full"], meta["ok"], meta["tries"]), (True, False, 3))
             self.assertEqual(db.sources["s:scan"]["text"], "")
             self.assertEqual(ai_refine.refill(db, today=TODAY)["targets"], [])
-        # 굳힌 글은 대기열에 오른다(발췌로) — 리필을 영영 기다리지 않는다
-        self.assertEqual([item["id"] for item in ai_refine.queue(db, today=TODAY)["items"]], ["s:scan"])
+        # 굳힌 글(0자 첨부)은 대기열에 오르지 않는다 — AI 가 읽을 원문이 없어 매일 다시 굴러갔다(2026-12-13)
+        self.assertEqual(ai_refine.queue(db, today=TODAY)["items"], [])
 
     def test_rows_that_failed_before_go_after_untried_rows(self):
         failed = {"program_id": "s:failed", "text": "", "attachment_hash": "",

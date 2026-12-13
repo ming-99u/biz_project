@@ -14,7 +14,7 @@
  */
 import Link from "next/link";
 import { useUrlParams } from "@/app/useUrlParams";
-import { downloadPath, fileKind, otherForms, parseFormIndex, pickForm } from "@/lib/forms";
+import { attachmentLabel, downloadPath, fileKind, otherForms, parseFormIndex, pickForm } from "@/lib/forms";
 import type { ProgramForm } from "@/lib/programs";
 
 /** 주소의 `?i=` → 지금 보여 줄 서식 (없거나 잘못된 값이면 첫 서식) */
@@ -45,7 +45,7 @@ export function FormNameHeading({ forms }: { forms: ProgramForm[] }) {
   const { form } = useSelectedForm(forms);
   return (
     <h1 className="mt-2.5 break-all text-[clamp(1.35rem,3vw,1.7rem)] font-extrabold leading-snug tracking-[-0.035em]">
-      {form?.name ?? "서식"}
+      {form?.name ?? "파일"}
     </h1>
   );
 }
@@ -102,10 +102,12 @@ export function FormDownloadSection({
 export function FormFactsRows({ forms }: { forms: ProgramForm[] }) {
   const { form } = useSelectedForm(forms);
   const kind = form ? fileKind(form.name) : undefined;
+  // 파일 이름으로 라인을 정한다 — 공고문 PDF 에 '서식 파일'이라 적지 않는다(2026-12-13)
+  const nameLabel = form && attachmentLabel(form.name) === "공고문" ? "공고문 파일" : "서식 파일";
   return (
     <>
       <div className="flex gap-4 py-2.5">
-        <dt className="w-[4.5rem] shrink-0 pt-px text-[13px] text-[var(--text-subtle)]">서식 파일</dt>
+        <dt className="w-[4.5rem] shrink-0 pt-px text-[13px] text-[var(--text-subtle)]">{nameLabel}</dt>
         <dd className="min-w-0 break-all text-[13.5px] leading-relaxed">{form?.name}</dd>
       </div>
       {kind ? (
@@ -123,9 +125,11 @@ export function OtherFormsSection({ forms, programId }: { forms: ProgramForm[]; 
   const { index } = useSelectedForm(forms);
   const others = otherForms(forms, index);
   if (others.length === 0) return null;
+  // 공고문 PDF 에 '다른 서식'이라 하지 않는다(2026-12-13)
+  const noticeOnly = others.every((other) => attachmentLabel(other.form.name) === "공고문");
   return (
     <section className="card border border-[var(--border)] p-5">
-      <h2 className="text-[16px] font-extrabold">같은 공고의 다른 서식</h2>
+      <h2 className="text-[16px] font-extrabold">{noticeOnly ? "같은 공고의 다른 공고문" : "같은 공고의 다른 서식"}</h2>
       <p className="mt-1 text-[13px] text-[var(--text-subtle)]">
         서식이 여러 개면 이름을 보고 골라 내려받으세요. 파일마다 안내를 볼 수 있어요.
       </p>

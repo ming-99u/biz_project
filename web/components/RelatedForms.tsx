@@ -12,7 +12,7 @@
  * 파일 이름이 길어 좁은 카드(약 300px)에서 한 줄로 두면 거의 다 잘린다. side 는 이름을 두 줄까지
  * 보여 주고 다운로드 링크를 아래에 두며, inline 은 한 줄에 나란히 둔다.
  */
-import { downloadPath } from "@/lib/forms";
+import { attachmentLabel, downloadPath } from "@/lib/forms";
 import type { ProgramForm } from "@/lib/programs";
 
 const LINK_CLASS =
@@ -30,15 +30,26 @@ export default function RelatedForms({
 }) {
   if (!forms.length) return null;
   const side = variant === "side";
+  // 파일 이름으로 제목을 정한다 — …통합공고.pdf 만 있는 공고에 '서식'이라 적지 않는다(2026-12-13)
+  const labels = forms.map((form) => attachmentLabel(form.name));
+  const title = labels.every((label) => label === "공고문")
+    ? "첨부 공고문"
+    : labels.includes("공고문")
+      ? "관련 서식 · 공고문"
+      : "신청 서식";
+  const note =
+    labels.every((label) => label === "공고문")
+      ? "공고문을 내려받아 자격·기간·제출서류를 확인하세요. 파일마다 안내를 먼저 보여 드려요."
+      : "다운받아 미리 적어 두면 신청할 때 빨라요. 파일마다 안내를 먼저 보여 드려요.";
   return (
-    <section aria-label="관련 서식 · 공고문" className={side ? "card border border-[var(--border)] p-4" : "mt-6"}>
+    <section aria-label={title} className={side ? "card border border-[var(--border)] p-4" : "mt-6"}>
       {side ? (
-        <p className="text-[13px] font-bold text-[var(--text-subtle)]">관련 서식 · 공고문</p>
+        <p className="text-[13px] font-bold text-[var(--text-subtle)]">{title}</p>
       ) : (
-        <h2 className="text-[16px] font-extrabold">관련 서식 · 공고문</h2>
+        <h2 className="text-[16px] font-extrabold">{title}</h2>
       )}
       <p className={`${side ? "mt-1 text-[12.5px] leading-relaxed" : "mt-2 text-[13.5px]"} text-[var(--text-subtle)]`}>
-        다운받아 미리 적어 두면 신청할 때 빨라요. 파일마다 안내를 먼저 보여 드려요.
+        {note}
       </p>
       <ul className={`${side ? "mt-2" : "mt-3"} divide-y divide-[var(--border)]`}>
         {forms.map((form, idx) => {
