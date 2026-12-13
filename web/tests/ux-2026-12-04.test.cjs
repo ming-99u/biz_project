@@ -41,7 +41,7 @@ assert.match(openHub, /rows\.slice\(0, shown\)/, "/open 도 묶음마다 일부�
 // ── 3) 상세 상단 원문·신청 ─────────────────────────────────────
 const detail = read("app/programs/[id]/page.tsx");
 const topLink = detail.indexOf("원문·신청 바로가기");
-const formCard = detail.indexOf("신청 서식 {forms.length}개");
+const formCard = detail.indexOf("신청 서식 ${applicationForms.length}개");
 assert.ok(topLink > 0, "상단에 원문·신청 바로가기가 있다");
 assert.ok(topLink < formCard, "서식 카드보다 위에 둔다(휴대폰 첫 화면)");
 

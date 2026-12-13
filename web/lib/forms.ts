@@ -125,6 +125,32 @@ export function formsOf(guide: ProgramGuide | null | undefined, attachments: { n
 }
 
 /**
+ * 첨부 파일이 '신청 서식'인지 '첨부 공고문'인지 — 파일 이름으로만 가른다(파일을 열어 보지 않는다).
+ *
+ * 2026-12-13: 기업마당 첨부는 대부분 공고문 PDF 인데 화면이 모두 '신청 서식 N개 / 서식을 먼저 받아 두면…'
+ * 으로 보여, 서식이 따로 없는 공고에서 없는 서식을 찾아가게 만들었다(128349·128359·…통합공고.pdf).
+ * 서식/신청서/양식 같은 말이 있을 때만 '서식', 공고/안내/계획 같은 말이면 '공고문', 둘 다 없으면 서식으로 본다.
+ * ("사업계획서 양식"처럼 둘 다 있는 이름은 서식 — 실제로 내려받아 적는 파일이다)
+ */
+const FORM_NAME = /서식|신청서|양식|별지|동의서|확인서|계획서|신고서/;
+const NOTICE_NAME = /공고|안내|계획|모집|시행|지침|공지|요강|설명회/;
+
+export type AttachmentLabel = "서식" | "공고문";
+
+export function attachmentLabel(name: string | null | undefined): AttachmentLabel {
+  const key = formNameKey(name ?? "");
+  if (!key) return "서식";
+  if (FORM_NAME.test(key)) return "서식";
+  if (NOTICE_NAME.test(key)) return "공고문";
+  return "서식";
+}
+
+/** 이 첨부가 공고문(안내·계획·공고 PDF)인가 — '신청 서식' 이라는 라벨을 붙이지 않게 */
+export function isNoticeAttachment(name: string | null | undefined): boolean {
+  return attachmentLabel(name) === "공고문";
+}
+
+/**
  * `?i=` 값 → 서식 번호.
  * - 없음(undefined·빈 값) → 0 (첫 번째 서식 — 링크에 i 가 빠져도 열린다)
  * - "0"~"7" 만 받는다. "1.5"·"-1"·"1abc"·" 1" 같은 값은 null → 호출부가 notFound()

@@ -18,7 +18,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import AdGate from "@/components/AdGate";
 import RelatedPrograms from "@/components/RelatedPrograms";
-import { formsOf, pickForm } from "@/lib/forms";
+import { formsOf, isNoticeAttachment, pickForm } from "@/lib/forms";
 import {
   FormDownloadSection,
   FormFactsRows,
@@ -64,19 +64,23 @@ const loadDownload = cache(async (rawId: string) => {
   const guide = guideOf(program);
   const forms = formsOf(guide, program.attachments ?? []);
   if (!pickForm(forms, 0)) return null;
-  return { program, guide, forms };
+  // 이 공고의 첨부가 모두 공고문(안내·계획·공고 PDF)인가 — 그럴 때 '서식 다운로드'라 하지 않는다(2026-12-13)
+  const noticeOnly = forms.length > 0 && forms.every((form) => isNoticeAttachment(form.name));
+  return { program, guide, forms, noticeOnly };
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const data = await loadDownload(id);
   if (!data) return { title: "서식을 찾을 수 없습니다", robots: { index: false, follow: true } };
-  const { program } = data;
+  const { program, noticeOnly } = data;
   return {
     // 서식 이름은 주소(`?i=`)에 따라 달라진다 — 서버가 만드는 제목은 공고 단위까지만 적는다(색인 제외 화면)
-    title: `${program.name} 서식 다운로드`,
+    title: noticeOnly ? `${program.name} (공고문)` : `${program.name} 서식 다운로드`,
     description: metaDescription(
-      `${program.name} 신청에 쓰는 서식 파일을 공식 사이트에서 내려받는 방법과 함께 준비할 서류, 놓치기 쉬운 점을 안내합니다.`,
+      noticeOnly
+        ? `${program.name} 공고문을 공식 사이트에서 내려받는 방법과 함께 볼 준비 서류, 놓치기 쉬운 점을 안내합니다.`
+        : `${program.name} 신청에 쓰는 서식 파일을 공식 사이트에서 내려받는 방법과 함께 준비할 서류, 놓치기 쉬운 점을 안내합니다.`,
     ),
     // 같은 내용이 상세 페이지에 이어지는 화면이라 검색 결과에 중복으로 잡히지 않게 한다. follow 는 남긴다.
     robots: { index: false, follow: true },
@@ -89,7 +93,7 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
   const data = await loadDownload(id);
   if (!data) notFound();
 
-  const { program, guide, forms } = data;
+  const { program, guide, forms, noticeOnly } = data;
   const detailHref = `/programs/${encodeURIComponent(program.id)}`;
   const status = statusOf(program as Program);
   const expired = isExpired(program as Program);
@@ -137,7 +141,7 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
           {program.name}
         </Link>
         <span aria-hidden="true">›</span>
-        <span aria-current="page" className="text-[var(--text)]">서식 다운로드</span>
+        <span aria-current="page" className="text-[var(--text)]">{noticeOnly ? "공고문 안내" : "서식 다운로드"}</span>
       </nav>
 
       <article className="mt-4 space-y-4">
@@ -150,7 +154,7 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
         {/* 제목 — 어떤 사업의 어떤 파일인지 먼저 보여 준다 */}
         <header className="card border border-[var(--border)] p-5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="badge badge-accent">서식 다운로드</span>
+            <span className="badge badge-accent">{noticeOnly ? "공고문 안내" : "서식 다운로드"}</span>
             {program.category ? <span className="badge badge-muted">{program.category}</span> : null}
             <span className={`badge ${statusBadgeClass(status)}`}>
               {STATUS_LABEL[status]}
@@ -159,8 +163,10 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
           </div>
           <FormNameHeading forms={forms} />
           <p className="mt-2 text-[14px] leading-relaxed text-[var(--text-muted)]">
-            {program.name} 신청에 쓰는 서식입니다. 파일을 내려받기 전에 어느 사업의 서식인지, 함께 준비할 서류와 놓치기
-            쉬운 점을 확인해 두세요.
+            {noticeOnly
+              ? "이 공고의 공고문입니다. 파일을 내려받기 전에 정리된 핵심과 함께 준비할 서류를 먼저 확인해 두세요."
+              : `${program.name} 신청에 쓰는 서식입니다. 파일을 내려받기 전에 어느 사업의 서식인지, 함께 준비할 서류와 놓치기
+            쉬운 점을 확인해 두세요.`}
           </p>
           <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--text-subtle)]">
             이 페이지는 서식 파일을 복사해 두지 않습니다. 아래 버튼을 누르면 공식 사이트가 열리고, 파일은 그곳에서
@@ -175,7 +181,7 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
 
         {/* 서식 정보 — 버튼을 누르기 전에 꼭 읽어야 하는 내용은 아니라 다운로드 카드 아래, 광고보다는 위 */}
         <section className="card border border-[var(--border)] p-5">
-          <h2 className="text-[16px] font-extrabold">서식 정보</h2>
+          <h2 className="text-[16px] font-extrabold">{noticeOnly ? "파일 정보" : "서식 정보"}</h2>
           <dl className="mt-3 divide-y divide-[var(--border)] border-y border-[var(--border)]">
             <FormFactsRows forms={forms} />
             {facts.map((fact) => (
@@ -206,7 +212,7 @@ export default async function FormDownloadPage({ params }: { params: Promise<{ i
 
         {docs.length > 0 ? (
           <section className="card border border-[var(--border)] p-5">
-            <h2 className="text-[16px] font-extrabold">서식과 함께 준비할 서류</h2>
+            <h2 className="text-[16px] font-extrabold">{noticeOnly ? "함께 준비할 서류" : "서식과 함께 준비할 서류"}</h2>
             <p className="mt-1 text-[13px] text-[var(--text-subtle)]">
               이 사업 공고에서 확인한 서류입니다. 신청하기 전에 미리 챙겨 두면 한 번에 끝낼 수 있어요.
             </p>

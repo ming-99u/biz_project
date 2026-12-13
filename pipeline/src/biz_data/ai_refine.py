@@ -96,6 +96,10 @@ def reason(state: dict[str, Any], *, today: dt.date | None = None) -> str | None
         return None
     if status == PENDING_STATUS:
         return "new"
+    # 원문을 하나도 못 읽은 글 — 매일 다시 골라도 AI 가 읽을 것이 없다(0자 첨부가 '전문 채움'으로 통과했다).
+    # 2026-12-13: 7건(127845·127749·128175·127340·128049·127549·127808)이 매일 upgrade 로 재선정됐다.
+    if state.get("source_blind"):
+        return None
     if state.get("refined_by") != AI:
         return "upgrade"
     same = (
@@ -133,9 +137,19 @@ def _states(db: Any) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for state in db.program_states():
         mine = held.get(str(state.get("id"))) or {}
+        meta = list(mine.get("meta") or [])
         full = source.is_full({"attachments": state.get("attachment"), "attachment_meta": mine.get("meta")})
         out.append(
-            {**state, "source_hash": str(mine.get("attachment_hash") or ""), "source_full": full, "source_meta": list(mine.get("meta") or [])}
+            {
+                **state,
+                "source_hash": str(mine.get("attachment_hash") or ""),
+                "source_full": full,
+                "source_meta": meta,
+                # 첨부는 다 받아 봤지만(full) 전부 못 읽었고(ok=false) 본문이 0자 — 다시 골라도 나아지지 않는다
+                "source_blind": bool(meta)
+                and not str(mine.get("attachment_hash") or "")
+                and all(bool(item.get("full")) and not bool(item.get("ok")) for item in meta),
+            }
         )
     return out
 

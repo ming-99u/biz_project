@@ -425,6 +425,16 @@ class TotalScaleLimitTest(unittest.TestCase):
         guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
         self.assertEqual(guide["limit_text"], "60억원")
 
+    def test_per_task_amount_with_total_project_cost(self):
+        """'과제당 총 사업비의 50%' 는 받는 돈이다 — 총사업비로 오판해 한도를 비우지 않는다(2026-12-13).
+
+        라이브: 128359 '과제당 총 사업비의 50%(최대 9.5천만원)' 가 limit_text 없이 '총사업비의 절반 이내 지원'
+        율로 나갔다(128358·128091 도 같다).
+        """
+        notice = "지원내용\n○ 과제당 총 사업비의 50% 이내(최대 9.5천만원) 지원\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "9,500만원")
+
 
 class ApplyPeriodTest(unittest.TestCase):
     """기업마당 API 기간이 빈 공고는 공고문의 신청기간 줄에서 읽는다(2026-12-06)."""

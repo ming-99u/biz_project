@@ -13,11 +13,11 @@ import {
   todayKst,
   updatedOn,
 } from "@/lib/programs";
-import { formsOf, downloadPath } from "@/lib/forms";
+import { formsOf, downloadPath, attachmentLabel } from "@/lib/forms";
 import AdGate from "@/components/AdGate";
 import { DeadlineBadge, DeadlineFact, ExpiredNotice } from "@/components/Deadline";
 import RepayPreviewCard from "@/components/RepayPreviewCard";
-import { repayPreview, repayHref } from "@/lib/repay-preview";
+import { repayPreview, repayHref, isLoanProgram } from "@/lib/repay-preview";
 import { loadCalcRules } from "@/lib/calc-config";
 import RelatedForms from "@/components/RelatedForms";
 import RelatedPrograms from "@/components/RelatedPrograms";
@@ -136,8 +136,27 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const needsNotice = !hasAmount && !hasPeriod;
   const periodLabel = program.apply_start && program.apply_end && program.apply_start !== program.apply_end ? "신청 기간" : "신청 마감";
   const forms = formsOf(guide, list(program.attachments));
+  /**
+   * 서식과 공고문을 파일 이름으로 가른다(2026-12-13) — …통합공고.pdf 를 '신청 서식'이라 하지 않게.
+   * index 는 `guide.forms` 의 원래 자리 — 다운로드 안내 주소(`?i=`)가 그 번호를 쓴다.
+   */
+  const formEntries = forms.map((form, index) => ({ form, index }));
+  const applicationForms = formEntries.filter(({ form }) => attachmentLabel(form.name) === "서식");
+  const noticeFiles = formEntries.filter(({ form }) => attachmentLabel(form.name) === "공고문");
+  const primaryFile = applicationForms[0] ?? noticeFiles[0];
+  /** 첨부 목록 중 서식 카드에 이미 나온 파일 — 같은 PDF 를 두 번 나열하지 않는다(모바일 중복) */
+  const formUrls = new Set(forms.map((form) => form.url));
+  const otherAttachments = list(program.attachments).filter((file) => !formUrls.has(file.url));
   // 이 공고가 융자라면 첫 화면에서 월 상환액을 미리 보여 준다(보조금·바우처 공고에는 붙이지 않는다)
   const calcRules = await loadCalcRules();
+  // 비교·계산 블록도 같은 기준 — 보조금·바우처 공고에 금리·상환 계산을 권하지 않는다(2026-12-13)
+  const loanProgram = isLoanProgram({
+    name: program.name,
+    category: program.category,
+    summary: program.summary,
+    rateText: guide?.rate_text ?? program.rate_text,
+    guide,
+  });
   const preview = repayPreview(
     {
       name: program.name,
@@ -164,6 +183,19 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   // '공고문에서 뽑은 핵심'의 한도·금리 카드는 핵심 요약과 **같은 값**이다(filled() 가 guide.limit_text 를 먼저 쓴다).
   // 그래서 그 칸을 없애고, 요약에 없는 내용(대상 목록·정리 문장)만 남긴다 — 남는 게 없으면 구획을 접는다.
   const hasKeyDetail = extraTargets.length > 0 || Boolean(guide?.guide_text);
+  /**
+   * 이 '핵심' 구획은 어디서 나온 것인가 — 첨부 공고문을 읽었을 때만 "공고문에서 뽑은 핵심 / 첨부 공고문 자동 정리"다.
+   * 첨부가 없거나 하나도 못 읽었거나(0자) 200자 미만이면 기업마당 요약에서 정리한 것이라 그대로 적는다(2026-12-13).
+   * (127845: 공고문 PDF 를 못 읽었는데 '공고문에서 뽑은 핵심'이라 적혀 있었다)
+   */
+  const attachmentChars = Number(guide?.quality?.attachment_chars ?? guide?.attachment_chars ?? 0);
+  const summaryBased =
+    list(program.attachments).length === 0 ||
+    !program.attachment_hash ||
+    (attachmentChars > 0 && attachmentChars < 200);
+  const keyHeading = summaryBased ? "공고에서 뽑은 핵심" : "공고문에서 뽑은 핵심";
+  const keyNote = summaryBased ? "공고 요약으로 정리" : "첨부 공고문 자동 정리";
+  const hasDocuments = list(guide?.documents).length > 0;
   // 첨부 목록의 링크도 전용 다운로드 페이지를 거치게 한다 — 기업마당 파일 주소로 바로 내보내지 않는다(2026-12-02)
   const formIndexOfUrl = new Map(forms.map((form, index) => [form.url, index]));
   const quotes = excerpt(program, 4);
@@ -367,27 +399,32 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             보낸다(2026-12-08). 예전에는 핵심 요약 바로 아래 '원문·신청 바로가기' 버튼이 있어서,
             해설·체크리스트·계산기를 보기 전에 기업마당으로 빠져나갔다.
           */}
-          {/* 서식 — 이 공고로 실제로 해야 하는 일. 휴대폰 첫 화면 안에 들어오게 맨 위에 둔다 (2026-11-30) */}
-          {forms.length > 0 ? (
+          {/* 서식 — 이 공고로 실제로 해야 하는 일. 휴대폰 첫 화면 안에 들어오게 맨 위에 둔다 (2026-11-30)
+              서식이 없고 공고문만 있는 공고는 '신청 서식'이라 하지 않는다 — 있는 파일을 사실대로 적는다(2026-12-13) */}
+          {primaryFile ? (
             <div className="mt-3 rounded-[14px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5">
-              <p className="text-[13px] font-bold text-[var(--accent-dark)]">신청 서식 {forms.length}개</p>
+              <p className="text-[13px] font-bold text-[var(--accent-dark)]">
+                {applicationForms.length > 0 ? `신청 서식 ${applicationForms.length}개` : `첨부 공고문 ${noticeFiles.length}개`}
+              </p>
               <p className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
-                서식을 먼저 받아 두면 신청할 때 빠릅니다. 파일마다 안내를 먼저 보여 드려요.
+                {applicationForms.length > 0
+                  ? "서식을 먼저 받아 두면 신청할 때 빠릅니다. 파일마다 안내를 먼저 보여 드려요."
+                  : "서식이 따로 없는 공고예요. 공고문에서 자격·기간·제출서류를 먼저 확인하세요."}
               </p>
               <a
-                href={downloadPath(program.id, 0)}
+                href={downloadPath(program.id, primaryFile.index)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary mt-2.5 h-10 w-full text-[14px] sm:w-auto sm:px-5"
               >
-                공식 문서 다운받기 ↗
+                {applicationForms.length > 0 ? "공식 문서 다운받기 ↗" : "공고문 보기 ↗"}
               </a>
             </div>
           ) : null}
 
           {/* 마감일 저장 — 서버에 파일을 만들지 않고 브라우저에서만 .ics 를 만든다(정적 캐시 유지) */}
           {!closed ? (
-            <div className="mt-3">
+            <div className="mt-3" id="deadline">
               <AddToCalendar
                 title={program.name}
                 date={program.apply_end}
@@ -403,16 +440,50 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           {/* 첫 광고 — 핵심 정보를 읽은 뒤. 서식 버튼과는 넉넉히 떨어져 있다 */}
           <AdGate surface="in-article" slot="post-top" />
 
-          {/* 이 공고를 읽은 사장님이 바로 금리·한도·상환액을 비교하게 — 분야별 비교·계산 동선 */}
+          {/* 이 공고를 읽은 사장님이 바로 금리·한도·상환액을 비교하게 — 분야별 비교·계산 동선.
+              보조금·바우처·상담 공고에는 붙이지 않는다 — 갚을 돈이 없는데 상환·금리 비교를 권하면 대출로 읽힌다(2026-12-13) */}
           <div className="mt-6">
-            <CompareLinks category={program.category} />
+            {loanProgram ? (
+              <CompareLinks category={program.category} />
+            ) : (
+              <section aria-label="이 공고에 맞는 다음 할 일" className="rounded-[14px] border border-[var(--border)] p-4">
+                <h2 className="text-[15px] font-extrabold">갚지 않아도 되는 지원이에요</h2>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+                  대출·융자가 아니라 지원금·바우처·상담 사업입니다. 상환액·금리 비교 대신 준비 서류와 마감일을 먼저
+                  챙기세요.
+                </p>
+                <ul className="mt-2 space-y-1 text-[13px]">
+                  {hasDocuments ? (
+                    <li>
+                      <a href="#documents" className="font-semibold text-[var(--accent-dark)] underline underline-offset-2">
+                        서류 체크리스트 보기 →
+                      </a>
+                    </li>
+                  ) : null}
+                  {!closed ? (
+                    <li>
+                      <a href="#deadline" className="font-semibold text-[var(--accent-dark)] underline underline-offset-2">
+                        마감일 캘린더에 저장 →
+                      </a>
+                    </li>
+                  ) : null}
+                  {program.url ? (
+                    <li>
+                      <a href="#official" className="font-semibold text-[var(--accent-dark)] underline underline-offset-2">
+                        공고 원문에서 서류·양식 확인 →
+                      </a>
+                    </li>
+                  ) : null}
+                </ul>
+              </section>
+            )}
           </div>
 
           {guide && hasKeyDetail ? (
             <section className="mt-6">
               <div className="section-head">
-                <h2>공고문에서 뽑은 핵심</h2>
-                <span className="text-[12px] text-[var(--text-subtle)]">첨부 공고문 자동 정리</span>
+                <h2>{keyHeading}</h2>
+                <span className="text-[12px] text-[var(--text-subtle)]">{keyNote}</span>
               </div>
               {/* 한도·금리 카드는 위 핵심 요약과 같은 값이라 뺐다 — 남는 것(대상 목록·정리 문장)만 보여 준다(2026-12-07) */}
               {extraTargets.length > 0 ? (
@@ -433,8 +504,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
-          {list(guide?.documents).length > 0 ? (
-            <section className="mt-6">
+          {hasDocuments ? (
+            <section className="mt-6" id="documents">
               <h2 className="text-[16px] font-extrabold">서류 체크리스트</h2>
               <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
                 {list(guide?.documents).map((document) => (
@@ -525,11 +596,12 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           {/* 둘째 광고 — 본문 중간 */}
           <AdGate surface="in-article" slot="post-mid" />
 
-          {list(program.attachments).length > 0 ? (
+          {/* 공고문 첨부 — 위 서식·공고문 목록에 이미 나온 파일은 다시 나열하지 않는다(모바일 중복, 2026-12-13) */}
+          {otherAttachments.length > 0 ? (
             <section className="mt-6">
               <h2 className="text-[16px] font-extrabold">공고문 첨부</h2>
               <ul className="mt-2 space-y-1.5">
-                {list(program.attachments).map((file) => {
+                {otherAttachments.map((file) => {
                   const index = formIndexOfUrl.get(file.url);
                   return (
                     <li key={file.name}>
