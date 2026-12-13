@@ -92,6 +92,7 @@ assert.match(detail, /const formUrls = new Set\(forms\.map\(\(form\) => form\.ur
 assert.match(detail, /const otherAttachments = list\(program\.attachments\)\.filter\(\(file\) => !formUrls\.has\(file\.url\)\)/);
 assert.match(detail, /\{otherAttachments\.length > 0 \?/, "'공고문 첨부'는 남은 파일이 있을 때만");
 assert.match(detail, /\{otherAttachments\.map\(/, "남은 파일만 나열한다");
+assert.match(detail, /<div className="hidden lg:block">\s*<RelatedForms/, "오른쪽 서식 카드는 넓은 화면에만 — 휴대폰 중복 방지");
 
 // ── 6) llms.txt — 전량 + 중복 제거 ─────────────────────────────────
 const llms = read("app/llms.txt/route.ts");

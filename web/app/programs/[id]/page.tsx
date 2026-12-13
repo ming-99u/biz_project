@@ -728,8 +728,13 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </div>
           ) : null}
 
-          {/* 서식 — 넓은 화면은 오른쪽 카드에 (본문 인라인은 lg 에서 숨긴다) */}
-          {forms.length > 0 ? <RelatedForms forms={forms} id={program.id} variant="side" /> : null}
+          {/* 서식 — 넓은 화면은 오른쪽 카드에 (본문 인라인은 lg 에서 숨긴다).
+              휴대폰에서는 인라인 목록만 보이게 오른쪽 카드도 lg 에서만 그린다 — 같은 파일이 두 번 나오지 않게(2026-12-13) */}
+          {forms.length > 0 ? (
+            <div className="hidden lg:block">
+              <RelatedForms forms={forms} id={program.id} variant="side" />
+            </div>
+          ) : null}
 
           <div className="card border border-[var(--border)] p-4">
             <p className="text-[13px] font-bold text-[var(--text-subtle)]">확인 정보</p>
