@@ -15,7 +15,7 @@ AI 는 피클(대기열 JSON)이든 Claude(MCP)든 **같은 함수**를 탄다 �
 ## 흐름
 
 ```
-collect.yml (07:40 KST)                                  피클 또는 Claude
+collect.yml (07:15 KST)                                  피클 또는 Claude
   수집 → 규칙 가공(초안) → queue.json(수집분)
   programs.json(공개 스냅샷) = 어제 공개분 + ai-snapshot
 apply-refined.yml (collect 뒤 · 08:10)

@@ -74,28 +74,29 @@ jobs:
       # 공개 직전에 한 번 열렸던 상세 주소는 404 로 캐시된다 — 화면 캐시는 배포 판(build id)으로 갈리므로
       # (docs/isr-cache.md), 새 글이 공개되면 그 자리에서 사이트를 다시 배포해야 404 가 하루씩 남지 않는다.
       # 2026-12-09 라이브: 128298 은 아침에 404 였다가 재배포 뒤 200 이 됐다.
-      - name: 공개 건수 확인
-        id: published
-        # 일부 건이 실패해도 공개된 글은 있다 — 파일이 있으면 센다
+      # 2026-12-13: 세는 기준을 `published`(새 공개)에서 `applied`(신규 공개 + 기존 글 내용 갱신)로 넓혔다 —
+      # 갱신만 된 날도 화면에는 배포 전 내용이 남으므로 같은 이유로 다시 배포해야 한다.
+      - name: 반영 건수 확인 (신규 공개 + 내용 갱신)
+        id: applied
+        # 일부 건이 실패해도 반영된 글은 있다 — 파일이 있으면 센다
         if: always()
         run: |
-          COUNT=$(python3 - "$RUNNER_TEMP/last_apply.json" <<'PY'
+          python3 - "$RUNNER_TEMP/last_apply.json" <<'PY' >> "$GITHUB_OUTPUT"
           import json, pathlib, sys
           try:
               report = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
           except Exception:
               report = {}
-          print(len(report.get("published") or []))
+          print("count=%d" % len(report.get("applied") or []))
+          print("published=%d" % len(report.get("published") or []))
           PY
-          )
-          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
 
-      - name: 공개분이 있으면 사이트 다시 배포
-        if: steps.published.outputs.count != '' && steps.published.outputs.count != '0'
+      - name: 반영분이 있으면 사이트 다시 배포
+        if: steps.applied.outputs.count != '' && steps.applied.outputs.count != '0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "새로 공개된 글 ${{ steps.published.outputs.count }}건 — 상세 404 캐시를 지우러 배포를 겁니다"
+          echo "반영 ${{ steps.applied.outputs.count }}건(그중 새 공개 ${{ steps.applied.outputs.published }}건) — 404·묵은 화면을 지우러 배포를 겁니다"
           gh workflow run cloudflare-deploy.yml --ref "${{ github.event.repository.default_branch }}"
 
       - name: 처리한 결과 파일 비우기
