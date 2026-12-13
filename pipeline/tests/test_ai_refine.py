@@ -494,6 +494,23 @@ class SnapshotTest(unittest.TestCase):
         small, note = ai_refine.trim_snapshot([{"id": "s:1", "name": "공고"}], budget=50_000)
         self.assertEqual(note, "그대로")
 
+    def test_trim_snapshot_drops_closed_guides_before_open_ones(self):
+        """2026-12-12 회귀: 상한을 조금 넘었다고 접수 중인 글의 해설까지 한꺼번에 지우지 않는다 — 마감 글부터 던다."""
+        def row(index: int, status: str, end: str) -> dict:
+            return {"id": f"s:{status}{index}", "name": "공고", "status": status, "apply_end": end,
+                    "guide": {"headline": "해설", "guide_text": "나" * 1500, "limit_text": "5,000만원"}}
+
+        rows = [row(i, "closed", "2026-01-01") for i in range(20)] + [row(i, "open", "2099-12-31") for i in range(20)]
+        full = len(json.dumps(rows, ensure_ascii=False).encode("utf-8"))
+        trimmed, note = ai_refine.trim_snapshot(rows, budget=full - 50_000)
+        self.assertLessEqual(len(json.dumps(trimmed, ensure_ascii=False).encode("utf-8")), full - 50_000)
+        open_rows = [r for r in trimmed if r["status"] == "open"]
+        self.assertTrue(all(r["guide"].get("guide_text") for r in open_rows), "접수 중인 글의 해설은 그대로")
+        self.assertTrue(any("guide_text" not in r["guide"] for r in trimmed if r["status"] == "closed"))
+        self.assertIn("해설 본문", note)
+        self.assertEqual(len(trimmed), 40)
+
+    def test_collect_keeps_ai_guides_and_keeps_new_posts_out_of_snapshot(self):
         """수집(collect)은 스냅샷의 AI 해설을 규칙 해설로 덮지 않고, 새 글을 공개 스냅샷에 넣지 않는다."""
 
         class Source:

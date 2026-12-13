@@ -90,7 +90,8 @@ jobs:
       # AI 2차 가공 대기열 — 새 글은 여기까지 비공개(pending)다. 피클(tools/queue/queue.sh)이나
       # Claude(MCP refine_next)가 해설을 쓰면 ai-apply.yml / refine_save 가 검사해 공개한다 (docs/ai-refine.md)
       - name: AI 2차 가공 대기열 내보내기 (pipeline/queue 브랜치)
-        if: steps.check.outputs.ready == 'true'
+        # 반영 단계가 오류(exit 1)로 끝나도 대기열은 올린다 — 한 건 실패로 그날 AI 가공이 통째로 멈추지 않게
+        if: always() && steps.check.outputs.ready == 'true'
         env:
           PYTHONPATH: src
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}

@@ -1,5 +1,7 @@
 # 이 저장소에서 일할 때
 
+> 수집·AI 2차 가공을 어디서(키 없이 gh 만 / 키 있는 CLI / MCP) 어떻게 돌리는지는 `AGENTS.md` 에 있다 — @AGENTS.md
+
 비즈모아 — 소상공인·자영업 정책자금 **금리 비교·상환 계산·대환 절감·자격 진단**과
 **공고문 첨부 분석** 사이트. 개인 프로젝트이고, 목적은 애드센스 광고 수익이다.
 방향 결정은 사용자가, 구현·검증은 에이전트가 맡는다.
@@ -72,7 +74,7 @@ AI 2차 가공(ai_refine.py) ── 피클: ai-export → pipeline/queue 브랜�
 ## 자주 쓰는 명령
 
 ```bash
-cd web && npm test          # 5개 테스트 파일
+cd web && npm test          # web/tests/*.test.* 전부
 cd web && npm run typecheck && npm run build
 cd pipeline && python -m unittest discover -s tests -v
 cd pipeline && python -m biz_data reviews-sync --dry-run    # 해설의 후기와 게시판 글 맞추기(미리보기)

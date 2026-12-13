@@ -466,7 +466,7 @@ def build_guide(
 
 # ── 반영·공개 ───────────────────────────────────────────────
 def apply(db: Any, payload: dict[str, Any], *, dry_run: bool = False, now: dt.datetime | None = None) -> dict[str, Any]:
-    """AI 가 쓴 결과를 반영한다. 건마다 DB 를 다시 읽어, 원문 지문이 그대로인 글만 쓴다(먼저 쓴 쪽이 이긴다)."""
+    """AI 가 쓴 결과를 반영한다. 건마다 DB 를 다시 읽어, 원문 지문이 그대로인 글만 쓴다(같은 원문에 두 번 쓰면 나중 것이 남는다)."""
     items = [item for item in payload.get("items") or [] if isinstance(item, dict)]
     skips = [item for item in payload.get("skipped") or [] if isinstance(item, dict)]
     ids = [str(item.get("id") or "") for item in items + skips if item.get("id")]
@@ -697,35 +697,76 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     """스냅샷을 파일 상한 안으로 줄인다 → (행 목록, 무엇을 덜었는지).
 
     화면은 이 파일을 **DB 를 못 읽을 때만** 쓴다. 그래서 순서는 "목록에 필요한 칸은 끝까지 지킨다" 이다.
-      1) 첨부 본문(attachment_text)·추출 정보 — 상세 발췌만 사라진다
-      2) 해설 본문(guide_text·attachment_summary) — 구조화된 한도·서류·함정은 남긴다
-      3) 해설 전체 — 목록·요약·기간으로 화면은 뜨다
+      1) 첨부 본문(attachment_text)·추출 정보 — 모든 글에서 (상세 발췌만 사라진다)
+      2) 해설 본문(guide_text·attachment_summary) → 해설 전체 — **글 하나씩**, 덜 중요한 글부터:
+         마감(closed·마감일 지남) → 상태 모름 → 접수 예정·상시 → 접수 중 순, 같은 무리에서는 마감일이 이른 글부터.
+         상한 안에 들어오는 순간 멈춘다.
 
-    2026-12-09: 공개 198건을 그대로 담으면 2MB 를 넘어 웹 번들이 커진다.
+    2026-12-12: 예전에는 2)·3) 단계를 **모든 글에 한꺼번에** 적용해서, 마감 글 103건 때문에 상한을 조금만 넘어도
+    접수 중인 글의 해설까지 0건이 됐다(스냅샷이 해설 213건 ↔ 0건을 오갔다). 그 뒤 apply-refined 가 해설 없는
+    스냅샷 행을 다시 읽어 200건 중 193건을 "검증 미달"로 떨궜다.
     """
     import json as _json
 
-    def size(rows_: list[dict[str, Any]]) -> int:
-        return len(_json.dumps(rows_, ensure_ascii=False).encode("utf-8"))
+    def size_of(row: dict[str, Any]) -> int:
+        return len(_json.dumps(row, ensure_ascii=False).encode("utf-8"))
 
     current = [dict(row) for row in rows]
-    if size(current) <= budget:
+    sizes = [size_of(row) for row in current]
+    # json.dumps(list) = "[" + ", ".join(...) + "]"
+    total = sum(sizes) + max(0, len(sizes) - 1) * 2 + 2
+    if total <= budget:
         return current, "그대로"
 
-    for row in current:
-        row.pop("attachment_text", None)
-        row.pop("attachment_meta", None)
-    if size(current) <= budget:
-        return current, "첨부 본문 뺌"
+    steps: list[str] = []
+    for index, row in enumerate(current):
+        if "attachment_text" in row or "attachment_meta" in row:
+            row.pop("attachment_text", None)
+            row.pop("attachment_meta", None)
+            new_size = size_of(row)
+            total -= sizes[index] - new_size
+            sizes[index] = new_size
+    steps.append("첨부 본문 뺌")
+    if total <= budget:
+        return current, steps[0]
 
-    for row in current:
-        guide = row.get("guide")
-        if isinstance(guide, dict):
-            guide.pop("guide_text", None)
-            guide.pop("attachment_summary", None)
-    if size(current) <= budget:
-        return current, "첨부 본문·해설 본문 뺌"
+    order = sorted(range(len(current)), key=lambda index: _trim_priority(current[index]))
+    text_trimmed = guide_dropped = 0
+    # 해설 본문을 먼저 덜고(구조화된 한도·서류·함정은 남는다), 그래도 넘치면 해설 전체를 같은 순서로 던다.
+    for stage in ("text", "guide"):
+        for index in order:
+            if total <= budget:
+                break
+            row = current[index]
+            guide = row.get("guide")
+            if not isinstance(guide, dict):
+                continue
+            if stage == "text":
+                if "guide_text" not in guide and "attachment_summary" not in guide:
+                    continue
+                guide = dict(guide)
+                guide.pop("guide_text", None)
+                guide.pop("attachment_summary", None)
+                row["guide"] = guide
+                text_trimmed += 1
+            else:
+                row.pop("guide", None)
+                guide_dropped += 1
+            new_size = size_of(row)
+            total -= sizes[index] - new_size
+            sizes[index] = new_size
+    if text_trimmed:
+        steps.append(f"해설 본문 {text_trimmed}건 뺌")
+    if guide_dropped:
+        steps.append(f"해설 {guide_dropped}건 뺌")
+    return current, "·".join(steps)
 
-    for row in current:
-        row.pop("guide", None)
-    return current, "첨부 본문·해설 뺌"
+
+_TRIM_GROUP = {"closed": 0, "unknown": 1, "": 1, "soon": 2, "always": 2, "firstcome": 3, "open": 3}
+
+
+def _trim_priority(row: dict[str, Any]) -> tuple[int, str]:
+    """스냅샷을 덜 때 먼저 던질 글이 앞에 온다 — 마감 글 → 상태 모름 → 예정·상시 → 접수 중, 마감일 이른 순."""
+    status = str(row.get("status") or "")
+    group = 0 if pipeline.is_expired(row) else _TRIM_GROUP.get(status, 1)
+    return group, str(row.get("apply_end") or "9999")
