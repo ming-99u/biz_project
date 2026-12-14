@@ -730,6 +730,13 @@ _OTHER_FIELD_LABEL = re.compile(
 # 서류 목록에서만 쓰는 규칙 — `제출서류 : …` 는 서류를 나열한 줄일 수 있어 건드리지 않는다
 _OTHER_FIELD_ONLY = re.compile(r"^" + _OTHER_FIELDS + r"\s*[:：—]")
 
+# 연락처·목록 머리 — 지원 대상 칸에 올리면 안 되는 모양 (2026-12-14)
+#  라이브 127845: "법률 부문 : 상가임대차 분쟁, 불공정 거래, … 이메일 접수 (cabeceo@kfme.or.kr)"
+#  → 상담 분야 목록에 담당자 이메일까지 붙은 값이라 '지원 대상'이 아니다. 같은 문장이 요약·JSON-LD 로도 나갔다.
+_CONTACT = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+|https?://|0\d{1,2}[-)\s]?\d{3,4}[-\s]?\d{4}")
+_LIST_HEAD = re.compile(r"^\s*[가-힣A-Za-z()·\s]{1,20}?(?:부문|분야|항목|과제|유형)\s*[:：]")
+_RECEIPT_TAIL = re.compile(r"(?:이메일|우편|방문|온라인|팩스)\s*접수\s*(?:\(|$)")
+
 # 지원 대상 줄 앞에 붙은 라벨 — "사 업 명 : …", "지원자격 : …", "지원 대상․상품 : ｢ 소상공인기본법｣".
 # 2026-12-06 라이브: 공개 105건 중 24건의 지원 대상 첫 줄이 값이 아니라 라벨 조각이었다.
 _TARGET_LABEL = re.compile(
@@ -802,6 +809,13 @@ def _is_target_fragment(text: str) -> bool:
         return True
     # 조사로 끊긴 조각 — "매출감소 … 겪는 소상공인을", "… 받은 소상공인의 성장을"
     if re.search(r"(?:을|를|의|에|에서|으로|로|와|과|및|하며|하고|그리고)$", t):
+        return True
+    # 연락처가 붙은 줄 — 대상이 아니라 접수 안내다 (2026-12-14)
+    # 라이브 127845: "법률 부문 : 상가임대차 분쟁, … 이메일 접수 (cabeceo@kfme.or.kr)" 가 지원 대상으로 나갔다.
+    if _CONTACT.search(t):
+        return True
+    # 상담·접수 **분야 목록** — "법률 부문 : …", "상담 분야 : …". 항목 이름이 앞에 붙은 줄은 대상 문장이 아니다
+    if _LIST_HEAD.match(t) or _RECEIPT_TAIL.search(t):
         return True
     if t.count("」") + t.count("｣") > t.count("「") + t.count("｢"):
         return True

@@ -12,12 +12,16 @@ import {
   reviewsOf,
   todayKst,
   updatedOn,
+  kstDate,
 } from "@/lib/programs";
 import { formsOf, downloadPath, attachmentLabel } from "@/lib/forms";
 import AdGate from "@/components/AdGate";
 import { DeadlineBadge, DeadlineFact, ExpiredNotice } from "@/components/Deadline";
 import RepayPreviewCard from "@/components/RepayPreviewCard";
-import { repayPreview, repayHref, isLoanProgram } from "@/lib/repay-preview";
+import SubsidyRateNote from "@/components/SubsidyRateNote";
+import { repayPreview, repayHref, isLoanProgram, subsidyRateText } from "@/lib/repay-preview";
+import { cleanTargets, firstUsableText, isTargetText } from "@/lib/target";
+import { programFaq, faqJsonLd, FAQ_MIN } from "@/lib/faq";
 import { loadCalcRules } from "@/lib/calc-config";
 import RelatedForms from "@/components/RelatedForms";
 import RelatedPrograms from "@/components/RelatedPrograms";
@@ -175,11 +179,27 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const refinanceCalcHref = preview
     ? `/calculator/refinance?balance=${preview.principal}&newRate=${preview.rate}`
     : "/calculator/refinance";
+  // 이차보전(이자 지원) 공고는 상환 카드 대신 안내를 둔다 — 지원율은 대출금리가 아니다(2026-12-14)
+  const subsidyText = closed ? null : subsidyRateText({ rateText: guide?.rate_text ?? program.rate_text, guide });
   // 핵심 요약과 '공고문에서 뽑은 핵심'이 같은 문장을 두 번 보여 주지 않게 —
   // 요약에 이미 나온 대상 문장은 아래 목록에서 뺀다(2026-12-07).
-  const keyTarget = (guide?.targets?.[0] || program.target || "").trim();
+  //
+  // 2026-12-14: '지원 대상' 칸에 대상이 아닌 값(상담 분야 목록·연락처)이 올라간 글을 걸러 낸다.
+  //  127845 는 "법률 부문 : … 이메일 접수 (cabeceo@kfme.or.kr)" 이 대상으로 나갔고, 같은 문장이
+  //  JSON-LD 설명에도 들어가 검색·AI 인용에 노출됐다. 값의 생김새로 거르고(lib/target.ts) 가능한 후보를 쓴다.
+  const guideTargets = cleanTargets(list(guide?.targets));
+  const rawTarget = isTargetText(program.target) ? String(program.target ?? "").trim() : "";
+  const keyTarget = (guideTargets[0] || rawTarget || "").trim();
   const squashed = (text: string) => text.replace(/[\s·∙.,·]/g, "").slice(0, 60);
-  const extraTargets = list(guide?.targets).filter((target) => squashed(target) !== squashed(keyTarget));
+  const extraTargets = guideTargets.filter((target) => squashed(target) !== squashed(keyTarget));
+  /**
+   * 아래 '지원 대상' 섹션 — 요약 카드가 세 줄에서 자를 수 있는 **긴 원문 대상**만 펼쳐 보여 준다.
+   * (126643 처럼 요약은 정확한데 아래에서 '중소기업' 한 단어로 자기모순이 생기던 자리, 2026-12-14)
+   */
+  const longTarget =
+    rawTarget && rawTarget.length > 60 && squashed(rawTarget) !== squashed(keyTarget) && !extraTargets.some((t) => squashed(t) === squashed(rawTarget))
+      ? rawTarget
+      : "";
   // '공고문에서 뽑은 핵심'의 한도·금리 카드는 핵심 요약과 **같은 값**이다(filled() 가 guide.limit_text 를 먼저 쓴다).
   // 그래서 그 칸을 없애고, 요약에 없는 내용(대상 목록·정리 문장)만 남긴다 — 남는 게 없으면 구획을 접는다.
   const hasKeyDetail = extraTargets.length > 0 || Boolean(guide?.guide_text);
@@ -207,9 +227,26 @@ export default async function ProgramDetailPage({ params }: PageProps) {
    * → 원문 요약 순으로 고르고 한 줄로 뭉친다.
    */
   const jsonLdDescription =
-    (guide?.attachment_summary ?? "").replace(/\s+/g, " ").trim() ||
-    (guide?.headline ?? "").trim() ||
-    (program.summary || program.target || "").replace(/\s+/g, " ").trim();
+    firstUsableText(guide?.attachment_summary, guide?.headline, program.summary, program.target);
+  /**
+   * 자주 묻는 질문 — 4개 사이트 공통 포맷(2026-12-14). gov·edu·home 상세에는 있는데 biz 만 없었다.
+   * 질문·답은 공고 데이터에 있는 것만 쓰고(lib/faq.ts), 답이 2개 미만이면 블록도 구조화 데이터도 그리지 않는다.
+   */
+  const faqItems = programFaq({
+    name: program.name,
+    guideFaq: (guide as { faq?: unknown } | null | undefined)?.faq,
+    targets: keyTarget ? [keyTarget] : [],
+    target: rawTarget,
+    amountText: filled(guide?.limit_text, program.limit_text),
+    rateText: filled(guide?.rate_text, program.rate_text),
+    periodText: periodText(program, status),
+    applyMethod: program.apply_method,
+    documents: list(guide?.documents),
+    exclusions: list(guide?.exclusions),
+    pitfalls: list(guide?.pitfalls),
+    contact: program.contact,
+  });
+  const faqLd = faqJsonLd(faqItems);
   // 유사 공고 — 4개 사이트 공통 점수제(lib/related.ts): 같은 지역·분야·낱말, 마감임박 가점. 최소 3건 보장
   const related = pickRelated(await getPrograms().catch(() => []), {
     category: program.category,
@@ -272,6 +309,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               }
             : {}),
       },
+      // 화면에 실제로 보이는 문답만 구조화한다 — 보이지 않는 FAQPage 는 구글 가이드 위반이다
+      ...(faqLd ? [faqLd] : []),
     ],
   };
 
@@ -355,7 +394,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <div className="stat-card">
                 <dt className="text-[12px] font-bold text-[var(--text-subtle)]">지원 대상</dt>
                 <dd className="line-clamp-3 text-[14px] font-extrabold leading-snug">
-                  {guide?.targets?.[0] || program.target || "공고문 확인"}
+                  {keyTarget || "공고문 확인"}
                 </dd>
               </div>
               {hasAmount ? (
@@ -393,6 +432,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
 
           {/* 융자 공고라면 첫 화면에서 월 상환액까지 — 계산기로 내려가지 않아도 감이 잡히게(2026-12-07) */}
           {preview && !closed ? <RepayPreviewCard preview={preview} /> : null}
+          {/* 이차보전·이자 지원 공고 — 지원율을 대출금리로 바꿔 숫자를 만들지 않고 뜻만 알려 준다(2026-12-14) */}
+          {!preview && subsidyText ? <SubsidyRateNote text={subsidyText} /> : null}
 
           {/*
             공식 원문·신청 링크는 첫 화면에서 내보내지 않는다 — 글을 다 읽고 신청하러 갈 때 맨 끝에서
@@ -565,10 +606,34 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             </section>
           ) : null}
 
-          {program.target && squashed(program.target) !== squashed(keyTarget) ? (
+          {longTarget ? (
             <section className="mt-6">
               <h2 className="text-[16px] font-extrabold">지원 대상</h2>
-              <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-[var(--text-muted)]">{program.target}</p>
+              <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-[var(--text-muted)]">{longTarget}</p>
+            </section>
+          ) : null}
+
+          {/* 자주 묻는 질문 — 화면에 보이는 문답만 구조화 데이터(FAQPage)에도 넣는다(2026-12-14) */}
+          {faqItems.length >= FAQ_MIN ? (
+            <section className="mt-6" id="faq">
+              <h2 className="text-[16px] font-extrabold">자주 묻는 질문</h2>
+              <div className="mt-2 divide-y divide-[var(--border)] rounded-[14px] border border-[var(--border)]">
+                {faqItems.map((item) => (
+                  <details key={item.q} className="px-3.5 py-2.5">
+                    <summary className="cursor-pointer text-[13.5px] font-bold leading-snug">
+                      <span aria-hidden="true" className="mr-1.5 text-[var(--accent-dark)]">Q.</span>
+                      {item.q}
+                    </summary>
+                    <p className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-[var(--text-muted)]">
+                      <span aria-hidden="true" className="mr-1.5 font-bold text-[var(--text-subtle)]">A.</span>
+                      {item.a}
+                    </p>
+                  </details>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[12px] text-[var(--text-subtle)]">
+                공고와 첨부 공고문에 적힌 내용만 정리했습니다. 세부 자격·서류는 원문에서 다시 확인하세요.
+              </p>
             </section>
           ) : null}
 
@@ -741,7 +806,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <ul className="mt-1 space-y-1 text-[12.5px] text-[var(--text-muted)]">
               <li>· 출처: {program.source === "bizinfo" ? "기업마당(중소벤처기업부)" : program.source}</li>
               <li>· 공고번호: {program.source_id}</li>
-              {program.updated_at ? <li>· 원문 수정: {program.updated_at}</li> : null}
+              {program.updated_at ? <li>· 원문 수정: {kstDate(program.updated_at) ?? program.updated_at}</li> : null}
               <li>· 정리 기준일: {checkedOn ?? FUNDS_CHECKED}</li>
             </ul>
             <p className="mt-2 text-[11.5px] leading-relaxed text-[var(--text-subtle)]">

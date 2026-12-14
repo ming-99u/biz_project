@@ -594,6 +594,32 @@ class TargetFileAndLabelTest(unittest.TestCase):
         self.assertIn("여행업에 등록된 사업자", joined)
 
 
+class ConsultationFieldTargetTest(unittest.TestCase):
+    """상담·접수 분야 목록과 연락처는 '지원 대상'이 아니다 (2026-12-14 통합 점검).
+
+    라이브: 127845 소상공인 법률·노무 상담 공고의 지원 대상이
+    "법률 부문 : 상가임대차 분쟁, 불공정 거래, 법률 계약서 검토 및 제반 법률 자문 등 소상공인 이메일 접수 (cabeceo@kfme.or.kr)"
+    로 나갔다. 상담 분야 목록에 담당자 이메일까지 붙은 값이라 대상이 아니며, 같은 문장이 요약·JSON-LD 로도 나갔다.
+    """
+
+    def test_consultation_field_list_is_not_a_target(self):
+        notice = (
+            "지원대상\n"
+            "○ 법률 부문 : 상가임대차 분쟁, 불공정 거래, 법률 계약서 검토 및 제반 법률 자문 등 소상공인 이메일 접수 (cabeceo@kfme.or.kr)\n"
+            "○ 소상공인기본법 제2조에 따른 소상공인\n"
+        )
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        joined = " ".join(guide["targets"])
+        self.assertNotIn("@", joined)
+        self.assertNotIn("부문 :", joined)
+        self.assertIn("소상공인기본법 제2조에 따른 소상공인", joined)
+
+    def test_receipt_tail_alone_is_not_a_target(self):
+        notice = "신청자격\n○ 관내 사업자등록을 마친 소상공인 이메일 접수\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertNotIn("이메일 접수", " ".join(guide["targets"]))
+
+
 class DocumentNoiseTest(unittest.TestCase):
     """서류 체크리스트에 머리말·서식 입력칸·조건문이 올라가지 않는다 (2026-12-07)."""
 

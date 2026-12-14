@@ -73,13 +73,45 @@ export function isLoanProgram(
   return rateFromText(program.guide?.rate_text) !== null || rateFromText(program.rateText) !== null;
 }
 
-/** `연 4.12%` · `4.5% 고정` → 4.12 · 4.5 (3% 미만·15% 초과는 금리로 보지 않는다) */
+/**
+ * 지원 비율 문구인가 — **대출금리가 아니라 "이자에서 깎아 주는 비율"** 이다 (2026-12-14).
+ *
+ * 라이브: 126643 부산 자금지원은 본문에 "이차보전 4%(최초 1년), 이후 2%" 라고 적혀 있는데
+ * 상환 카드가 그 4%를 **대출금리**로 삼아 "월 100,000원" 을 보여 줬다. 실제 부담은 은행금리에서 4%p 를
+ * 뺀 값이라 카드 숫자가 통째로 틀린다. 126662 충주 이자비용 지원도 지원율 3% 를 금리로 썼다.
+ *  → 이런 문구의 퍼센트는 `rateFromText` 가 금리로 돌려주지 않는다(카드·계산기 프리필에서 빠진다).
+ */
+export function isSubsidyRateText(text?: string | null): boolean {
+  const raw = String(text ?? "").trim();
+  if (!raw) return false;
+  return /이차\s*보전|이자\s*보전|이자\s*지원|이자\s*비용|이자\s*차액|지원\s*금리|지원\s*이율|지원\s*비율|지원율|보전\s*금리|차감/.test(raw);
+}
+
+/**
+ * `연 4.12%` · `4.5% 고정` → 4.12 · 4.5 (3% 미만·15% 초과는 금리로 보지 않는다).
+ * 지원 비율(이차보전·이자 지원) 문구는 **금리가 아니므로 null** — 이 값으로 상환액을 계산하지 않는다.
+ */
 export function rateFromText(text?: string | null): number | null {
+  if (isSubsidyRateText(text)) return null;
   const match = String(text ?? "").match(/(\d{1,2}(?:\.\d+)?)\s*%/);
   if (!match) return null;
   const value = Number(match[1]);
   if (!Number.isFinite(value) || value <= 0 || value > 15) return null;
   return value;
+}
+
+/**
+ * 이 공고의 금리 칸이 **지원 비율**일 때 그 문구 — 상환 카드 대신 이 문구로 안내한다.
+ * 대출금리(`연 0.8% 고정`)면 null 이다.
+ */
+export function subsidyRateText(
+  program: Pick<RepayPreviewInput, "rateText" | "guide">,
+): string | null {
+  for (const value of [program.guide?.rate_text, program.rateText]) {
+    const raw = String(value ?? "").trim();
+    if (raw && isSubsidyRateText(raw)) return raw;
+  }
+  return null;
 }
 
 /**
@@ -92,6 +124,9 @@ export function repayPreview(
   fallbackRate: number,
 ): RepayPreview | null {
   if (!isLoanProgram(program)) return null;
+  // 이차보전·이자 지원 공고 — 지원율은 금리가 아니다. 분기 기준금리로 채워 넣으면 그 숫자가
+  // 이 공고의 대출금리인 것처럼 읽히므로 카드를 만들지 않는다(계산기 프리필도 하지 않는다).
+  if (subsidyRateText(program)) return null;
   const rate = rateFromText(program.guide?.rate_text) ?? rateFromText(program.rateText) ?? fallbackRate;
   if (!(rate > 0)) return null;
 
