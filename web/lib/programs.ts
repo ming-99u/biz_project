@@ -351,19 +351,38 @@ export function reviewsOf(guide: ProgramGuide | null | undefined): ProgramReview
 }
 
 /**
+ * ISO 시각·날짜 문자열 → **한국 날짜**(YYYY-MM-DD) (2026-12-14).
+ *
+ * 왜: `String(value).slice(0,10)` 은 UTC 문자열을 그대로 자른다. Supabase 는 timestamptz 를
+ * `2026-12-13T16:00:00+00:00` 처럼 주므로, 한국 시각 12-14 01:00 에 갱신된 글이 "2026-12-13" 이 됐다.
+ * 2026-12-14 라이브: 오늘 공개한 7건이 모두 "최종 확인 2026-12-13", 사이트맵 lastmod 도 하루 전이었다.
+ * 시간이 붙은 값은 +9시간해서 날짜를 쓰고, 날짜만 있는 값(`2026-12-13`)은 그대로 둔다.
+ */
+export function kstDate(value?: string | null): string | null {
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const time = Date.parse(raw);
+  if (!Number.isFinite(time)) return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : null;
+  return new Date(time + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/**
  * 글이 마지막으로 바뀐 날(YYYY-MM-DD) — 원문 수정일과 해설(2차 가공) 생성일 중 더 최근 것.
  *
  * 2026-12-09 통합 점검: 화면의 '최종 확인'은 해설 생성일(12-08)인데 JSON-LD dateModified 는 원문 수정일(11-20)이라
  * 같은 페이지가 서로 다른 날짜를 말했고, 오늘 재작성한 글도 옛 날짜로 남았다. 표시·구조화·사이트맵이 모두
  * 이 함수를 쓰면 재작성할 때 함께 갱신된다.
+ *
+ * 2026-12-14: 날짜는 **한국 기준**(kstDate)으로 계산한다. 예전에는 UTC ISO 를 `slice(0,10)` 해서
+ * KST 09시 이전 갱신분이 하루 앞당겨졌다(라이브: 오늘 공개 7건이 "최종 확인 2026-12-13").
  */
 export function updatedOn(
   program: Pick<Program, "updated_at">,
   guide?: ProgramGuide | null,
 ): string | null {
-  const dates = [program.updated_at, guide?.generated_at]
-    .map((value) => (value ?? "").slice(0, 10))
-    .filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value))
+  const dates = [kstDate(program.updated_at), kstDate(guide?.generated_at)]
+    .filter((value): value is string => Boolean(value))
     .sort();
   return dates.length ? dates[dates.length - 1] : null;
 }

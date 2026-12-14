@@ -28,8 +28,8 @@ export function isRateText(text?: string | null): boolean {
 export function isLoanRate(text?: string | null): boolean {
   const raw = String(text ?? "").trim();
   if (!raw || !isRateText(raw)) return false;
-  // 지원비율·자부담은 금리가 아니다
-  if (/(지원|보조|자부담|사업비|보조금|집행액|계획서)/.test(raw)) return false;
+  // 지원비율·자부담·이차보전은 금리가 아니다 (2026-12-14: '이차보전 연 4%'가 '연 4' 때문에 금리로 읽혔다)
+  if (/(지원|보조|자부담|사업비|보조금|집행액|계획서|이차\s*보전|이자\s*지원|이자\s*비용|보전|차감|지원율)/.test(raw)) return false;
   return /(연\s*\d|금리|기준금리|가산|고정|변동|%p)/.test(raw);
 }
 

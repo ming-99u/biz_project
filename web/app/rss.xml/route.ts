@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPrograms, isExpired, periodText, todayKst } from "@/lib/programs";
+import { getPrograms, isExpired, periodText, todayKst, kstDate } from "@/lib/programs";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, plainTextForLlms } from "@/lib/site";
 
 /**
@@ -21,7 +21,9 @@ export async function GET() {
     .map((p) => {
       const link = `${SITE_URL}/programs/${encodeURIComponent(p.id)}`;
       const desc = plainTextForLlms(p.summary || p.target || "").slice(0, 300);
-      const pub = p.updated_at ? new Date(`${p.updated_at.slice(0, 10)}T00:00:00Z`) : new Date();
+      // 날짜는 한국 기준으로 — UTC 문자열을 그대로 자르면 KST 09시 이전 값이 하루 앞당겨진다(2026-12-14)
+      const changed = kstDate(p.updated_at);
+      const pub = changed ? new Date(`${changed}T00:00:00+09:00`) : new Date();
       const date = Number.isNaN(pub.getTime()) ? now : pub.toUTCString();
       return `    <item>
       <title>${esc(p.name)}</title>

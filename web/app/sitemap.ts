@@ -56,7 +56,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         const changed = updatedOn(program, program.guide);
         return {
           url: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
-          lastModified: changed ? new Date(`${changed}T00:00:00+09:00`) : now,
+          // lastmod 는 **날짜**다 — 화면의 '최종 확인일'(한국 기준)과 같은 날짜가 나가게 UTC 00:00 으로 적는다.
+          // (예전에는 `T00:00:00+09:00` 을 썼는데 사이트맵에는 전날 15:00Z 로 찍혀 날짜가 하루 앞서 보였다 — 2026-12-14)
+          lastModified: changed ? new Date(`${changed}T00:00:00Z`) : now,
           changeFrequency: "weekly" as const,
           priority: 0.6,
         };
