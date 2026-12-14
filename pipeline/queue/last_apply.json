@@ -1,63 +1,31 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-14T23:24:16+00:00",
+  "applied_at": "2026-12-14T23:25:41+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 12,
-    "published": 11,
+    "applied": 2,
+    "published": 2,
     "stale": 0,
     "missing": 0,
-    "rejected": 2,
+    "rejected": 0,
     "skipped": 0,
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000128354",
-    "bizinfo:PBLN_000000000128356",
-    "bizinfo:PBLN_000000000128353",
-    "bizinfo:PBLN_000000000128346",
-    "bizinfo:PBLN_000000000128347",
-    "bizinfo:PBLN_000000000128339",
-    "bizinfo:PBLN_000000000128310",
-    "bizinfo:PBLN_000000000128320",
-    "bizinfo:PBLN_000000000128326",
-    "bizinfo:PBLN_000000000128329",
-    "bizinfo:PBLN_000000000128333",
-    "bizinfo:PBLN_000000000128232"
+    "bizinfo:PBLN_000000000128340",
+    "bizinfo:PBLN_000000000128289"
   ],
   "published": [
-    "bizinfo:PBLN_000000000128354",
-    "bizinfo:PBLN_000000000128356",
-    "bizinfo:PBLN_000000000128353",
-    "bizinfo:PBLN_000000000128346",
-    "bizinfo:PBLN_000000000128347",
-    "bizinfo:PBLN_000000000128339",
-    "bizinfo:PBLN_000000000128310",
-    "bizinfo:PBLN_000000000128320",
-    "bizinfo:PBLN_000000000128326",
-    "bizinfo:PBLN_000000000128329",
-    "bizinfo:PBLN_000000000128333"
+    "bizinfo:PBLN_000000000128340",
+    "bizinfo:PBLN_000000000128289"
   ],
   "stale": [],
   "missing": [],
-  "rejected": [
-    {
-      "id": "bizinfo:PBLN_000000000128340",
-      "problems": [
-        "지원 한도로 쓸 수 없는 숫자: 5,000만원 — 원문에서 총사업비·전체 사업 규모로 보입니다. 공고문이 밝힌 지원 한도(업체당·개소당 …)를 쓰고, 없으면 비운다"
-      ]
-    },
-    {
-      "id": "bizinfo:PBLN_000000000128289",
-      "problems": [
-        "지원 한도로 쓸 수 없는 숫자: 1억 — 원문에서 총사업비·전체 사업 규모로 보입니다. 공고문이 밝힌 지원 한도(업체당·개소당 …)를 쓰고, 없으면 비운다"
-      ]
-    }
-  ],
+  "rejected": [],
   "skipped": [],
   "errors": [],
   "indexnow": {
-    "urls": 11,
+    "urls": 2,
     "status": 200,
     "skipped": null,
     "error": null
