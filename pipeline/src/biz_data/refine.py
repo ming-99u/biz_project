@@ -109,6 +109,40 @@ _COST_LABEL = re.compile(
     r"운영비|임차료|수수료|사업비|예산)\s*$"
 )
 
+# ── 금액이 '받는 돈'인지 '전체 규모'인지 가르는 라벨 (2026-12-15) ──────────────
+# 2026-12-15 통합 점검 라이브: 128340 은 「(주민창업) 연 50,000천 원 한도 지원」처럼 **한도**로 적었는데,
+# 같은 금액이 다른 줄에서 '총사업비' 곁에 한 번 나온 탓에 AI 가 쓴 정상 한도가 차단됐다. 반대로 예시 표의
+# 「(예시) 5,500만원(공급가액 5,000만원+부가세)」는 전체 사업 규모로 오판됐다.
+# 그래서 금액 하나마다 **바로 앞에서 가장 가까운 라벨**로 가른다(앞에 없으면 바로 뒤 10자를 본다 —
+# `50,000천 원 한도 지원`·`140억원 규모`처럼 라벨이 숫자 뒤에 붙는 공고문이 많다).
+_RECEIVE_LABEL = re.compile(
+    r"한도|지원\s*금액|지원\s*한도|지원금|지원액|보조금|지원비|지급액|"
+    r"기업당|업체당|개소당|점포당|과제\s*당|사업\s*당|1\s*인당|최대"
+)
+_EXAMPLE_LABEL = re.compile(r"예\s*시|\(예\)|예\)|사례|가정|모의")
+
+
+def _nearest_label(segment: str) -> str:
+    """이 조각에서 숫자에 가장 가까운(끝이 가장 뒤인) 라벨 — scale·receive·example·''"""
+    best_end, best = -1, ""
+    for kind, pattern in (("scale", _TOTAL_SCALE), ("receive", _RECEIVE_LABEL), ("example", _EXAMPLE_LABEL)):
+        for found in pattern.finditer(segment):
+            if found.end() > best_end:
+                best_end, best = found.end(), kind
+    return best
+
+
+def amount_label_kind(line: str, start: int, end: int) -> str:
+    """금액 라벨 — `scale`(전체 사업 규모) · `receive`(받는 돈) · `example`(예시 중 표) · ''(모름)
+
+    `line` 안에서 금액이 `start`~`end` 에 있는 것으로 보고 앞 24자 → 뒤 10자 순으로 본다.
+    """
+    kind = _nearest_label(line[max(0, start - 24):start])
+    if kind:
+        return kind
+    return _nearest_label(line[end:end + 10])
+
+
 _PHONE = re.compile(r"\d{2,4}\s?[-–~]\s?\d{3,4}\s?[-–~]\s?\d{4}")
 _SIGNATURE = re.compile(
     r"(?:이사장|장관|청장|원장|본부장|지사장|센터장|단장|팀장|과장|사무관|주무관|담당관|시장|군수|구청장)\s*$"
@@ -493,7 +527,12 @@ def _pick_limit(sections, lines: list[str], evidence: list[str]) -> str:
             # "…육성자금 4,000억 원 운용"은 총 운용 규모이므로 기업당 한도로 쓰지 않는다(2026-12-06).
             window = line[max(0, match.start() - 28):match.end() + 10]
             per_unit = bool(_PER_UNIT.search(window))
-            total_scale = bool(_TOTAL_SCALE.search(window))
+            # 금액 라벨(amount_label_kind) — 예시 표의 숫자는 한도가 아니고, '전체 사업 규모'로 읽히는
+            # 금액도 한도가 아니다. 다만 같은 금액이 '한도·기업당'으로 적혔으면 받는 돈이다(2026-12-15).
+            label_kind = amount_label_kind(line, match.start(1), match.end())
+            if label_kind == "example":
+                continue
+            total_scale = label_kind == "scale"
             # 바로 앞이 비용·분담금 이름이면 한도가 아니다 — "기업부담금 167만원", "월 사무관리비 50만원"
             prefix_text = line[max(0, match.start(1) - 14):match.start(1)]
             if _COST_LABEL.search(prefix_text.rstrip(" :：\t")):

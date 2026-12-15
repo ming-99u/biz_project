@@ -9,7 +9,8 @@
  *    (2026-12-14) llms.txt 가 "API 로 목록을 받아 가라"고 안내하는데 실제로는 검색 전용이라
  *    기계가 쓸 수 있는 목록 경로가 없었다(`/api/stats` 404). 지금 신청 가능한 공고를 마감임박순으로
  *    내려주고, 상세 주소·기간·한도·금리까지 함께 싣는다.
- *    - `limit` 상한 100(한 번에 100건), `offset` 상한 2,000 — 과도한 부하를 막는다.
+ *    - `limit` 기본 20·상한 100(한 번에 100건), `offset` 상한 2,000 — 과도한 부하를 막는다.
+ *      값이 없거나 0 이면 기본값으로 돌아간다(2026-12-15 — 예전에는 파라미터 없이 부르면 1건만 나갔다).
  *    - 캐시: 브라우저 5분·CDN 1시간(공고는 하루 한 번 바뀐다).
  *    - `include_closed=1` 이면 마감된 공고도 함께(기본은 신청 가능한 것만).
  */
@@ -19,18 +20,13 @@ import { limitAmount } from "@/lib/limit-amount";
 import { isLoanRate } from "@/lib/fact-labels";
 import { SITE_URL } from "@/lib/site";
 import { corsHeaders, guardRequestBurst } from "@/lib/api-guard";
+import { DEFAULT_LIST_LIMIT, paramInt } from "@/lib/api-params";
 
 export const dynamic = "force-dynamic";
 
 /** 목록 응답 상한 — 한 번에 내려가는 건수와 시작 위치 */
 const MAX_LIMIT = 100;
 const MAX_OFFSET = 2_000;
-
-function clampNumber(value: string | null, fallback: number, min: number, max: number): number {
-  const parsed = Number(value ?? "");
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(Math.max(Math.trunc(parsed), min), max);
-}
 
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
@@ -78,8 +74,9 @@ export async function GET(req: NextRequest) {
   }
 
   // ── ② 목록(기계용) — q 없이 부르면 지금 신청 가능한 공고를 마감임박순으로
-  const take = clampNumber(p.get("limit"), 20, 1, MAX_LIMIT);
-  const offset = clampNumber(p.get("offset"), 0, 0, MAX_OFFSET);
+  // 값이 없거나 0·음수면 기본값 — `Number("") === 0` 이라 예전에는 파라미터 없이 부르면 1건만 나갔다(2026-12-15)
+  const take = paramInt(p.get("limit"), DEFAULT_LIST_LIMIT, 1, MAX_LIMIT);
+  const offset = paramInt(p.get("offset"), 0, 0, MAX_OFFSET);
   const includeClosed = ["1", "true", "yes"].includes((p.get("include_closed") ?? "").toLowerCase());
   try {
     const all = await getPrograms();

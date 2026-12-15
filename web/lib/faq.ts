@@ -93,6 +93,9 @@ export function koreanPeriod(value: string): string {
   }
   const end = value.match(/^~\s*(\d{4})-(\d{2})-(\d{2})$/);
   if (end) return `${end[1]}년 ${Number(end[2])}월 ${Number(end[3])}일까지`;
+  // 날짜 하나뿐인 공고(마감일만 적힌 경우) — "2026-12-18입니다" 대신 "2026년 12월 18일까지"(2026-12-15)
+  const single = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (single) return `${single[1]}년 ${Number(single[2])}월 ${Number(single[3])}일까지`;
   const always = value.match(/^(\d{4})-(\d{2})-(\d{2})\s*~\s*상시 접수$/);
   if (always) return `${always[1]}년 ${Number(always[2])}월 ${Number(always[3])}일부터 상시 접수`;
   return value;
@@ -124,20 +127,28 @@ export function programFaq(input: FaqInput): FaqItem[] {
   const target = text(input.targets?.[0] || input.target, 200);
   if (target) items.push({ q: "지원 대상은 누구인가요?", a: `지원 대상은 ${clause(target)}` });
 
-  // 2) 얼마를 받나 — 금액이면 금액, 비율·내용이면 그대로 (금액으로 읽히지 않는 값을 '지원 금액'이라 하지 않는다)
+  // 2) 얼마를 언제까지 받나 — 금액과 기간을 **한 문답에** 담는다 (2026-12-15)
+  //    예전에는 "얼마까지 지원받을 수 있나요?" / "신청 기간은 언제까지인가요?" 로 나뉘는데,
+  //    AI 답변엔진이 인용하는 자리에는 금액·마감일이 한 문장에 들어 있는 편이 좋고(둘 다 숫자로 답한다),
+  //    사람에게도 같은 말을 두 번 묻는 목록보다 짧다.
   const amount = text(input.amountText, 160);
-  if (amount) {
-    const isAmount = /\d[\d,]*(?:\.\d+)?\s*(?:억원|억|천만원|천만|백만원|백만|만원|만|원)/.test(amount);
+  const period = text(input.periodText, 120);
+  const periodUsable = Boolean(period) && !/^(?:기간|공고)\s*확인$/.test(period);
+  const isAmount = /\d[\d,]*(?:\.\d+)?\s*(?:억원|억|천만원|천만|백만원|백만|만원|만|원)/.test(amount);
+  if (amount && periodUsable) {
+    const amountLine = isAmount ? `지원 금액은 ${clause(amount)}` : `지원 내용은 ${clause(amount)}`;
     items.push({
-      q: isAmount ? "얼마까지 지원받을 수 있나요?" : "무엇을 지원해 주나요?",
+      q: isAmount ? "지원 금액은 얼마이고 언제까지 신청할 수 있나요?" : "무엇을 언제까지 지원하나요?",
+      a: `${amountLine} 신청 기간은 ${clause(koreanPeriod(period))}`,
+    });
+  } else if (amount) {
+    // 금액이면 금액, 비율·내용이면 그대로 (금액으로 읽히지 않는 값을 '지원 금액'이라 하지 않는다)
+    items.push({
+      q: isAmount ? "지원 금액은 얼마인가요?" : "무엇을 지원해 주나요?",
       a: isAmount ? `지원 금액은 ${clause(amount)}` : `지원 내용은 ${clause(amount)}`,
     });
-  }
-
-  // 3) 언제까지 — 화면의 기간 문구 그대로(선착순·상시 표기를 새로 만들지 않는다)
-  //    기간을 못 찾은 공고는 "신청 기간은 기간 확인입니다" 같은 말이 되므로 묻지 않는다
-  const period = text(input.periodText, 120);
-  if (period && !/^(?:기간|공고)\s*확인$/.test(period)) {
+  } else if (periodUsable) {
+    // 기간을 못 찾은 공고는 "신청 기간은 기간 확인입니다" 같은 말이 되므로 묻지 않는다
     items.push({ q: "신청 기간은 언제까지인가요?", a: `신청 기간은 ${clause(koreanPeriod(period))}` });
   }
 

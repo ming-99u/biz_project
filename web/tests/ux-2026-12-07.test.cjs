@@ -26,8 +26,8 @@ assert.equal(filter.deadlineBadgeText("closed", -1), "마감");
 assert.equal(filter.deadlineBadgeText("always", null), "상시 접수");
 assert.equal(
   filter.deadlineText({ apply_start: "2026-12-01", apply_end: "2026-12-07" }, "soon", 0),
-  "2026-12-07 (오늘 마감)",
-  "마감 칸도 같은 규칙",
+  "2026-12-01 ~ 2026-12-07 (오늘 마감)",
+  "마감 칸도 같은 규칙 — 라벨이 '신청 기간'이라 시작일도 함께 쓴다(2026-12-15)",
 );
 assert.equal(filter.deadlineText({ apply_start: "2026-12-01", apply_end: "2026-12-07" }, "closed", -1), "마감");
 

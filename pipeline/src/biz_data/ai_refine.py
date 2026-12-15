@@ -362,17 +362,26 @@ def figures(text: str) -> dict[str, str]:
     return out
 
 
-def scale_figures(text: str, pattern: re.Pattern[str]) -> set[str]:
-    """금액 중 **바로 옆 말이 pattern**(총사업비·전체 규모 …)인 것의 값 집합 — 한도인지 아닌지 가르는 데 쓴다."""
-    keys: set[str] = set()
+def scale_amount_values(text: str) -> set[str]:
+    """글 안에서 **전체 사업 규모**(총사업비·운용 규모 …)로 읽히는 금액의 값 집합 — 한도로 쓰면 안 되는 값.
+
+    같은 금액이 다른 곳에서 '한도·기업당'으로 적혔거나 예시 표(`(예시) 5,500만원`)의 숫자면 규모로 보지 않는다.
+    2026-12-15 통합 점검: 128340 은 「연 50,000천 원 **한도** 지원」인데 같은 금액이 '총사업비' 곁에 한 번 나와
+    정상 한도가 차단됐다. 금액이 여러 번 나오면 **한 곳이라도 받는 돈 라벨이 있으면** 한도로 본다.
+    """
+    scale: set[str] = set()
+    receive: set[str] = set()
     for found in _FIGURE.finditer(text):
-        start = text.rfind("\n", 0, found.start()) + 1
-        end = text.find("\n", found.end())
-        line = text[start : end if end != -1 else len(text)]
-        window = line[max(0, found.start() - start - 28) : found.end() - start + 10]
-        if pattern.search(window):
-            keys.add(_figure_key(found))
-    return keys
+        line_start = text.rfind("\n", 0, found.start()) + 1
+        line_end = text.find("\n", found.end())
+        line = text[line_start : line_end if line_end != -1 else len(text)]
+        kind = refine.amount_label_kind(line, found.start() - line_start, found.end() - line_start)
+        key = _figure_key(found)
+        if kind == "scale":
+            scale.add(key)
+        elif kind in ("receive", "example"):
+            receive.add(key)
+    return scale - receive
 
 
 def _table_figures_of_item(item: dict[str, Any]) -> dict[str, str]:
@@ -433,7 +442,8 @@ def build_guide(
     # 지원 한도 칸에 총사업비(전체 사업 규모)를 쓰지 않게 — 원문이 "총사업비 6억원 · 개소당 2억원"처럼 적었을 때
     # 6억원을 '내가 받는 돈'으로 쓰면 3배 부품려 읽힌다(2026-12-12). 받는 돈(업체당·개소당·1인당)인 금액만 한도로 인정한다.
     limit_claimed = figures(str(written.get("limit_text") or ""))
-    total_scale = scale_figures(text, refine._TOTAL_SCALE) - scale_figures(text, refine._PER_UNIT)
+    # 받는 돈(업체당·개소당·1인당·한도)으로 적힌 금액만 한도로 인정한다. 예시 표의 숫자도 규모가 아니다(2026-12-15).
+    total_scale = scale_amount_values(text)
     off_limit = [shown_text for key, shown_text in limit_claimed.items() if key in total_scale]
     if off_limit:
         return {}, [

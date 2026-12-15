@@ -31,6 +31,8 @@ export interface OpenHubItem extends FilterableProgram {
   views: number;
   limit_text: string;
   hasDocuments: boolean;
+  /** 카드 소개문 — 원문 요약을 다듬은 값(lib/blurb.ts). 없으면 summary 로 대신한다(2026-12-15) */
+  blurb?: string;
   /** 금액도 기간도 문서도 못 뽑은 공고 — 카드에 '확인 필요' 배지를 단다 (2026-12-10) */
   needsCheck?: boolean;
 }
@@ -68,7 +70,7 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
           {program.provider}
           {program.agency ? ` · ${program.agency}` : ""}
         </p>
-        <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.summary}</p>
+        <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.blurb || program.summary}</p>
         <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--text-subtle)]">
           {periodText(program, status)}
           {status === "soon" && left !== null ? ` · ${daysLeftLabel(left)}` : ""}
