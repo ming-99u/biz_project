@@ -126,6 +126,31 @@ TOTAL_NOTICE = """[공고문.hwp]
 ❍ 지원대상: 18세 이상 ~ 50세 미만 청년농업인 및 농업법인
 """
 
+# 한도로 적힌 금액이 다른 줄에서 '총사업비' 곁에도 나오는 공고문 — 128340 유형 (2026-12-15)
+SAME_AMOUNT_NOTICE = """[공고문.hwp]
+2027년 석탄산업전환지역 창업활성화 지원사업 모집 공고
+❍ 사업기간: 2026. 12. 10. ~ 2027. 1. 8.
+❍ 총사업비: 5,000만원(부가세 포함)
+❍ 지원내용: 주민창업, 지역재생창업, 정태영삼 맛캐다 분야 별 지원
+  - (주민창업) 연 50,000천 원 한도 지원
+  - (지역재생창업) 신규기업 : 공간조성비 50,000천 원, 사업화자금 50,000천 원
+❍ 지원대상: 석탄산업전환지역에 주민등록을 둔 자
+"""
+
+# 예시 표에 적힌 금액 — '(예시) 5,500만원(공급가액 5,000만원+부가세)' (2026-12-15)
+EXAMPLE_TABLE_NOTICE = """[공고문.hwp]
+2027년 소상공인 매장환경개선 지원사업 공고
+❍ 사업기간: 2027. 1. 1. ~ 2027. 12. 31.
+❍ 지원내용: 매장 환경을 바꾸는 소상공인에게 시설비를 융자로 빌려 줍니다.
+  - 융자 조건은 연 2% 고정, 2년 가치(1년 거치)입니다.
+구분 | 내용
+지원 한도 | 5,500만원
+총사업비(예시) | (예시) 5,500만원(공급가액 5,000만원+부가세)
+❍ 지원대상: 서울특별시에서 1년 이상 사업장을 운영 중인 소상공인
+❍ 신청방법: 시금고(우리은행) 지점에 방문해 신청서와 사업계획서를 제출합니다. 자세한 절차는 공고문을 확인하세요.
+❍ 문의처: 서울특별시 소상공인지원과 02-000-0000
+"""
+
 
 class FakeDb:
     def __init__(self, rows: list[dict], sources: list[dict] | None = None):
@@ -311,6 +336,22 @@ class ApplyTest(unittest.TestCase):
         db = FakeDb([{**_row(), "attachment_text": TOTAL_NOTICE, "guide": {}}])
         report = ai_refine.apply(db, {"items": [_table_item("개소당 2억원 이내", TOTAL_NOTICE)]})
         self.assertEqual(report["rejected"], [])
+
+    def test_limit_labeled_amount_is_accepted_even_if_the_same_number_is_a_budget(self):
+        """같은 금액이 '총사업비' 곁에 한 번 나와도, 다른 곳에서 '한도'로 적혔으면 정상 한도다 (2026-12-15).
+
+        라이브 128340: 「(주민창업) 연 50,000천 원 한도 지원」이 총사업비 가드에 걸렸다.
+        """
+        db = FakeDb([{**_row(), "attachment_text": SAME_AMOUNT_NOTICE, "guide": {}}])
+        report = ai_refine.apply(db, {"items": [_table_item("주민창업 연 5,000만원", SAME_AMOUNT_NOTICE)]})
+        self.assertEqual(report["rejected"], [], "한도로 적힌 금액은 총사업비와 같은 값이어도 받는다")
+        self.assertEqual(db.rows["bizinfo:1"]["guide"]["limit_text"], "주민창업 연 5,000만원")
+
+    def test_example_table_amount_is_not_read_as_a_budget(self):
+        """'(예시) 5,500만원(공급가액 5.000만원+부가세)' 는 계산 예시다 — 정상 한도를 막지 않는다 (2026-12-15)."""
+        db = FakeDb([{**_row(), "attachment_text": EXAMPLE_TABLE_NOTICE, "guide": {}}])
+        report = ai_refine.apply(db, {"items": [_table_item("5,500만원", EXAMPLE_TABLE_NOTICE)]})
+        self.assertEqual(report["rejected"], [], "예시 표의 숫자는 전체 규모가 아니다")
 
     def test_cleared_number_is_marked_missing(self):
         db = FakeDb([_row()])

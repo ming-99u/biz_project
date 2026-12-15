@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { facets, getPrograms, isExpired, needsNoticeCheck, todayKst } from "@/lib/programs";
+import { listBlurb } from "@/lib/blurb";
 import ProgramsBrowser, { type ProgramCardItem } from "@/components/ProgramsBrowser";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -44,6 +45,14 @@ export default async function ProgramsPage() {
     provider: program.provider,
     agency: program.agency,
     summary: program.summary,
+    // 카드 소개문은 따로 다듬는다 — 원문 요약의 상투구·줄바꿈이 그대로 나가던 자리(2026-12-15).
+    // `summary` 는 검색(lib/program-filter.ts)이 쓰므로 전문을 그대로 넘긴다.
+    blurb: listBlurb({
+      name: program.name,
+      summary: program.summary,
+      headline: program.guide?.headline,
+      attachmentSummary: program.guide?.attachment_summary || program.attachment_summary,
+    }),
     apply_start: program.apply_start,
     apply_end: program.apply_end,
     hashtags: program.hashtags,

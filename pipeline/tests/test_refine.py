@@ -669,3 +669,18 @@ class CostLabelLimitTest(unittest.TestCase):
         notice = "사업개요\n○ 월 사무관리비 50만원\n"
         guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
         self.assertEqual(guide["limit_text"], "")
+
+    def test_limit_labeled_amount_is_a_limit_even_when_the_same_value_is_a_budget(self):
+        """같은 금액이 총사업비로도 적힌 공고 — '한도' 라벨이 붙은 곳은 받는 돈이다(2026-12-15).
+
+        라이브 128340: 「(주민창업) 연 50,000천 원 한도 지원」 + 「총사업비: 5,000만원」.
+        """
+        notice = "지원내용\n○ 총사업비: 5,000만원(부가세 포함)\n○ (주민창업) 연 50,000천 원 한도 지원\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertIn("5,000만원", guide["limit_text"])
+
+    def test_example_table_amount_is_not_a_limit(self):
+        """'(예시) 5,500만원(공급가액 5,000만원+부가세)' 는 계산 예시다 — 한도 칸에 쓰지 않는다(2026-12-15)."""
+        notice = "지원내용\n○ 총사업비(예시) | (예시) 5,500만원(공급가액 5,000만원+부가세)\n"
+        guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
+        self.assertEqual(guide["limit_text"], "")

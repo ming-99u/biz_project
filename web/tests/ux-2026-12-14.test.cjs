@@ -100,7 +100,11 @@ const full = faq.programFaq({
 assert.ok(full.length >= 4 && full.length <= faq.FAQ_MAX, "값이 있는 만큼만 묻고 최대 5개");
 assert.equal(full[0].q, "지원 대상은 누구인가요?");
 assert.match(full[0].a, /서초구에 주사무소를 둔 중소기업/);
-assert.ok(full.some((item) => item.q === "얼마까지 지원받을 수 있나요?"));
+// 2026-12-15: 금액과 마감일을 한 문답에 담는다 — 질문 문구가 바뀌어 여기서 함께 맞춘다
+const moneyFaq = full.find((item) => /얼마/.test(item.q));
+assert.ok(moneyFaq, "금액을 묻는 문답이 있다");
+assert.match(moneyFaq.a, /5천만원/, "답에 금액이 들어간다");
+assert.match(moneyFaq.a, /12월 20일/, "답에 마감일이 들어간다");
 assert.ok(full.some((item) => item.a.includes("사업자등록증명원")), "서류는 공고문에 적힌 것만");
 
 // 없는 내용은 만들지 않는다 — 값이 없으면 문답도 없다

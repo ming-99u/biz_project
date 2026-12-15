@@ -48,6 +48,8 @@ export interface ProgramCardItem extends FilterableProgram {
   views: number;
   /** 한도 문구(해설에서 뽑은 값 포함) — 없으면 빈 문자열 */
   limit_text: string;
+  /** 카드 소개문 — 원문 요약을 다듬은 값(lib/blurb.ts). 없으면 summary 로 대신한다 */
+  blurb?: string;
   /** 공고문을 정리해 뒀는지(첨부에서 뽑은 서류·조건) — 한도 문구가 없을 때 대신 보여 준다 */
   hasDocuments: boolean;
   /** 금액도 기간도 문서도 못 뽑은 공고 — '확인 필요' 배지 (2026-12-10) */
@@ -292,7 +294,7 @@ export default function ProgramsBrowser({
                   {program.provider}
                   {program.agency ? ` · ${program.agency}` : ""}
                 </p>
-                <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.summary}</p>
+                <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-[var(--text-muted)]">{program.blurb || program.summary}</p>
                 <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--text-subtle)]">{periodText(program, statusOf(program, day))}</p>
               </Link>
             </li>

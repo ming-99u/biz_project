@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { facets, getPrograms, isExpired, needsNoticeCheck, sortPrograms, todayKst, type Program } from "@/lib/programs";
+import { listBlurb } from "@/lib/blurb";
 import OpenHub, { type OpenHubItem } from "@/components/OpenHub";
 import AdGate from "@/components/AdGate";
 import { SITE_URL } from "@/lib/site";
@@ -40,6 +41,13 @@ export default async function OpenProgramsPage() {
     provider: program.provider,
     agency: program.agency,
     summary: program.summary,
+    // 카드 소개문은 따로 다듬는다 — 원문 요약의 상투구·줄바꿈이 그대로 나가던 자리(2026-12-15)
+    blurb: listBlurb({
+      name: program.name,
+      summary: program.summary,
+      headline: program.guide?.headline,
+      attachmentSummary: program.guide?.attachment_summary || program.attachment_summary,
+    }),
     apply_start: program.apply_start,
     apply_end: program.apply_end,
     hashtags: program.hashtags,

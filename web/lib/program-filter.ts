@@ -138,7 +138,12 @@ export function deadlineText(
   left: number | null,
 ): string {
   if (status === "closed") return "마감";
-  if (status === "soon" && left !== null) return `${program.apply_end ?? "확인"} (${daysLeftLabel(left)})`;
+  if (status === "soon" && left !== null) {
+    // 2026-12-15: 라벨은 '신청 기간'인데 마감임박이면 마감일만 나와 시작일이 사라졌다
+    // (`신청 기간 2026-12-18 (D-3)`). 시작일이 있으면 `2026-12-08 ~ 2026-12-18 (D-3)` 로 병기한다.
+    const end = `${program.apply_end ?? "확인"} (${daysLeftLabel(left)})`;
+    return program.apply_start ? `${program.apply_start} ~ ${end}` : end;
+  }
   return periodText(program, status);
 }
 
