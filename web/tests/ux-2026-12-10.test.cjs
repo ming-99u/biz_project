@@ -26,7 +26,7 @@ assert.equal(
   filter.periodText({ apply_start: "2026-12-04", apply_end: "2026-12-18" }),
   "2026-12-04 ~ 2026-12-18",
 );
-assert.equal(filter.deadlineText({ apply_start: "2026-12-04", apply_end: "2026-12-11" }, "soon", 1), "2026-12-11 (D-1)");
+assert.equal(filter.deadlineText({ apply_start: "2026-12-04", apply_end: "2026-12-11" }, "soon", 1), "2026-12-04 ~ 2026-12-11 (D-1)");
 
 // ── 금액을 못 뽑은 공고는 칸을 숨기고 안내로 바꾼다 (B1-a) ─────────
 assert.ok(detail.includes("const hasAmount ="), "금액이 있는지 먼저 본다");
