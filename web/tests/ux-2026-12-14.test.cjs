@@ -165,7 +165,7 @@ assert.match(read("lib/seo.ts"), /더 구체적인\(긴\) 규칙이 이긴다/, 
 const api = read("app/api/programs/route.ts");
 assert.match(api, /const MAX_LIMIT = 100/, "한 번에 100건까지만");
 assert.match(api, /const MAX_OFFSET = 2_000/, "시작 위치도 상한이 있다");
-assert.match(api, /clampNumber\(p\.get\("limit"\), 20, 1, MAX_LIMIT\)/, "limit 상한 적용");
+assert.match(api, /paramInt\(p\.get\("limit"\), DEFAULT_LIST_LIMIT, 1, MAX_LIMIT\)/, "limit 기본값·상한 적용(2026-12-15 빈 값을 0으로 읽던 clampNumber 교체)");
 assert.match(api, /s-maxage=3600/, "캐시 헤더를 둔다");
 assert.match(api, /detailUrl: `\$\{SITE_URL\}\/programs\//, "상세 주소를 함께 준다");
 assert.match(api, /rateKind/, "금리/지원율을 구분해 준다");
