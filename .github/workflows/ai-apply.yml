@@ -91,12 +91,48 @@ jobs:
           print("published=%d" % len(report.get("published") or []))
           PY
 
+      # 공개 스냅샷(web/data/programs.json)을 지금 DB 기준으로 다시 맞춘다 — 2026-12-15.
+      # 지금까지 스냅샷은 수집(collect.yml) 때만 맞춰져서, AI 가 오늘 공개한 글이 `/open` 목록(정적 HTML)에
+      # 바로 뜨지 않았다(12-15: 신규 13건이 193건짜리 목록에 없어 수집을 한 번 더 돌려 임시 조치).
+      # `ai_refine.snapshot` 이 DB 의 공개 글을 전부 담으므로, 여기서 한 번 돌리면 다음 수집까지 기다릴 필요가 없다.
+      - name: 공개 스냅샷 맞추기 (AI 가 써서 공개된 글)
+        id: snapshot
+        if: always() && steps.fetch.outputs.items != '0' && steps.applied.outputs.count != '0'
+        working-directory: pipeline
+        env:
+          PYTHONPATH: src
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::notice::SUPABASE_SERVICE_ROLE_KEY 가 없어 공개 스냅샷 맞추기를 건너뜁니다."
+            exit 0
+          fi
+          python -m biz_data ai-snapshot --snapshot ../web/data/programs.json --queue ../web/data/queue.json \
+            || echo "::warning::공개 스냅샷을 맞추지 못했습니다 — 다음 수집이 이어서 합니다(목록은 배포 뒤에도 어제 공개분까지 나갑니다)."
+
+      - name: 바뀐 스냅샷 커밋
+        id: commit
+        if: always() && steps.snapshot.outcome == 'success'
+        run: |
+          if git diff --quiet -- web/data/programs.json; then
+            echo "변경 없음"
+            exit 0
+          fi
+          git config user.name "biz-ai-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add web/data/programs.json
+          git commit -m "chore(data): AI 공개분 스냅샷 갱신 $(date -u +%Y-%m-%d)"
+          # 반영이 도는 사이 main 에 다른 커밋(수집 스냅샷 등)이 들어왔으면 그 위로 올려 다시 민다
+          git push || { git pull --rebase origin "${GITHUB_REF_NAME}" && git push; }
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
       - name: 반영분이 있으면 사이트 다시 배포
-        if: steps.applied.outputs.count != '' && steps.applied.outputs.count != '0'
+        if: always() && (steps.applied.outputs.count != '' && steps.applied.outputs.count != '0' || steps.commit.outputs.pushed == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "반영 ${{ steps.applied.outputs.count }}건(그중 새 공개 ${{ steps.applied.outputs.published }}건) — 404·묵은 화면을 지우러 배포를 겁니다"
+          echo "반영 ${{ steps.applied.outputs.count }}건(그중 새 공개 ${{ steps.applied.outputs.published }}건) — 404·묵은 화면을 지우고 스냅샷을 실으러 배포를 겁니다"
           gh workflow run cloudflare-deploy.yml --ref "${{ github.event.repository.default_branch }}"
 
       - name: 처리한 결과 파일 비우기
