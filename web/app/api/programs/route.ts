@@ -13,11 +13,16 @@
  *      값이 없거나 0 이면 기본값으로 돌아간다(2026-12-15 — 예전에는 파라미터 없이 부르면 1건만 나갔다).
  *    - 캐시: 브라우저 5분·CDN 1시간(공고는 하루 한 번 바뀐다).
  *    - `include_closed=1` 이면 마감된 공고도 함께(기본은 신청 가능한 것만).
+ *
+ * 2026-12-16 — 목록을 **매 요청 DB 에서 읽지 않는다**(lib/program-list.ts).
+ *  이 라우트가 `force-dynamic` 인 채로 요청마다 공고 337행을 DB 에서 읽고 다시 다듬어(실측 63ms),
+ *  캐시가 빈 순간마다 503(error code: 1102 — 무료 플랜 CPU 10ms 초과)이 났다. 지금은 시작할 때 만든
+ *  카드 목록에서 잘라 내보내므로 요청 처리에 드는 CPU 가 1ms 아래다. 데이터는 저장소 스냅샷이며,
+ *  수집·AI 반영 뒤 재배포에서 갱신된다(docs/isr-cache.md).
  */
 import { NextRequest, NextResponse } from "next/server";
-import { filterPrograms, getPrograms, isExpired, statusOf, updatedOn, todayKst } from "@/lib/programs";
-import { limitAmount } from "@/lib/limit-amount";
-import { isLoanRate } from "@/lib/fact-labels";
+import { filterPrograms, todayKst } from "@/lib/program-filter";
+import { CARD_ITEMS, apiItems, apiTotal } from "@/lib/program-list";
 import { SITE_URL } from "@/lib/site";
 import { corsHeaders, guardRequestBurst } from "@/lib/api-guard";
 import { DEFAULT_LIST_LIMIT, paramInt } from "@/lib/api-params";
@@ -47,30 +52,24 @@ export async function GET(req: NextRequest) {
 
   // ── ① 검색(게시판 글쓰기) — 2글자부터, 최대 20건
   if (q.length >= 2) {
-    try {
-      const all = await getPrograms();
-      const items = filterPrograms(all, { q })
-        .slice(0, pageSize)
-        .map((program) => ({
-          id: program.id,
-          name: program.name,
-          category: program.category,
-          region: program.region,
-          provider: program.provider,
-        }));
-      return NextResponse.json(
-        { items },
-        {
-          // 2026-12-12: 공개 정보(이름·분야·지역·기관)만 내려가므로 CDN·브라우저에 둘 수 있다.
-          // 공고는 하루 한 번만 바뀌므로 1시간이면 충분하고, 짧은 캐시는 같은 검색어를 거듭 부르는
-          // 자동 트래픽이 매번 테이블을 다시 읽게 만들었다(Supabase 전송량).
-          headers: { ...corsHeaders(req), "Cache-Control": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400" },
-        }
-      );
-    } catch (err) {
-      console.error("[api/programs GET]", err);
-      return NextResponse.json({ items: [] }, { headers: { "Cache-Control": "no-store" } });
-    }
+    const items = filterPrograms(CARD_ITEMS, { q })
+      .slice(0, pageSize)
+      .map((program) => ({
+        id: program.id,
+        name: program.name,
+        category: program.category,
+        region: program.region,
+        provider: program.provider,
+      }));
+    return NextResponse.json(
+      { items },
+      {
+        // 2026-12-12: 공개 정보(이름·분야·지역·기관)만 내려가므로 CDN·브라우저에 둘 수 있다.
+        // 공고는 하루 한 번만 바뀌므로 1시간이면 충분하고, 짧은 캐시는 같은 검색어를 거듭 부르는
+        // 자동 트래픽이 매번 테이블을 다시 읽게 만들었다(Supabase 전송량).
+        headers: { ...corsHeaders(req), "Cache-Control": "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400" },
+      }
+    );
   }
 
   // ── ② 목록(기계용) — q 없이 부르면 지금 신청 가능한 공고를 마감임박순으로
@@ -79,39 +78,13 @@ export async function GET(req: NextRequest) {
   const offset = paramInt(p.get("offset"), 0, 0, MAX_OFFSET);
   const includeClosed = ["1", "true", "yes"].includes((p.get("include_closed") ?? "").toLowerCase());
   try {
-    const all = await getPrograms();
-    const rows = includeClosed ? all : all.filter((program) => !isExpired(program));
     const today = todayKst();
-    const items = rows.slice(offset, offset + take).map((program) => {
-      const amount = limitAmount(program.guide?.limit_text || program.limit_text || "");
-      const rate = (program.guide?.rate_text || program.rate_text || "").trim();
-      return {
-        id: program.id,
-        name: program.name,
-        category: program.category ?? null,
-        subcategory: program.subcategory ?? null,
-        region: program.region ?? null,
-        provider: program.provider ?? null,
-        agency: program.agency ?? null,
-        target: program.target ?? null,
-        limitText: amount?.text ?? null,
-        // 금리 칸에 지원 비율(이차보전·이자 지원)이 들어 있으면 금리로 부르지 않는다(2026-12-14)
-        rateText: rate || null,
-        rateKind: rate ? (isLoanRate(rate) ? "loan_rate" : "support_rate") : null,
-        applyStart: program.apply_start ?? null,
-        applyEnd: program.apply_end ?? null,
-        status: statusOf(program, today),
-        checkedOn: updatedOn(program, program.guide),
-        detailUrl: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
-        sourceUrl: program.url ?? null,
-        attachments: Array.isArray(program.attachments) ? program.attachments.length : 0,
-      };
-    });
+    const items = apiItems(offset, take, includeClosed, today);
     return NextResponse.json(
       {
         site: SITE_URL,
         notice: "민간 정보 서비스입니다. 접수·자격은 공고 원문과 담당 기관 안내를 따르세요.",
-        total: rows.length,
+        total: apiTotal(includeClosed, today),
         limit: take,
         offset,
         includeClosed,

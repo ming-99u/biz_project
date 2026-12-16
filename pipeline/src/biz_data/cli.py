@@ -493,7 +493,8 @@ def cmd_ai_snapshot(args: argparse.Namespace) -> int:
     mode = "드라이런 — " if args.dry_run else ""
     print(
         f"{mode}공개 스냅샷 {len(rows)}건 — DB 공개분에서 채움 · 새 글 {counts['added']}건 · "
-        f"해설 {counts['updated']}건 맞춤 · 비공개 글 {counts['removed']}건 뺌 · {size:,}바이트({trimmed}) → {args.snapshot}"
+        f"해설 {counts['updated']}건 맞춤 · 비공개·삭제 글 {counts['removed']}건 뺌"
+        f"(DB에 없는 글 {counts.get('pruned', 0)}건 포함) · {size:,}바이트({trimmed}) → {args.snapshot}"
     )
     return 0
 

@@ -320,6 +320,21 @@ export function facets(rows: Pick<FilterableProgram, "category" | "region">[]): 
 }
 
 /**
+ * 기간을 연장한 공고인가 — 제목이 그렇게 말할 때만 (2026-12-16).
+ *
+ * 128377 은 제목이 "… 신청기간 연장" 인데 신청 기간이 `2026-09-28 ~ 2026-12-31` 로 적혔다.
+ * 앞 날짜는 **원 공고의 시작일**이라, 마감이 3개월 뒤인 공고처럼 보였다. 표시는 기간을 그대로 두고
+ * "(기간 연장)"을 붙인다 — 숫자를 지어내지 않으면서 왜 시작일이 오래전인지 알 수 있게.
+ *
+ * "유효기간 연장신청"(127848·127849 같은 인증 유효기간 연장 접수)은 공고 기간 연장이 아니다 — 뺀다.
+ */
+export function isExtendedNotice(name: string | null | undefined): boolean {
+  const text = String(name ?? "");
+  if (!text || /유효\s*기간\s*연/.test(text)) return false;
+  return /(?:신청|접수|모집|공모|지원)?\s*기간\s*연\s*장|기간연장|연\s*장\s*(?:공고|모집|접수)/.test(text);
+}
+
+/**
  * 기간 표시 — '2026-11-01 ~ 2026-11-30'
  *
  * 한쪽 날짜만 있는 공고에 `?` 를 채우지 않는다(2026-12-08). `2026-12-01 ~ ?` 는 "끝이 정해지지 않은
@@ -333,6 +348,16 @@ export function facets(rows: Pick<FilterableProgram, "category" | "region">[]): 
  * 같은 공고가 화면마다 다른 기간 문구로 읽히지 않게.
  */
 export function periodText(
+  p: Pick<FilterableProgram, "apply_start" | "apply_end"> &
+    Partial<Pick<FilterableProgram, "name" | "summary" | "status">> & { apply_method?: string | null },
+  status?: ProgramStatus,
+): string {
+  const base = periodBase(p, status);
+  // 연장 공고 — 기간 숫자는 공고문 그대로 두고, 왜 시작일이 오래전인지만 덧붙인다
+  return p.apply_end && isExtendedNotice(p.name) ? `${base} (기간 연장)` : base;
+}
+
+function periodBase(
   p: Pick<FilterableProgram, "apply_start" | "apply_end"> &
     Partial<Pick<FilterableProgram, "name" | "summary" | "status">> & { apply_method?: string | null },
   status?: ProgramStatus,

@@ -121,8 +121,8 @@ const browser = read("components/ProgramsBrowser.tsx");
 const openHub = read("components/OpenHub.tsx");
 assert.match(browser, /program\.blurb \|\| program\.summary/);
 assert.match(openHub, /program\.blurb \|\| program\.summary/);
-const listPage = read("app/programs/page.tsx");
-assert.match(listPage, /blurb: listBlurb\(/, "목록 화면이 소개문을 만든다");
+// 2026-12-16: 목록 화면의 소개문은 lib/program-list.ts 가 만든다(카드 목록을 시작할 때 한 번만)
+assert.match(read("lib/program-list.ts"), /blurb: listBlurb\(/, "목록 화면이 소개문을 만든다");
 assert.match(read("app/open/page.tsx"), /blurb: listBlurb\(/, "허브 화면도 같은 함수");
 
 // ── 4) FAQ — 금액과 마감일이 한 문답에 ───────────────────────────

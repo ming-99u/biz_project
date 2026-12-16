@@ -638,10 +638,14 @@ def snapshot(
     화면은 DB 를 못 읽거나 DB 에 그 글이 없을 때 이 파일을 대신 읽는다. 그래서 파일에도 같은 문이 걸려야 한다.
       * **DB 에서 공개 중인 글은 모두 들어 온다** — 지난 파일에 있던 글만 담으면 Supabase 가 잠깐 막힘 때
         사이트가 몇십 건짜리로 보인다(2026-12-09: 공개 198건인데 스냅샷 32건)
-      * DB 가 숨긴 글(pending·skipped)은 뺀다
+      * DB 가 숨긴 글(pending·skipped)·지운 글(deleted_at)은 뺀다
       * 수집분(queue.json) 가운데 AI 가 써서 공개된 글도 넣는다
       * 이미 있는 글의 해설이 AI 가 쓴 것이면 DB 값으로 맞춘다
-    DB 에 아직 없는 글(이 방식 도입 전부터 스냅샷에 있던 글)은 그대로 둔다 — DB 에 들어가 pending 이 되면 그때 빠진다.
+      * **DB 에 없는 글은 뺀다** — 2026-12-16에 규칙을 바꿨다. 전에는 "DB 에 아직 없는 글은 그대로 둔다"
+        였는데, 그 규칙으로 DB 에서 지워진 글 7건이 스냅샷에만 남아 `/open`·`/programs`·사이트맵
+        어디에도 없는 '고아 상세'(열리지만 내부 링크·색인 0)가 됐다.
+        DB 를 못 읽은 경우(program_states 가 빈 목록)에는 **아무것도 지우지 않는다** — 그때 스냅샷을
+        비우면 사이트가 빈 목록이 된다.
     """
     states = {
         str(state.get("id")): state
@@ -651,7 +655,20 @@ def snapshot(
     def state_of(row: dict[str, Any]) -> dict[str, Any] | None:
         return states.get(str(row.get("id") or ""))
 
-    kept = [row for row in public if state_of(row) is None or not pipeline.is_hidden(state_of(row))]
+    # DB 를 실제로 읽었는가 — 못 읽었으면(상태 0건) DB 에 없는 글을 지우지 않는다
+    db_read = bool(states)
+
+    def removable(row: dict[str, Any]) -> bool:
+        """이 스냅샷 행을 뺄까 — DB 에 없거나, 지워졌거나, 비공개(pending·skipped)인 글"""
+        state = state_of(row)
+        if state is None:
+            return db_read
+        if str(state.get("deleted_at") or "").strip():
+            return True
+        return pipeline.is_hidden(state)
+
+    pruned = [row for row in public if state_of(row) is None and db_read]
+    kept = [row for row in public if not removable(row)]
     have = pipeline.public_ids(kept)
 
     # DB 의 공개 글 — 지난 스냅샷 순서를 지키고, 빠져 있던 글을 뒤에 붙인다.
@@ -678,6 +695,7 @@ def snapshot(
     merged, changed = pipeline.merge_rows(kept + from_db + added, written)
     counts = {
         "removed": len(public) - len(kept),
+        "pruned": len(pruned),
         "added": len(added) + len(from_db),
         "updated": max(0, changed - len(added) - len(from_db)),
     }

@@ -169,6 +169,7 @@ class FakeDb:
                 "apply_end": row.get("apply_end"),
                 "content_hash": row.get("content_hash"),
                 "attachment_hash": row.get("attachment_hash"),
+                "deleted_at": row.get("deleted_at"),
                 "refined_by": (row.get("guide") or {}).get("refined_by"),
                 "ai_content_hash": (row.get("guide") or {}).get("content_hash"),
                 "ai_attachment_hash": (row.get("guide") or {}).get("attachment_hash"),
@@ -193,8 +194,12 @@ class FakeDb:
         self.sources[row["program_id"]] = dict(row)
 
     def public_programs(self):
-        """화면에 나가는 글 — pending·skipped 는 빼고, 실제 DB 처럼 모든 칸을 실어 준다."""
-        return [dict(row) for row in self.rows.values() if row["status"] not in ("pending", "skipped")]
+        """화면에 나가는 글 — pending·skipped·지운 글(deleted_at)은 빼고, 실제 DB 처럼 모든 칸을 실어 준다."""
+        return [
+            dict(row)
+            for row in self.rows.values()
+            if row["status"] not in ("pending", "skipped") and not row.get("deleted_at")
+        ]
 
     def refine_rules(self):
         return {"version": 7, "body": "사장님 말로 쓴다"}
@@ -486,8 +491,9 @@ class SnapshotTest(unittest.TestCase):
         rows, counts = ai_refine.snapshot(db, public, queue, today=TODAY)
         # DB 에서 공개 중인 글은 마감(closed)도 스냅샷에 남는다 — 화면이 DB 대신 이 파일을 읽어도
         # 마감 공고 상세가 404 가 되지 않게(2026-12-09)
-        self.assertEqual([row["id"] for row in rows], ["s:rule", "s:ai", "s:not-in-db", "s:new-ai", "s:ai-expired"])
-        self.assertEqual(counts, {"removed": 1, "added": 2, "updated": 0})
+        # 2026-12-16: DB 에 없는 글(s:not-in-db)은 스냅샷에서 뺀다 — 고아 상세를 만들지 않게
+        self.assertEqual([row["id"] for row in rows], ["s:rule", "s:ai", "s:new-ai", "s:ai-expired"])
+        self.assertEqual(counts, {"removed": 2, "pruned": 1, "added": 2, "updated": 0})
         by_id = {row["id"]: row for row in rows}
         self.assertEqual(by_id["s:ai"]["guide"]["headline"], "AI 가 쓴 해설")
         self.assertEqual(by_id["s:ai"]["limit_text"], "AI 한도")
@@ -505,14 +511,30 @@ class SnapshotTest(unittest.TestCase):
             _row("s:pending", status="pending"),
         ])
         rows, counts = ai_refine.snapshot(db, [{"id": "s:old-in-file"}, {"id": "s:gone"}], [], today=TODAY)
-        # DB 에 없는 옛 글(s:gone)은 그대로 두고, DB 에만 있던 공개 글을 뒤에 붙인다
+        # DB 에 없는 옛 글(s:gone)은 이제 뺀다(2026-12-16) — DB 에만 있던 공개 글은 뒤에 붙인다
         self.assertEqual(
-            [row["id"] for row in rows], ["s:old-in-file", "s:gone", "s:only-in-db", "s:ai-only-in-db"]
+            [row["id"] for row in rows], ["s:old-in-file", "s:only-in-db", "s:ai-only-in-db"]
         )
         by_id = {row["id"]: row for row in rows}
         self.assertEqual(by_id["s:only-in-db"]["name"], "DB 에만 있던 글")
         self.assertEqual(counts["added"], 2)
+        self.assertEqual(counts["pruned"], 1)
         self.assertNotIn("s:pending", by_id, "AI 가 쓰지 않은 글은 공개 스냅샷에 들어가지 않는다")
+
+    def test_snapshot_prunes_deleted_rows(self):
+        """DB 에서 지운 글(soft delete)은 스냅샷에도 남지 않는다 — 열리지만 어디서도 링크되지 않는 상세를 막는다."""
+        db = FakeDb([
+            {**_row("s:live", status="open"), "name": "공개 글"},
+            {**_row("s:deleted", status="open"), "name": "지운 글", "deleted_at": "2026-12-15T00:00:00+00:00"},
+        ])
+        rows, _counts = ai_refine.snapshot(db, [{"id": "s:live"}, {"id": "s:deleted"}], [], today=TODAY)
+        self.assertEqual([row["id"] for row in rows], ["s:live"])
+
+    def test_snapshot_keeps_rows_when_db_cannot_be_read(self):
+        """DB 를 못 읽었을 때(상태 0건)는 아무것도 지우지 않는다 — 스냅샷이 통째로 비면 사이트가 빈 목록이 된다."""
+        rows, counts = ai_refine.snapshot(FakeDb([]), [{"id": "s:1"}, {"id": "s:2"}], [], today=TODAY)
+        self.assertEqual([row["id"] for row in rows], ["s:1", "s:2"])
+        self.assertEqual(counts["pruned"], 0)
 
     def test_trim_snapshot_keeps_file_small(self):
         """파일은 웹 번들에 들어간다 — 상한을 넘으면 본문부터 던다(목록에 필요한 칸은 지킨다)."""

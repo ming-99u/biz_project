@@ -98,7 +98,7 @@ assert.match(detail, /<div className="hidden lg:block">\s*<RelatedForms/, "오�
 const llms = read("app/llms.txt/route.ts");
 assert.ok(!/open\.slice\(0, 120\)/.test(llms), "120건 상한을 없앤다");
 assert.match(llms, /const rest = open\.slice\(TOP\)/, "상단에 나온 글은 아래 목록에서 뺀다");
-assert.match(llms, /\.\.\.topOpen\(top, today\)/, "상단 10건");
+assert.match(llms, /\.\.\.topOpen\(open, today, TOP\)/, "상단 30건 — 이름·마감·한도");
 assert.match(llms, /\.\.\.rest\.map\(/, "나머지 전부");
 assert.match(llms, /접수 중 \$\{open\.length\}건/, "접수 중 전체 건수를 적는다");
 
