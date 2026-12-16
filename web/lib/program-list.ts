@@ -159,18 +159,26 @@ const API_ROWS: ApiRow[] = (() => {
 
 /**
  * API 응답 한 건 — `program` 을 떼고 상태만 요청 날짜로 다시 센다.
- * `offset` 은 **응답에 실제로 들어가는 목록**(마감 제외 목록 또는 전체 목록)의 시작 위치다 —
- * 마감 제외 목록에서 offset=20 은 ‘신청 가능한 공고의 21번째’를 뜻한다(2026-12-16 정리).
+ * `offset` 은 **응답에 실제로 들어가는 목록**의 시작 위치다 — 마감 제외 목록에서 offset=20 은
+ * ‘신청 가능한 공고의 21번째’, `include_closed=1` 이면 **신청 가능한 공고를 모두 지난 뒤** 마감된 공고로 넘어간다
+ * (2026-12-16 정리, 같은 날 오후 순서 교정).
+ *
+ * 2026-12-16 오후 — `include_closed=1` 일 때도 **신청 가능한 공고를 앞, 마감된 공고를 뒤**에 놓는다.
+ *   카드 순서(마감임박순)에는 이미 마감된 글이 앞에 오기 때문에, 예전에는 `include_closed=1` 의 첫 청크가
+ *   통째로 ‘마감’이었다. 화면이 그 첫 청크만 받고 멈추자 기본 목록(마감 숨김)이 0건이 되어 /programs 가
+ *   비어 보였다(배포 뒤 실측). 이제 부분 로드로 멈춰도 화면에는 신청 가능한 공고가 남는다.
  */
 export function apiItems(offset: number, take: number, includeClosed: boolean, today: string): ApiProgramItem[] {
+  // 신청 가능한 공고와 마감된 공고를 나눠 — 신청 가능한 것부터 내보낸다(각 묶음 안은 마감임박순 그대로)
+  const live: ApiRow[] = [];
+  const expired: ApiRow[] = [];
+  for (const row of API_ROWS) (isExpired(row.program, today) ? expired : live).push(row);
+  const ordered = includeClosed ? [...live, ...expired] : live;
+
   const out: ApiProgramItem[] = [];
-  let position = -1;
-  for (const row of API_ROWS) {
-    if (!includeClosed && isExpired(row.program, today)) continue;
-    position += 1;
-    if (position < offset) continue;
+  for (let position = offset; position < ordered.length; position += 1) {
     if (out.length >= take) break;
-    const { program, ...rest } = row;
+    const { program, ...rest } = ordered[position];
     out.push({ ...rest, status: statusOf(program, today) });
   }
   return out;

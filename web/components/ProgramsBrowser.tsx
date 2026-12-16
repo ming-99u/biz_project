@@ -110,19 +110,33 @@ export default function ProgramsBrowser({
     if (pending.current) return pending.current;
     const run = (async () => {
       setLoadingAll(true);
-      // 처음부터 100건씩 — 서버가 그린 첫 20장과 **같은 순서**의 앞부분이라 화면이 흔들리지 않는다
-      const collected: ProgramCardItem[] = [];
+      // 서버가 그린 첫 20장을 **버리지 않고** 이어 붙인다.
+      //   예전에는 빈 배열에서 시작해 첫 청크로 통째로 덮어썼는데, `include_closed=1` 응답은 마감임박순이라
+      //   첫 청크가 이미 마감된 공고 100건이고, 두 번째 청크가 한 번 실패하면 화면이 '마감 100건'만 남아
+      //   기본 필터에서 목록이 0건이 됐다(2026-12-16 배포 뒤 /programs 실측). 이제는 어떤 청크가 실패해도
+      //   서버가 그린 신청 가능한 카드가 그대로 남는다.
+      const byId = new Map<string, ProgramCardItem>(allRef.current.map((item) => [item.id, item] as const));
       for (let offset = 0; offset < total; offset += FETCH_CHUNK) {
-        const response = await fetch(`/api/programs?limit=${FETCH_CHUNK}&offset=${offset}&include_closed=1`, {
-          headers: { Accept: "application/json" },
-        });
-        if (!response.ok) break;
-        const data = (await response.json()) as { items?: ApiProgramItem[] };
-        const rows = Array.isArray(data.items) ? data.items : [];
+        // 한 청크가 실패해도 그 자리에서 포기하지 않는다(CDN·CPU 10ms 순간 실패 대비 한 번 더)
+        let rows: ApiProgramItem[] = [];
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const response = await fetch(`/api/programs?limit=${FETCH_CHUNK}&offset=${offset}&include_closed=1`, {
+              headers: { Accept: "application/json" },
+            });
+            if (!response.ok) continue;
+            const data = (await response.json()) as { items?: ApiProgramItem[] };
+            rows = Array.isArray(data.items) ? data.items : [];
+            break;
+          } catch {
+            // 다음 시도로 넘어간다
+          }
+        }
         if (!rows.length) break;
-        collected.push(...rows.map(cardFromApiItem));
-        allRef.current = collected;
-        setAll(collected);
+        for (const row of rows) byId.set(row.id, cardFromApiItem(row));
+        allRef.current = [...byId.values()];
+        setAll(allRef.current);
+        if (allRef.current.length >= total) break;
         if (rows.length < FETCH_CHUNK) break;
       }
     })();
