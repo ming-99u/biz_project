@@ -1,823 +1,6 @@
 [
   {
     "source": "bizinfo",
-    "source_id": "PBLN_000000000128172",
-    "name": "[경남] 김해시 2027년 청년창업농 맞춤형 지원사업 공모계획 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128172",
-    "category": "창업",
-    "subcategory": "사업화지원",
-    "region": "경남",
-    "provider": "경상남도",
-    "agency": "기초자치단체",
-    "contact": "김해시 농업정책과 농촌인력복지팀 055-350-4053",
-    "target": "창업벤처",
-    "summary": "청년농업인의 다양항 창농아이디어를 지원하여 경쟁력 있는 농업 경영체 육성을 위한 「2027년 청년 창업농 맞춤형 지원사업」 공모계획을 공고합니다.\n관내 거주 청년농업인(18세 이상 ~ 50세 미만(‘77~’09 출생))\n농업법인: 영농조합법인\n청년농업인의 맞춤형 창농 아이디어 지원\n시설농업 분야 : 개소당 6억원 내외(50% 지원)\n노지농업, 체험 및 가공 분야 : 개소당 3억원 내외(50% 지원)\n기타창농 분야 : 개소당 2억원 내외(50% 지원)",
-    "apply_method": "방문 접수\n접수처 : 김해시 농업정책과 농촌인력복지팀, 전하로198번길 102",
-    "apply_start": "2026-11-25",
-    "apply_end": "2026-12-16",
-    "status": "soon",
-    "views": 12663,
-    "hashtags": [
-      "창업",
-      "경남",
-      "2026",
-      "기초자치단체",
-      "김해시",
-      "청년농업인",
-      "청년",
-      "농업법인"
-    ],
-    "attachments": [
-      {
-        "name": "2027년 청년창업농 맞춤형 지원사업 공모계획 공고.hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781130&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMTMwIiwiZmlsZVNuIjoiMCJ9.urdvanTgMvmafL8N4H5hrL8vySfzaSTdy2v1WTixtZ8"
-      }
-    ],
-    "updated_at": "2026-11-27 14:17:22",
-    "extra": {
-      "registered_at": "2026-11-27 11:24:48",
-      "category_code": "창업"
-    },
-    "id": "bizinfo:PBLN_000000000128172",
-    "content_hash": "80591c10d01be2bf02c914bc036e378b",
-    "attachment_hash": "d2779e5f9855f2281a7d68ffdb5e4063",
-    "attachment_summary": "김해에 사는 만 18~49세 청년농업인이나 영농조합법인이 창농 아이디어를 사업화하도록 시설·장비를 지원해요.\n시설농업은 개소당 6억원, 노지·체험·가공은 3억원, 기타창농은 2억원 안팍을 절반씩 대줘요.\n신청은 12월 16일까지 김해시 농업정책과로 방문접수합니다.",
-    "limit_text": "시설농업 6억원·노지 3억원·기타 2억원",
-    "rate_text": "",
-    "exclusions": [
-      "지방보조금 관리 법령상 지방보조사업 수행배제 대상자는 신청할 수 없어요",
-      "토지·하우스 구입비와 임차료, 승용차·운반차량, 단순 냉난방기와 트랙터·드론 같은 범용 농기계는 지원 대상이 아니에요"
-    ],
-    "documents": [
-      "사업신청서·사업계획서(별지 1·2호)",
-      "자부담금 확보 증빙",
-      "토지·건물 등기부등본",
-      "사업 위치도(지적도)",
-      "임대차 계약서·농업경영체등록증·농지원부 등 기타 증빙"
-    ],
-    "pitfalls": [
-      "사업비의 절반(50%)은 자부담(융자)이라 자기 자금 계획이 없으면 신청하기 어려워요",
-      "보조금은 보탬e로 집행하고 김해시 지방보조금 전용카드(농협)로만 써야 해요",
-      "시설하우스는 내재해형 규격을 갖춰야 하고, 시공도 적격업체에 맡겨야 해요"
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781130&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTcwNCwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMTMwIiwiZmlsZVNuIjoiMCJ9.6h3rHJnvivrVWm9Pv-fEmL9kA9egM__UfbisEAq1b8M",
-          "name": "2027년 청년창업농 맞춤형 지원사업 공모계획 공고.hwpx"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 5,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-12T23:27:07+00:00",
-        "attachment_chars": 9571
-      },
-      "targets": [
-        "김해시 관내에 사는 만 18세 이상 50세 미만 청년농업인",
-        "구성원 모두 만 18~49세인 영농조합법인·농업회사법인"
-      ],
-      "version": 1,
-      "evidence": [],
-      "headline": "김해 청년창업농 맞춤형 지원 — 시설농업 개소당 6억원, 12월 16일까지",
-      "pitfalls": [
-        "사업비의 절반(50%)은 자부담(융자)이라 자기 자금 계획이 없으면 신청하기 어려워요",
-        "보조금은 보탬e로 집행하고 김해시 지방보조금 전용카드(농협)로만 써야 해요",
-        "시설하우스는 내재해형 규격을 갖춰야 하고, 시공도 적격업체에 맡겨야 해요"
-      ],
-      "sections": [
-        {
-          "lines": [
-            "- 농업·농촌의 고령화에 따른 청년농업인 유입 및 정착지원 필요",
-            "- 청년농업인의 다양한 창농아이디어를 지원하여 경쟁력 있는 농업경영체로 육성",
-            "❍ 사 업 량: 약 30개소 내외(경남도 전체)",
-            "❍ 사 업 비: 14,000백만원(도비 1,400, 시비 5,600, 자부담 7,000)"
-          ],
-          "title": "사업 개요"
-        },
-        {
-          "lines": [
-            "- 시설농업 분야: 개소당 6억원 내외(50% 지원)",
-            "- 노지농업, 체험 및 가공 분야 : 개소당 3억원 내외(50% 지원)",
-            "- 기타창농 분야 : 개소당 2억원 내외(50% 지원)"
-          ],
-          "title": "지원 내용"
-        },
-        {
-          "lines": [
-            "- 관내 거주 청년농업인 : 18세 이상 ~ 50세 미만(‘77~’09 출생)",
-            "- 농업법인: 영농조합법인",
-            "* 농업경영체 육성 및 지원에 관한 법률 제2조제2호",
-            "* 농림축산식품분야 재정사업관리 기본규정 제35조 충족 영농조합법인(농업회사법인 포함)"
-          ],
-          "title": "신청 자격"
-        },
-        {
-          "lines": [
-            "- 지방자치단체 보조금 관리에 관한 법률 제32조(지방보조사업 수행배제 등)에 해당되는 자",
-            "❍ 지원내용: 청년농업인의 맞춤형 창농 아이디어 지원",
-            "가. 생산기반 지원",
-            "《시설농업 분야》"
-          ],
-          "title": "제외 대상"
-        },
-        {
-          "lines": [
-            "- 사업신청서(별지1호), 사업계획서(별지2호)",
-            "- 자부담금 확보 증빙, 토지/건물 등기부 등본, 사업 위치도(지적도)",
-            "- 기타 증빙자료(임대차 계약서, 농업경영체등록증, 농지원부, 영농법인 증빙서류, 교육실적 및 영농준비 증빙, 임대농지 사권설정 등 협약서 등)",
-            "❍ 문 의 : ☏055-350-4053(김해시 농업정책과 농촌인력복지팀)"
-          ],
-          "title": "제출 서류"
-        }
-      ],
-      "apply_end": "2026-12-16",
-      "documents": [
-        "사업신청서·사업계획서(별지 1·2호)",
-        "자부담금 확보 증빙",
-        "토지·건물 등기부등본",
-        "사업 위치도(지적도)",
-        "임대차 계약서·농업경영체등록증·농지원부 등 기타 증빙"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "지방보조금 관리 법령상 지방보조사업 수행배제 대상자는 신청할 수 없어요",
-        "토지·하우스 구입비와 임차료, 승용차·운반차량, 단순 냉난방기와 트랙터·드론 같은 범용 농기계는 지원 대상이 아니에요"
-      ],
-      "limit_text": "시설농업 6억원·노지 3억원·기타 2억원",
-      "refined_at": "2026-12-12T23:27:07+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-11-25",
-      "source_hash": "d2779e5f9855f2281a7d68ffdb5e4063",
-      "apply_status": "",
-      "content_hash": "80591c10d01be2bf02c914bc036e378b",
-      "generated_at": "2026-12-08T23:16:28+00:00",
-      "attachment_hash": "d2779e5f9855f2281a7d68ffdb5e4063",
-      "attachment_chars": 8001,
-      "attachment_files": [
-        "2027년 청년창업농 맞춤형 지원사업 공모계획 공고.hwpx"
-      ]
-    }
-  },
-  {
-    "source": "bizinfo",
-    "source_id": "PBLN_000000000128027",
-    "name": "2027년 농촌진흥청 국립원예특작과학원 산업체 협력연구 참여기업 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128027",
-    "category": "기술",
-    "subcategory": "공동기술개발",
-    "region": "전국",
-    "provider": "농촌진흥청",
-    "agency": "국립원예특작과학원",
-    "contact": "국립원예특작과학원 기획조정과 063-238-6122",
-    "target": "중소기업",
-    "summary": "「농촌진흥청 산업체 협력연구 운영규정(농촌진흥청 훈령 제1525호, 2026. 5. 12.)」에 따라 농촌진흥청 국립원예특작과학원에서는 농업연구개발사업의 실용화 촉진 등을 위하여 농촌진흥청 소속 연구기관과 산업체가 공동으로 수행하는 협력연구에 참여할 협력산업체를 선정하고자 하오니 우수한 연구역량 및 실용화 경험을 보유한 산업체의 많은 신청을 바랍니다.\n매칭과제와 관련이 있는 산업체(상법 제169조에 따른 회사)\n시설 미소해충 정밀 제어를 위한 예찰-진동-연막 연계 무인 자동화 방제 기술 개발, 원예특용작물 유래 혈당 조절 소재를 활용한 가공식품 개발 지원",
-    "apply_method": "이메일 접수(jybin77@korea.kr)",
-    "apply_start": "2026-11-18",
-    "apply_end": "2026-12-16",
-    "status": "soon",
-    "views": 11708,
-    "hashtags": [
-      "기술",
-      "원예특용작물",
-      "미소해충",
-      "농업연구개발",
-      "국립원예특작과학원",
-      "2026",
-      "가공식품",
-      "농촌진흥청"
-    ],
-    "attachments": [
-      {
-        "name": "(공고)_2027년_국립원예특작과학원_산업체_협력연구.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780383&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwMzgzIiwiZmlsZVNuIjoiMCJ9.9nS2o9qNBTHwU7pdDo4-t7lenwGTgy_acI8kfZhI5e0"
-      }
-    ],
-    "updated_at": "2026-11-19 14:44:04",
-    "extra": {
-      "registered_at": "2026-11-19 13:12:44",
-      "category_code": "기술"
-    },
-    "id": "bizinfo:PBLN_000000000128027",
-    "content_hash": "e9078b677caea913ef28e0f3c3e07edd",
-    "attachment_hash": "63b2f0e29be56c89f55865fa57845675",
-    "attachment_summary": "국립원예특작과학원이 2027년 산업체 협력연구에 참여할 기업을 모집해요.\n원예특작 분야 연구과제를 연구기관과 기업이 함께 수행하는 방식이고, 기업에 연구비를 주는 사업은 아니에요.\n참여의향서를 12월 16일 18시까지 이메일로 내면 됩니다.",
-    "limit_text": "",
-    "rate_text": "",
-    "exclusions": [
-      "농촌진흥청 산업체 협력연구 운영규정상 참여 제한 효력이 남아 있는 산업체",
-      "매칭 과제와 관련성이 없는 산업체"
-    ],
-    "documents": [
-      "신규 협력연구과제 참여의향서"
-    ],
-    "pitfalls": [
-      "기업에 연구비를 지원하는 사업이 아니에요.",
-      "12월 16일 18시 도착분까지만 인정해요.",
-      "매칭 과제와 관련이 있어야 신청할 수 있어요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780383&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTcwNCwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwMzgzIiwiZmlsZVNuIjoiMCJ9.aSNeXDGa3Mz9XeRg6SkdyPkBCZvFHK-_55I3R6nANwY",
-          "name": "(공고)_2027년_국립원예특작과학원_산업체_협력연구.pdf"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "지원한도",
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 4,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-12T07:33:17+00:00",
-        "attachment_chars": 1826
-      },
-      "targets": [
-        "매칭 과제와 관련 있는 산업체(상법상 회사)",
-        "시설 미소해충 방제, 원예특용작물 유래 소재 개발 등 과제에 역량이 있는 기업",
-        "연구역량과 실용화 경험이 있는 기업"
-      ],
-      "version": 1,
-      "evidence": [],
-      "headline": "국립원예특작과학원 산업체 협력연구 — 연구비 지원 아닌 공동연구",
-      "pitfalls": [
-        "기업에 연구비를 지원하는 사업이 아니에요.",
-        "12월 16일 18시 도착분까지만 인정해요.",
-        "매칭 과제와 관련이 있어야 신청할 수 있어요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "○ 신청기간: 2026. 11. 18. ~ 12. 16.",
-            "○ 제출방법: E-mail 접수(’26. 12. 16. 18:00까지 도착분에 한함)",
-            "- E-mail 주소 : jybin77@korea.kr",
-            "□ 모집 절차"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "○ 협력연구란 농촌진흥청 소속 연구기관과 협력산업체가 연구인력, 연구 개발비(출연금이 아닌 시험연구비를 말한다) 및 연구시설·장비 등을 상호 분담하여 공동으로 수행하는 연구개발과제를 의미하며 별도…",
-            "○ 시설·장비·인력·연구비 분담 등에 관한 세부 사항은 협약체결 전 협의를 통해 정함",
-            "○ 농촌진흥청 산업체 협력연구 운영규정 제12조에 의거 참여 제한의 효력이 말소되지 않은 산업체는 신청 자격에서 제외됨",
-            "○ 그 밖의 사항은 농촌진흥청 산업체 협력연구 운영규정에 따름"
-          ],
-          "title": "유의 사항"
-        },
-        {
-          "lines": [
-            "○ 신규 협력연구과제 참여 의향서(별지 제1호 서식)",
-            "- 기재란이 부족한 경우 공간을 추가하여 작성 할 수 있음"
-          ],
-          "title": "제출 서류"
-        }
-      ],
-      "apply_end": "2026-12-16",
-      "documents": [
-        "신규 협력연구과제 참여의향서"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "농촌진흥청 산업체 협력연구 운영규정상 참여 제한 효력이 남아 있는 산업체",
-        "매칭 과제와 관련성이 없는 산업체"
-      ],
-      "limit_text": "",
-      "refined_at": "2026-12-12T07:33:17+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-11-18",
-      "source_hash": "63b2f0e29be56c89f55865fa57845675",
-      "apply_status": "",
-      "content_hash": "e9078b677caea913ef28e0f3c3e07edd",
-      "generated_at": "2026-12-08T23:16:28+00:00",
-      "attachment_hash": "63b2f0e29be56c89f55865fa57845675",
-      "attachment_chars": 1826,
-      "attachment_files": [
-        "(공고)_2027년_국립원예특작과학원_산업체_협력연구.pdf"
-      ]
-    }
-  },
-  {
-    "source": "bizinfo",
-    "source_id": "PBLN_000000000127583",
-    "name": "2026년 진주시 단체관광객 유치 인센티브 지원계획 연장 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127583",
-    "category": "경영",
-    "subcategory": "디자인/상품화/사업화",
-    "region": "경남",
-    "provider": "경상남도",
-    "agency": "기초자치단체",
-    "contact": "진주시청 관광진흥과 055-749-8252, ejej@korea.kr",
-    "target": "중소기업",
-    "summary": "진주시 관광객 유치 및 지역경제 활성화를 위하여 국내·외 단체관광객을 유치한 여행사 등에 인센티브를 지원하고자「2026년 진주시 단체관광객 유치 인센티브 지원계획」을 공고합니다.\n관광진흥법 제4조에 따라 등록된 여행사, 관광숙박업소 및 관광체험관\n단체관광객 유치에 따른 지원금 지급\n단체관광객 유치 포상금(단체관광, 기차관광, 항공관광, 버스임차비)\n포상적지원금(우수여행사 지원비, 숙박업소 지원비, 관광체험관 지원비)",
-    "apply_method": "방문 또는 우편, 이메일 접수\n접수처 : (52789) 경남 진주시 동진로 155, 8층 진주시청 관광진흥과 (단체관광객 인센티브 담당자)\n이메일 : ejej@korea.kr\n사전계획서 제출은 이메일 가능\n연계 인센티브 신청 접수처 공고문 참조\n사전계획서 및 인센티브 지급 신청방법 상이하므로 자세한 신청방법 공고문 참조",
-    "apply_start": "2026-11-01",
-    "apply_end": "2026-12-16",
-    "status": "soon",
-    "views": 10987,
-    "hashtags": [
-      "경영",
-      "경남",
-      "포상적지원금",
-      "2026",
-      "우수여행사",
-      "관광체험관",
-      "관광숙박업소",
-      "숙박업소"
-    ],
-    "attachments": [
-      {
-        "name": "2026년 진주시 단체관광객 유치 인센티브 지원계획 공고_11월~.hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000778265&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc4MjY1IiwiZmlsZVNuIjoiMSJ9.Qx_zwv7PZnrr3uUi74ZabO51IY19ebnabRaoNB9UgyI"
-      }
-    ],
-    "updated_at": "2026-10-30 15:15:03",
-    "extra": {
-      "registered_at": "2026-10-30 10:40:49",
-      "category_code": "경영"
-    },
-    "id": "bizinfo:PBLN_000000000127583",
-    "content_hash": "8374d102ebc4ce254a1c73e8f5be7668",
-    "attachment_hash": "15489504d447e4069ba85a5293521d63",
-    "attachment_summary": "진주로 단체관광객을 데려온 여행사에 1박 1인 10,000원을 줘요. 외국인은 2박에 30,000원까지\n숙박업소·체험관·여행사가 누적인원을 채우면 100만~200만원 포상도 받아요\n진주에 있는 업체가 받으면 지급액의 100분의 20을 더 줘요\n여행 기간은 11월 1일~12월 16일이에요",
-    "limit_text": "1박 1인 10,000원·포상 최대 200만원",
-    "rate_text": "",
-    "exclusions": [
-      "진주시가 주최·주관하는 행사로 경비를 지원받는 단체",
-      "정치·종교 행사나 관광이 주목적이 아닌 경우",
-      "체육대회에 나가는 선수·임원과 가족",
-      "다른 지자체(사천·산청 제외)를 관광한 뒤 진주에서 식사·숙박만 한 경우",
-      "여행사 관계자, 버스 기사, 안내원",
-      "단체관광 계획을 미리 알리지 않은 경우",
-      "내국인 진주시민"
-    ],
-    "documents": [
-      "여행계획서와 일정표(여행 3일 전)",
-      "인센티브 지급신청서",
-      "관광객 시설 이용확인서",
-      "단체관광객 명단",
-      "관광지·체험 사진대장",
-      "개인정보 동의서, 공공재정환수법 준수 서약서",
-      "사업자등록증 사본, 통장 사본"
-    ],
-    "pitfalls": [
-      "여행 3일 전에 계획서를 내야 하고, 관광이 끝난 뒤 10일 안에 신청해야 해요.",
-      "업체당 건별로 100만원을 넘겨 받을 수 없어요.",
-      "음식점은 1인 1식 8,000원 이상 결제돼야 인정되고, 간이영수증·현금매출전표·거래명세표는 안 돼요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000778265&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTcwOSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc4MjY1IiwiZmlsZVNuIjoiMSJ9.ILLZ5TqvvK0ACzDzDUoHkAwqte-aK7CALgJLkKnwI1U",
-          "name": "2026년 진주시 단체관광객 유치 인센티브 지원계획 공고_11월~.hwpx"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 5,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-13T23:24:29+00:00",
-        "attachment_chars": 10526
-      },
-      "targets": [
-        "관광진흥법에 등록된 여행사",
-        "진주시에 등록된 관광숙박업소와 관광체험관",
-        "내국인 10인 이상, 기차 4인 이상, 항공 5인 이상, 외국인 10인 이상 단체"
-      ],
-      "version": 1,
-      "evidence": [
-        "포상적 지원금 | 우수 여행사 지원비 | 관내 숙박업소를 이용하여 인센티브를 지급받은 관광객 누적인원 100인 이상 | 1,000천원 | ㆍ 기준일 : 당해 연도 사업 공고일 ㆍ 대 상 : 여행사"
-      ],
-      "headline": "진주 단체관광 인센티브 — 1박 1인 10,000원, 2박이면 20,000원",
-      "pitfalls": [
-        "여행 3일 전에 계획서를 내야 하고, 관광이 끝난 뒤 10일 안에 신청해야 해요.",
-        "업체당 건별로 100만원을 넘겨 받을 수 없어요.",
-        "음식점은 1인 1식 8,000원 이상 결제돼야 인정되고, 간이영수증·현금매출전표·거래명세표는 안 돼요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "시가 주관(주최)하는 행사, 회의, 축제 등에 참가하는 자로서 항공료나 체재비 등 관련 경비를 지원받는 경우 정치 및 종교행사 등에 참석한 경우 그 밖에 시 관내 관광이 주목적이 아닌 경우",
-            "- 각종 체육대회에 참가한 선수(임원) 및 그 가족",
-            "- 다른 자치단체(사천,산청 제외)관광 후 시 관내에서 식사·숙박만 한 경우",
-            "- 여행사 관계자 및 단체주관자(운전기사, 안내원 등)"
-          ],
-          "title": "제외 대상"
-        },
-        {
-          "lines": [
-            "여행업체는 단체 관광객 유치 포상금 건별 100만원을 초과하여 지원받을 수 없음",
-            "포상적지원금의 경우 2026. 10. 1. ~ 12. 16. 기간 중 단체관광객 유치 인센티브를 지원받은 관광객 누적인원을 기준으로 하며, 인센티브를 지원받지 않은 관광객은 누적인원 산정에서 제외함",
-            "인센티브 지급 대상자가 진주 여행사 또는 숙박업소, 관광체험관인 경우에는 지급액의 100분의 20에 해당하는 금액 추가 보상 예산을 초과하여 지원 신청이 되었을 경우 예산의 범위 내에서 신청접수…",
-            "인센티브 지원신청 관련 서류는 일체 반환하지 않음"
-          ],
-          "title": "유의 사항"
-        },
-        {
-          "lines": [
-            "진주시-사천시 연계 인센티브 | - 제 출 처 : 경남 사천시 용현면 시청로 77, 사천시청 관광정책과(관광객 인센티브 담당자) - 문의전화 : 055)831-2781, 팩스 055)831-690…",
-            "※ 팩스 접수 시 반드시 양시군전화 확인",
-            "진주시-산청군 연계 인센티브 | - 제 출 처 : 산청군 산청읍 산엔청로 1, 산청군청 관광진흥과(관광객 인센티브 담당자) - 문의전화 : 055)970-7233, 팩스 055)970-7209",
-            "※ 진주-사천, 진주-산청 연계 상품의 경우, 양 시군에서 검토 후 개별지급"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "구 분 | 구 비 서 류 | 비고",
-            "사전계획서 제출 (여행사→시) | - 단체관광객 유치 여행계획서【별지1】 - 관광일정표【별지1-1】 - 여행업 및 사업자등록증 사본 | 포상적 지원금의 경우 생략",
-            "인센티브 신청 (여행사→시) | 단체관광객 유치 포상금 - 단체관광객 유치 인센티브 지급신청서【별지2】 - 관광객 시설 이용확인서【별지3】 - 단체관광객 명단【별지4】 - 관광지 및 체험프로그램…",
-            "【별지 1】"
-          ],
-          "title": "제출 서류"
-        }
-      ],
-      "apply_end": "2026-12-16",
-      "documents": [
-        "여행계획서와 일정표(여행 3일 전)",
-        "인센티브 지급신청서",
-        "관광객 시설 이용확인서",
-        "단체관광객 명단",
-        "관광지·체험 사진대장",
-        "개인정보 동의서, 공공재정환수법 준수 서약서",
-        "사업자등록증 사본, 통장 사본"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "진주시가 주최·주관하는 행사로 경비를 지원받는 단체",
-        "정치·종교 행사나 관광이 주목적이 아닌 경우",
-        "체육대회에 나가는 선수·임원과 가족",
-        "다른 지자체(사천·산청 제외)를 관광한 뒤 진주에서 식사·숙박만 한 경우",
-        "여행사 관계자, 버스 기사, 안내원",
-        "단체관광 계획을 미리 알리지 않은 경우",
-        "내국인 진주시민"
-      ],
-      "limit_text": "1박 1인 10,000원·포상 최대 200만원",
-      "refined_at": "2026-12-13T23:24:29+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-11-01",
-      "source_hash": "15489504d447e4069ba85a5293521d63",
-      "apply_status": "",
-      "content_hash": "8374d102ebc4ce254a1c73e8f5be7668",
-      "generated_at": "2026-12-08T23:16:28+00:00",
-      "attachment_hash": "15489504d447e4069ba85a5293521d63",
-      "attachment_chars": 8001,
-      "attachment_files": [
-        "2026년 진주시 단체관광객 유치 인센티브 지원계획 공고_11월~.hwpx"
-      ]
-    }
-  },
-  {
-    "source": "bizinfo",
-    "source_id": "PBLN_000000000128298",
-    "name": "[충남] 2026년 프랜차이즈 가맹 소상공인 법률 지원사업 모집 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128298",
-    "category": "경영",
-    "subcategory": "디자인/상품화/사업화",
-    "region": "충남",
-    "provider": "충청남도",
-    "agency": "충남경제진흥원",
-    "contact": "충남경제진흥원 041-404-1368 / 보부상콜센터 041-424-4000",
-    "target": "소상공인",
-    "summary": "충청남도 내 프랜차이즈 가맹 소상공인의 불공정 거래 피해 예방 및 분쟁 해결을 지원하기 위해「2026년 프랜차이즈 가맹 소상공인 법률 지원사업」대상자를 다음과 같이 모집하오니 많은 참여 바랍니다.\n충청남도 내 사업장을 둔 소상공인\n도내 프랜차이즈 가맹 소상공인\n도내 프랜차이즈 가맹본부이자 소상공인\n도내 사업장을 둔 일반 소상공인\n가맹계약 분쟁·불공정거래 구제·분쟁조정 신청 및 정보공개서·지식재산권(IP) 검토, 상가임대차·행정구제 등 소상공인 경영 전반에 걸친 법률 상담 지원",
-    "apply_method": "온라인 접수(충남경제진흥원 통합지원시스템)",
-    "apply_start": "2026-12-07",
-    "apply_end": "2026-12-16",
-    "status": "soon",
-    "views": 8847,
-    "hashtags": [
-      "경영",
-      "충남",
-      "행정구제",
-      "가맹분쟁",
-      "2026",
-      "상가임대차",
-      "가맹",
-      "불공정거래"
-    ],
-    "attachments": [
-      {
-        "name": "2026년 충남 프랜차이즈 가맹 소상공인 법률 지원사업 참가 소상공인 모집 공고(1).pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781858&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODU4IiwiZmlsZVNuIjoiMSJ9.H2h2VGUy0IScnRWTV51Z6ef0FG24m1mM7JDlx-Er4q0"
-      }
-    ],
-    "updated_at": "2026-12-08 14:26:16",
-    "extra": {
-      "registered_at": "2026-12-08 10:46:28",
-      "category_code": "경영"
-    },
-    "id": "bizinfo:PBLN_000000000128298",
-    "content_hash": "e043f5973230e01e131d5fa96ca7609b",
-    "attachment_hash": "7f15e608b081e38f04c3da755b551b72",
-    "attachment_summary": "충남경제진흥원이 도내 프랜차이즈 가맹 소상공인의 법률 상담을 지원해요.\n1차 상담은 무료, 2~4차는 회당 10만원으로 업체당 30만원까지 지원해요.\n가맹계약 분쟁, 불공정거래 구제, 정보공개서·지식재산권 검토, 상가임대차 상담까지 받을 수 있어요.",
-    "limit_text": "1차 무료, 2~4차 회당 10만원(업체당 최대 30만원)",
-    "rate_text": "",
-    "exclusions": [
-      "법률 지원이 가능한 내용이 아닌 신청",
-      "같은 사안으로 이미 지원을 받은 경우",
-      "중복·허위 신청으로 확인된 경우",
-      "자격 요건을 채우지 못한 경우"
-    ],
-    "documents": [
-      "사업신청서",
-      "사업자등록증명원(사업자등록증이 아니라 증명원)",
-      "소상공인확인서",
-      "사업신청 확약서",
-      "개인정보 수집·이용·제공 및 제3자 제공 동의서",
-      "정산서나 분쟁 증빙자료(해당 시 상담 자료)"
-    ],
-    "pitfalls": [
-      "1차 상담은 무료지만 2~4차는 회당 10만원이고, 업체당 30만원을 넘지 않아요.",
-      "프랜차이즈 가맹 소상공인이 분쟁조정까지 가면 완료 건당 30만원을 따로 지원해요.",
-      "비용은 진흥원이 전문가에게 바로 지급해요. 신청자가 낼 부담금은 없어요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781858&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTY5OSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODU4IiwiZmlsZVNuIjoiMSJ9.6DGcZUajuZzQ0D9iMMZ_ClnSqD6pLr2y_2myHfHsfU0",
-          "name": "2026년 충남 프랜차이즈 가맹 소상공인 법률 지원사업 참가 소상공인 모집 공고(1).pdf"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 5,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-12T07:28:57+00:00",
-        "attachment_chars": 1616
-      },
-      "targets": [
-        "충청남도 안에 사업장을 둔 프랜차이즈 가맹 소상공인",
-        "도내 프랜차이즈 가맹본부이면서 소상공인인 경우",
-        "도내에 사업장을 둔 일반 소상공인"
-      ],
-      "version": 1,
-      "evidence": [
-        "- 2 ~ 4차 상담 : 회당 10만 원 (업체당 최대 30만 원)"
-      ],
-      "headline": "충남 프랜차이즈 가맹 소상공인 법률 상담 — 1차 무료, 최대 30만원",
-      "pitfalls": [
-        "1차 상담은 무료지만 2~4차는 회당 10만원이고, 업체당 30만원을 넘지 않아요.",
-        "프랜차이즈 가맹 소상공인이 분쟁조정까지 가면 완료 건당 30만원을 따로 지원해요.",
-        "비용은 진흥원이 전문가에게 바로 지급해요. 신청자가 낼 부담금은 없어요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "① 도내 프랜차이즈 가맹 소상공인",
-            "② 도내 프랜차이즈 가맹본부이자 소상공인",
-            "③ 도내 사업장을 둔 일반 소상공인",
-            "2. 지원내용 : 가맹계약 분쟁·불공정거래 구제·분쟁조정 신청 및 정보 공개서·지식재산권(IP) 검토, 상가임대차·행정구제 등 소상공인 경영 전반에 걸친 법률 상담 지원"
-          ],
-          "title": "신청 자격"
-        },
-        {
-          "lines": [
-            "신청서",
-            "•(필수) 사업신청서 「서식1」",
-            "소상공인·소재지",
-            "여부 확인"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "❍ 상담 지원 : 업체당 총 1~4회 지원",
-            "- 1차 상담 : 무료",
-            "- 2 ~ 4차 상담 : 회당 10만 원 (업체당 최대 30만 원)",
-            "- 분쟁조정 연계 : 완료 건당 30만 원 별도 지원"
-          ],
-          "title": "지원 내용"
-        },
-        {
-          "lines": [
-            "❍ 충남경제진흥원 (☎ 041-404-1368) / 보부상콜센터 (☎ 041-424-4000)"
-          ],
-          "title": "문의처"
-        }
-      ],
-      "apply_end": "2026-12-16",
-      "documents": [
-        "사업신청서",
-        "사업자등록증명원(사업자등록증이 아니라 증명원)",
-        "소상공인확인서",
-        "사업신청 확약서",
-        "개인정보 수집·이용·제공 및 제3자 제공 동의서",
-        "정산서나 분쟁 증빙자료(해당 시 상담 자료)"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "법률 지원이 가능한 내용이 아닌 신청",
-        "같은 사안으로 이미 지원을 받은 경우",
-        "중복·허위 신청으로 확인된 경우",
-        "자격 요건을 채우지 못한 경우"
-      ],
-      "limit_text": "1차 무료, 2~4차 회당 10만원(업체당 최대 30만원)",
-      "refined_at": "2026-12-12T07:28:57+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-12-07",
-      "source_hash": "7f15e608b081e38f04c3da755b551b72",
-      "apply_status": "",
-      "content_hash": "e043f5973230e01e131d5fa96ca7609b",
-      "generated_at": "2026-12-08T23:16:28+00:00",
-      "attachment_hash": "7f15e608b081e38f04c3da755b551b72",
-      "attachment_chars": 1616,
-      "attachment_files": [
-        "2026년 충남 프랜차이즈 가맹 소상공인 법률 지원사업 참가 소상공인 모집 공고(1).pdf"
-      ]
-    }
-  },
-  {
-    "source": "bizinfo",
-    "source_id": "PBLN_000000000128346",
-    "name": "2027년 미국 라스베가스 국제방송장비전시회 (NAB 2027) 한국관 참가기업 모집 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128346",
-    "category": "수출",
-    "subcategory": "해외진출",
-    "region": "전국",
-    "provider": "산업통상부",
-    "agency": "대한무역투자진흥공사",
-    "contact": "(전시회 관련 문의) 한국정보통신기술산업협회 02-784-0213, jyshin@kbta.kr / KOTRA 해외전시팀 02-3460-7291, jhkim20@kotra.or.kr (GEP 신청 오류 문의) KOTRA 해외전시팀 02-3460-7285, 7288, wndusdk10@kotra.or.kr (KOTRA 무역투자 24사이트 오류 문의) KOTRA 고객전략팀 1600-7119",
-    "target": "중소기업",
-    "summary": "KOTRA와 한국정보통신기술산업협회는 2027년 04월 04일 ~ 04월 07일 (4일간) 미국에서 개최되는 ‘2027 미국 라스베이거스 국제방송장비전시회(NAB 2027)’ 한국관 참가기업을 아래와 같이 모집하오니 관심기업들의 많은 신청 바랍니다.\n‘2027 미국 라스베이거스 국제방송장비전시회(NAB 2027)’ 한국관 참가 희망하는 기업\n주요전시품목 : 방송 제작 장비 및 솔루션, 방송 송출·전송 장비 및 솔루션, AI·클라우드 및 미디어 소프트웨어, IP·스트리밍 및 차세대 방송 기술\n부스임차료 및 장치비70% 이내 국고지원 예정, 운송비 1CBM 편도100%, 한국관 디렉토리 제작비100%, 행정·마케팅·홍보 및 전시회 현장 지원",
-    "apply_method": "아래 3가지 신청을 모두 완료해야 최종 신청 완료로 간주\n온라인 접수 (KOTRA 무역투자24 또는 글로벌 전시포털(GEP))\n수행기관 부속서류 이메일 제출 (jyshin@kbta.kr )\n참가 신청금 납부",
-    "apply_start": "2026-10-20",
-    "apply_end": "2026-12-16",
-    "status": "soon",
-    "views": 8521,
-    "hashtags": [
-      "수출",
-      "전송방비",
-      "방송제작장비",
-      "2026",
-      "디렉토리제작비",
-      "스트리밍",
-      "방송장비",
-      "방송기술"
-    ],
-    "attachments": [
-      {
-        "name": "2027 미국 라스베가스 방송장비 전시회 한국관 참가기업 모집 공고문.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782171&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMTcxIiwiZmlsZVNuIjoiMSJ9.079_cnR9-t6IoR9ZYBicpjMF7ZbvTN6JI2KyCvh1McA"
-      }
-    ],
-    "updated_at": "2026-12-11 14:09:42",
-    "extra": {
-      "registered_at": "2026-12-11 09:55:33",
-      "category_code": "수출"
-    },
-    "id": "bizinfo:PBLN_000000000128346",
-    "content_hash": "e56359d2a88d1c71f099b3215d2ae3b3",
-    "attachment_hash": "912d2d6f2c92085ae1d352fc5536f25a",
-    "attachment_summary": "2027년 4월 4~7일 미국 라스베이거스 NAB 2027 한국관에 들어갈 16개사 내외를 뽑아요\n부스 임차료·장치비는 70% 이내, 운송비는 1CBM 편도 100%, 디렉토리 제작비 100%를 지원해요\n총 참가비는 500만원(예정, 9㎡ 1부스)이고 신청할 때 신청금 440만원을 먼저 내야 해요\n온라인 신청·서류 이메일 제출·신청금 납부 세 가지를 모두 마쳐야 신청이 끝나요\n12월 16일 18시 마감이고, 마감 뒤 21일 이내에 선정 결과를 알려 줘요",
-    "limit_text": "부스임차료·장치비 70% 이내 국고지원",
-    "rate_text": "",
-    "exclusions": [
-      "다른 정부·지자체에서 같은 전시회 참가비를 지원받는 기업(중복 수혜면 국고지원금 전액 환불)",
-      "단체 참가 해외전시회 지원이 연 5회를 넘는 기업",
-      "같은 전시회에 연속 4회를 넘겨 참가하는 기업"
-    ],
-    "documents": [
-      "한국관 참가신청서 및 전시품목 상세서",
-      "사업자등록증 사본",
-      "카달로그·브로슈어(국·영문)",
-      "기업경쟁력 증빙(인증서·특허 등)",
-      "정책우대 가점 증빙서류"
-    ],
-    "pitfalls": [
-      "온라인 신청만 하면 끝이 아니에요. 서류 이메일(jyshin@kbta.kr)과 신청금 440만원 납부까지 마쳐야 최종 신청으로 봅니다.",
-      "총 참가비 500만원은 국고지원을 뺀 기업 부담액이고, 잔금은 2027년 2~3월에 따로 안내돼요.",
-      "선정되면 buyKOREA에 출품 제품을 최소 2개 이상 등록해야 하고, 미등록이면 무역관 해외마케팅 지원을 못 받아요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782171&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzI4OTk5OSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMTcxIiwiZmlsZVNuIjoiMSJ9.0nf_vaWEFgj4g0X_zEUv6MZueCu0dny-JfQJ8wMB5oo",
-          "name": "2027 미국 라스베가스 방송장비 전시회 한국관 참가기업 모집 공고문.pdf"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 5,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-14T23:24:06+00:00",
-        "attachment_chars": 4757
-      },
-      "targets": [
-        "방송 제작·송출·전송 장비, AI·클라우드 미디어 소프트웨어, IP·스트리밍 등 전시 품목을 다루는 기업",
-        "KOTRA 무역투자24나 글로벌전시포털에서 온라인 신청할 수 있는 기업",
-        "신청금을 기한 안에 낼 수 있는 기업"
-      ],
-      "version": 1,
-      "evidence": [],
-      "headline": "NAB 2027 한국관 참가기업 16개사 — 부스·장치비 70% 국고지원",
-      "pitfalls": [
-        "온라인 신청만 하면 끝이 아니에요. 서류 이메일(jyshin@kbta.kr)과 신청금 440만원 납부까지 마쳐야 최종 신청으로 봅니다.",
-        "총 참가비 500만원은 국고지원을 뺀 기업 부담액이고, 잔금은 2027년 2~3월에 따로 안내돼요.",
-        "선정되면 buyKOREA에 출품 제품을 최소 2개 이상 등록해야 하고, 미등록이면 무역관 해외마케팅 지원을 못 받아요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "(한국정보통신기술산업협회 담당자에게 제출)",
-            "③ 참가 신청금 납부"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "① KOTRA 무역투자24 또는 글로벌 전시포털(GEP) 온라인 신청",
-            "(1) KOTRA 무역투자24(www.kotra.or.kr) 또는 글로벌전시플랫폼(www.gep.or.kr) 접속",
-            "(2) ‘2027 미국 라스베이거스 국제방송장비 전시회 한국관 참가기업 모집 공고’ 확인",
-            "(3) 공고문 하단 [신청하기] 버튼 클릭"
-          ],
-          "title": "신청 방법"
-        },
-        {
-          "lines": [
-            "- 온라인 참가신청 시 첨부한 모든 서류를 하단 이메일로 제출",
-            "- 제출처 : (사)한국정보통신기술산업협회 신주영 실장, jyshin@kbta.kr"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "(1) 한국관 참가신청서 및 전시품목 상세서",
-            "(2) 사업자등록증 사본",
-            "(3) 신청기업 카달로그 및 브로슈어(국•영문)",
-            "(4) 기업경쟁력 증빙 서류(인증서, 특허 등)"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "ㅇ 전시회 관련 문의",
-            "한국정보통신기술산업협회 신주영 실장 : 02-784-0213 (jyshin@kbta.kr)",
-            "KOTRA 해외전시팀 김죽현 과장 : 02-3460-7291 (jhkim20@kotra.or.kr)",
-            "ㅇ GEP 신청 오류 문의"
-          ],
-          "title": "문의처"
-        }
-      ],
-      "apply_end": "2026-12-16",
-      "documents": [
-        "한국관 참가신청서 및 전시품목 상세서",
-        "사업자등록증 사본",
-        "카달로그·브로슈어(국·영문)",
-        "기업경쟁력 증빙(인증서·특허 등)",
-        "정책우대 가점 증빙서류"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "다른 정부·지자체에서 같은 전시회 참가비를 지원받는 기업(중복 수혜면 국고지원금 전액 환불)",
-        "단체 참가 해외전시회 지원이 연 5회를 넘는 기업",
-        "같은 전시회에 연속 4회를 넘겨 참가하는 기업"
-      ],
-      "limit_text": "부스임차료·장치비 70% 이내 국고지원",
-      "refined_at": "2026-12-14T23:24:06+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-10-20",
-      "source_hash": "912d2d6f2c92085ae1d352fc5536f25a",
-      "apply_status": "",
-      "content_hash": "e56359d2a88d1c71f099b3215d2ae3b3",
-      "generated_at": "2026-12-14T23:15:09+00:00",
-      "attachment_hash": "912d2d6f2c92085ae1d352fc5536f25a",
-      "attachment_chars": 4757,
-      "attachment_files": [
-        "2027 미국 라스베가스 방송장비 전시회 한국관 참가기업 모집 공고문.pdf"
-      ]
-    }
-  },
-  {
-    "source": "bizinfo",
     "source_id": "PBLN_000000000127965",
     "name": "2026년 청년창업가 정주여건 지원 창업기업 모집 공고(대구 AI 활용 청년 기술창업 지원사업)",
     "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127965",
@@ -833,7 +16,7 @@
     "apply_start": "2026-11-16",
     "apply_end": "2026-12-17",
     "status": "soon",
-    "views": 20083,
+    "views": 21605,
     "hashtags": [
       "창업",
       "주거임대료",
@@ -847,7 +30,7 @@
     "attachments": [
       {
         "name": "[공고] 청년창업자 정주여건(주거·사업장) 지원 모집 공고.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780064&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwMDY0IiwiZmlsZVNuIjoiMCJ9.9liZ7eobmuDYJDNMnliBKQj6_WqEhScgAHG9ElMW-i4"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780064&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwMDY0IiwiZmlsZVNuIjoiMCJ9.HPhp34_NEuaaEzVhzWaETytc3_vqYJBY7VIM9rTPnJQ"
       }
     ],
     "updated_at": "2026-11-17 14:44:00",
@@ -1002,7 +185,7 @@
     "apply_start": "2026-12-02",
     "apply_end": "2026-12-17",
     "status": "soon",
-    "views": 5852,
+    "views": 6392,
     "hashtags": [
       "경영",
       "전남광주",
@@ -1016,7 +199,7 @@
     "attachments": [
       {
         "name": "2026년 소규모 사업장 사물인터넷 측정기기 설치 지원사업 공고(3차).hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781568&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNTY4IiwiZmlsZVNuIjoiMCJ9.a_YKdeI7n5yVVT0QIq-CFIQbNoYeZYZM3tQcqI_JXl8"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781568&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNTY4IiwiZmlsZVNuIjoiMCJ9.ba1g0KORCbG16l8V7YKw0iDVJaU_l_8AQRMGt2v96UY"
       }
     ],
     "updated_at": "2026-12-03 14:26:10",
@@ -1136,7 +319,7 @@
     "apply_start": "2026-12-04",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 59734,
+    "views": 75229,
     "hashtags": [
       "내수",
       "2026",
@@ -1150,7 +333,7 @@
     "attachments": [
       {
         "name": "「2026년 소상공인 온라인쇼핑몰 판매지원사업」참여기업 추가 모집공고(최종).pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781846&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODQ2IiwiZmlsZVNuIjoiMSJ9.VQe4XH9sr6Z0TZoehDDCEh51o-tMyxuv2UWgapEun5o"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781846&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODQ2IiwiZmlsZVNuIjoiMSJ9.TN-qJYhx2sNPFPZ6mgG4TbCXqmKFJcPkWmyy6iva1R4"
       }
     ],
     "updated_at": "2026-12-08 14:26:16",
@@ -1318,7 +501,7 @@
     "apply_start": "2026-12-04",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 33368,
+    "views": 40295,
     "hashtags": [
       "내수",
       "경영",
@@ -1332,7 +515,7 @@
     "attachments": [
       {
         "name": "「2026년 라이브커머스 제작운영지원 사업」참여기업 추가 모집공고.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781842&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODQyIiwiZmlsZVNuIjoiMSJ9.VlYeFLbuKmgV6wnp6I051XQ0Q4Gsl4kCOjp3v_NTncc"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781842&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODQyIiwiZmlsZVNuIjoiMSJ9.jQqJ-HWIcdT0f-eA73rPEYH300QgRF1cJgRaj36UR7U"
       }
     ],
     "updated_at": "2026-12-08 14:26:16",
@@ -1498,7 +681,7 @@
     "apply_start": "2026-10-01",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 25509,
+    "views": 26810,
     "hashtags": [
       "창업",
       "경영",
@@ -1512,7 +695,7 @@
     "attachments": [
       {
         "name": "★2026년 청년 소상공인 창업응원금 지원사업 참여자 모집(4분기) 공고문.hwp",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000775589&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc1NTg5IiwiZmlsZVNuIjoiMSJ9.tcmhez--WanqtOofIZVtsCCUq8OHc5vs3JJgajzIJ8k"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000775589&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc1NTg5IiwiZmlsZVNuIjoiMSJ9.naFxlEJ-ZcdDfvdOOwanF_JvKToEQGWYlFxUGuIgWJY"
       }
     ],
     "updated_at": "2026-10-06 15:12:00",
@@ -1689,7 +872,7 @@
     "apply_start": "2026-12-01",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 18830,
+    "views": 21147,
     "hashtags": [
       "금융",
       "문화콘텐츠제작사",
@@ -1703,7 +886,7 @@
     "attachments": [
       {
         "name": "2026년 문화산업특화보증 공고문.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781584&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNTg0IiwiZmlsZVNuIjoiMSJ9.dVOK8qInZraG8oDE7zYVtYZbRxK6ZByxTyVkVsbfvxg"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781584&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNTg0IiwiZmlsZVNuIjoiMSJ9.XIdzIgTL_IGXS8i4MBQflRvRZokFwaGP8YVvltH9hq4"
       }
     ],
     "updated_at": "2026-12-03 14:26:10",
@@ -1829,6 +1012,163 @@
   },
   {
     "source": "bizinfo",
+    "source_id": "PBLN_000000000128299",
+    "name": "2027년 제31회 중국 상하이 미용 전시회(CBE)(The 31th China Beauty Expo - Shanghai 2027) 한국관 참가기업 모집 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128299",
+    "category": "수출",
+    "subcategory": "시장개척",
+    "region": "전국",
+    "provider": "산업통상부",
+    "agency": "대한무역투자진흥공사",
+    "contact": "(전시회 문의) 코이코 02-577-5927, graceseo@thekoeco.com / (신청 오류 문의) KOTRA 해외전시팀 02-3460-7275, rlaaja5h@kotra.or.kr / (KOTRA 무역투자 24사이트 관련 문의) KOTRA 고객전략팀 1600-7119",
+    "target": "중소기업",
+    "summary": "KOTRA와 주식회사 코이코는 2027년 05월 12일 ~ 05월 14일 (3일간) 중국 상하이에서 개최되는 ‘2027 제31회 중국 상하이 미용 박람회(CBE) (The 31th China Beauty Expo – Shanghai 2027)’ 한국관 참가기업을 아래와 같이 모집하오니 관심기업들의 많은 신청 바랍니다.\n2027 제31회 중국 상하이 미용 박람회(CBE)에 참가를 원하는 기업\n전시 품목 : 미용용품, 화장품, 향수, 메이크업, 헤어제품, 네일, 뷰티살롱제품, 설비, 원료, 액세서리, OEM/ODM 등 모든 미용 관련 제품\n부스임차료와 장치비의 50% 이내, 운송비 1CBM 편도 100%, 한국관 디렉토리 제작비 100%, 행정·마케팅·홍보·전시회 현장 등 지원",
+    "apply_method": "아래 3가지 절차를 모두 완료해야 최종 신청 완료로 간주\n온라인 신청 (무역투자24·GEP)\n수행기관 부속서류 이메일 제출 (graceseo@thekoeco.com)\n참가 신청금 납부",
+    "apply_start": "2026-12-07",
+    "apply_end": "2026-12-18",
+    "status": "soon",
+    "views": 14377,
+    "hashtags": [
+      "수출",
+      "2026",
+      "CBE",
+      "헤어제품",
+      "상하이",
+      "원료",
+      "메이크업",
+      "한국관"
+    ],
+    "attachments": [
+      {
+        "name": "2027 중국 상하이 미용 전시회.pdf",
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781862&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODYyIiwiZmlsZVNuIjoiMSJ9.sbeqIQN2pDj87FFKdiBYf0a4ymcVyZqwKcj-2rU8pgs"
+      }
+    ],
+    "updated_at": "2026-12-08 14:26:16",
+    "extra": {
+      "registered_at": "2026-12-08 11:04:52",
+      "category_code": "수출"
+    },
+    "id": "bizinfo:PBLN_000000000128299",
+    "content_hash": "2e2565eb8777034c469918b46335e2bd",
+    "attachment_hash": "687dafb2d654be016850bf1b02787d2c",
+    "attachment_summary": "KOTRA가 2027 상하이 미용 박람회(CBE) 한국관 참가기업을 모집해요.\n부스 임차·장치비를 50% 이내로 지원하고, 운송비도 지원해요. 전시는 2027년 5월 12일부터 14일까지예요.\n온라인 신청, 서류 이메일 제출, 신청금 600만원 납부를 모두 마쳐야 접수가 끝나요.",
+    "limit_text": "부스임차·장치비 50% 이내",
+    "rate_text": "",
+    "exclusions": [
+      "정부·지자체에서 같은 전시회 참가비를 중복 지원받는 기업",
+      "신청 마감까지 신청금을 내지 않은 기업(불참 간주)"
+    ],
+    "documents": [
+      "사업자등록증 사본",
+      "한국관 참가 신청서",
+      "전시품목 상세서",
+      "카탈로그·브로셔(국·영문)",
+      "기업경쟁력 증빙 서류"
+    ],
+    "pitfalls": [
+      "온라인 신청, 서류 이메일 제출, 신청금 납부 세 가지를 모두 마쳐야 신청이 완료됩니다.",
+      "신청금 600만원을 내지 않으면 선정에서 빠지고, 선정 뒤 취소하면 환불되지 않습니다.",
+      "중복 수혜가 확인되면 국고지원금 전액 환불과 참여 제한이 붙습니다."
+    ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781862&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTY5OSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODYyIiwiZmlsZVNuIjoiMSJ9.s9G91GYMNOZxbFiE6n-JDjXAu4fVQxccgEZFn4yMqqM",
+          "name": "2027 중국 상하이 미용 전시회.pdf"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 5,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-12T07:28:56+00:00",
+        "attachment_chars": 5026
+      },
+      "targets": [
+        "2027 상하이 CBE에 참가하려는 국내 기업",
+        "화장품·미용용품·헤어·네일·뷰티 설비·원료·OEM/ODM 관련 기업"
+      ],
+      "version": 1,
+      "evidence": [],
+      "headline": "상하이 CBE 미용 전시회 한국관 — 부스임차·장치비 50% 이내",
+      "pitfalls": [
+        "온라인 신청, 서류 이메일 제출, 신청금 납부 세 가지를 모두 마쳐야 신청이 완료됩니다.",
+        "신청금 600만원을 내지 않으면 선정에서 빠지고, 선정 뒤 취소하면 환불되지 않습니다.",
+        "중복 수혜가 확인되면 국고지원금 전액 환불과 참여 제한이 붙습니다."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "① 온라인 신청",
+            "(1) KOTRA 무역투자24(www.kotra.or.kr) 또는 글로벌전시플랫폼(www.gep.or.kr) 접속",
+            "(2) 2027 제31회 중국 상하이 미용 전시회 한국관 참가기업 모집 공고 확인",
+            "(3) 공고문 하단 [신청하기] 버튼 클릭"
+          ],
+          "title": "신청 방법"
+        },
+        {
+          "lines": [
+            "- 온라인 참가신청 시 첨부한 모든 서류를 아래의 이메일로 제출",
+            "- 제출처 : 주식회사 코이코, 서지희 과장, graceseo@thekoeco.com"
+          ],
+          "title": "제출 서류"
+        },
+        {
+          "lines": [
+            "(1) 사업자등록증 사본",
+            "(2) 한국관 참가 신청서",
+            "(3) 전시품목 상세서",
+            "(4) 신청기업의 카탈로그 및 브로셔(국·영문)"
+          ],
+          "title": "제출 서류"
+        },
+        {
+          "lines": [
+            "ㅇ 전시회 관련 문의",
+            "주식회사 코이코 담당자 서지희 과장",
+            "연락처 : 02-577-5927, 메일주소 : graceseo@thekoeco.com",
+            "ㅇ 신청 오류 문의"
+          ],
+          "title": "문의처"
+        }
+      ],
+      "apply_end": "2026-12-18",
+      "documents": [
+        "사업자등록증 사본",
+        "한국관 참가 신청서",
+        "전시품목 상세서",
+        "카탈로그·브로셔(국·영문)",
+        "기업경쟁력 증빙 서류"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "정부·지자체에서 같은 전시회 참가비를 중복 지원받는 기업",
+        "신청 마감까지 신청금을 내지 않은 기업(불참 간주)"
+      ],
+      "limit_text": "부스임차·장치비 50% 이내",
+      "refined_at": "2026-12-12T07:28:56+00:00",
+      "refined_by": "ai",
+      "apply_start": "2026-12-07",
+      "source_hash": "687dafb2d654be016850bf1b02787d2c",
+      "apply_status": "",
+      "content_hash": "2e2565eb8777034c469918b46335e2bd",
+      "generated_at": "2026-12-08T23:16:29+00:00",
+      "attachment_hash": "687dafb2d654be016850bf1b02787d2c",
+      "attachment_chars": 5026,
+      "attachment_files": [
+        "2027 중국 상하이 미용 전시회.pdf"
+      ]
+    }
+  },
+  {
+    "source": "bizinfo",
     "source_id": "PBLN_000000000128076",
     "name": "KDB NextONE NextONE 부산 6기 모집 공고",
     "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128076",
@@ -1844,7 +1184,7 @@
     "apply_start": "2026-11-16",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 13399,
+    "views": 14291,
     "hashtags": [
       "창업",
       "KDB NextONE",
@@ -1858,7 +1198,7 @@
     "attachments": [
       {
         "name": "「KDB NextONE 부산」 6기 스타트업 모집공고문.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780651&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwNjUxIiwiZmlsZVNuIjoiMCJ9.J1ARTMh7yiOeLhK2-xUqq_B2ypamD5GzepH930ZAqHY"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780651&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwNjUxIiwiZmlsZVNuIjoiMCJ9.pKrkRhqSG6If2Kr76eqDDlrQVV2EYtT57tCuPTvwbaA"
       }
     ],
     "updated_at": "2026-11-23 15:29:54",
@@ -2008,183 +1348,6 @@
   },
   {
     "source": "bizinfo",
-    "source_id": "PBLN_000000000127580",
-    "name": "2027년 현장실습 지원사업 표준현장실습 계절제(동계) 참여기업 모집 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127580",
-    "category": "인력",
-    "subcategory": "교육/훈련/연수",
-    "region": "경남",
-    "provider": "경상남도",
-    "agency": "경남테크노파크",
-    "contact": "경남테크노파크 기업지원단 055-259-3456, 3452 / lsh@gntp.or.kr, ywjeong@gntp.or.kr",
-    "target": "중소기업",
-    "summary": "경상남도와 (재)경남테크노파크는 지역 대학생에게 지역 내 우수기업 소개와 취업에 대한 관심도 고취·직무연계 선순환 채용환경 조성을 위해 「2027년 현장실습 지원사업」을 시행합니다. 이에, 경남지역대학의 표준현장실습학기제와 연계하여 기업 맞춤형 현장실습 참여기업을 모집하오니 지역기업의 많은 신청 바랍니다.\n표준현장실습 계절제(동계) 참여기업(실습생 매칭 완료)\n경상남도에 주소지를 두고 있는 중소·중견기업\n지원대상은 영리사업자에 한정되며, 비영리 사업자는 지원대상이 아님\n'27년 계절제(동계) 현장실습기간: 2026. 12월 말 ~ 2027. 2. 28.\n경남 소재 대학의 학생을 실습생으로 매칭한 기업에 한하여 실습생 1인당 월 120만원(최대 2개월) 지원\n기업당 연간 최대 5명까지 매칭 지원",
-    "apply_method": "방문, 우편, 온라인 접수\n접수처 : 경남 창원시 의창구 창원대로 18번길 22, 벤처동 504호\n온라인 : 경남테크노파크",
-    "apply_start": "2026-10-30",
-    "apply_end": "2026-12-18",
-    "status": "soon",
-    "views": 12947,
-    "hashtags": [
-      "인력",
-      "경남",
-      "2026",
-      "동계",
-      "채용환경",
-      "대학생",
-      "현장실습",
-      "우수기업"
-    ],
-    "attachments": [
-      {
-        "name": "붙임1. (공고문) 2027년 현장실습지원사업 계절제(동계) 참여기업 모집 공고문.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000778229&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc4MjI5IiwiZmlsZVNuIjoiMCJ9.fIrGun7HyDgBLW23ZdnziS4Cs6wWu2IMYTKGrQ6e33s"
-      }
-    ],
-    "updated_at": "2026-10-30 15:15:03",
-    "extra": {
-      "registered_at": "2026-10-30 10:31:50",
-      "category_code": "인력"
-    },
-    "id": "bizinfo:PBLN_000000000127580",
-    "content_hash": "a9d305fb2a52153ee78d3f79b05d4d14",
-    "attachment_hash": "7aa5424af38c20a4848e646b01c7160d",
-    "attachment_summary": "경남테크노파크가 표준현장실습 계절제(동계)에 참여하는 경남 기업을 모집해요.\n실습생 1명당 월 120만원, 최대 2개월까지 실습비를 지원해요.\n연 최대 5명까지, 실습 우수기업은 연 최대 10명까지 받을 수 있어요.",
-    "limit_text": "실습생 1인당 월 120만원(최대 2개월)",
-    "rate_text": "",
-    "exclusions": [
-      "비영리 사업자",
-      "세무당국 체납처분, 채무불이행자 등재, 파산·회생 절차 개시 신청 기업"
-    ],
-    "documents": [
-      "참가신청서",
-      "정보제공 및 활용 동의서",
-      "신청자격 적정성 확인서",
-      "사업자등록증",
-      "법인등기부등본(법인)",
-      "국세·지방세 납세증명서",
-      "4대보험 가입자 명부·완납증명서",
-      "표준재무제표 증명원(2025년)",
-      "대학과 체결한 표준현장실습 협약서"
-    ],
-    "pitfalls": [
-      "표준현장실습기업 부담금 약 167만원 가운데 최대 120만원만 지원합니다.",
-      "근무일수가 20일 미만이면 근무일수와 급여 비율로 깎여 지급됩니다.",
-      "다른 사업으로 같은 실습비를 받으면 지원이 조정·제외되고 5년 참여제한이 붙을 수 있습니다."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000778229&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTcwOSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc4MjI5IiwiZmlsZVNuIjoiMCJ9.QmJYYTe9QHWXgXDEzJFZVk7qDJzFmU7s0M-QJaIhtxA",
-          "name": "붙임1. (공고문) 2027년 현장실습지원사업 계절제(동계) 참여기업 모집 공고문.pdf"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 5,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-12T07:26:52+00:00",
-        "attachment_chars": 5230
-      },
-      "targets": [
-        "경남에 주소지를 둔 중소·중견기업(영리사업자)",
-        "경남 소재 대학 학생을 실습생으로 매칭한 기업",
-        "표준현장실습 계절제(동계) 참여기업"
-      ],
-      "version": 1,
-      "evidence": [
-        "- ｢표준현장실습학기제 운영기준｣ 내기업부담금약167만원중최대120만원지원"
-      ],
-      "headline": "경남 표준현장실습 동계 참여기업 — 실습생 1인당 월 120만원",
-      "pitfalls": [
-        "표준현장실습기업 부담금 약 167만원 가운데 최대 120만원만 지원합니다.",
-        "근무일수가 20일 미만이면 근무일수와 급여 비율로 깎여 지급됩니다.",
-        "다른 사업으로 같은 실습비를 받으면 지원이 조정·제외되고 5년 참여제한이 붙을 수 있습니다."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "ㅇ 지역 대학생들에 대한 실습 및 현장교육을 통해 지역기업 현장 적응력을 높이고 학생의 실무·직무 능력과 기업에서 필요한 소양을 함양",
-            "ㅇ 대학생 표준현장실습과 지역기업을 연계·지원하여 지역 내 우수기업 소개와 취업에 대한 관심도 고취 및 일자리 연계를 통한 취업기회 제공"
-          ],
-          "title": "사업 개요"
-        },
-        {
-          "lines": [
-            "ㅇ (지원내용) 대학생 표준현장실습학기제 실습기업으로 확정된 기업에게 참여 실습생 현장실습비 지원",
-            "※연 최대 5명, 실습우수기업 연 최대 10명",
-            "ㅇ (지원금액) 현장실습생 1명당 월 120만원 / 최대 2개월 지원",
-            "- ｢표준현장실습학기제 운영기준｣ 내기업부담금약167만원중최대120만원지원"
-          ],
-          "title": "사업 개요"
-        },
-        {
-          "lines": [
-            "ㅇ (지원대상) 표준현장실습 계절제(동계)* 참여기업(실습생 매칭 완료)",
-            "- 경상남도에 주소지를 두고 있는 중소·중견기업",
-            "- 지원대상은 영리사업자에 한정되며, 비영리 사업자는 지원대상이 아님",
-            "* '27년 계절제(동계) 현장실습기간: 2026. 12월 말 ~ 2027. 2. 28."
-          ],
-          "title": "신청 자격"
-        },
-        {
-          "lines": [
-            "ㅇ (지원 한도) 경남 소재 대학의 학생을 실습생으로 매칭한 기업에 한하여",
-            "- 실습생 1인당 월 120만원 / 최대 2개월 지원",
-            "- 기업당 연간 최대 5명까지 매칭 지원",
-            "↳ 단, 학기제(1·2학기) 참여시 최대 2명 지원 제한"
-          ],
-          "title": "지원 내용"
-        },
-        {
-          "lines": [
-            "- 기업 → 경남TP(현장실습비 지급 관련 증빙 서류 제출)",
-            "◦지원금 지급(경남TP → 기업)",
-            "* 신청기업: ｢2027년 현장실습 지원사업｣ 참가신청서 제출기업",
-            "** 지원기업: 신청기업 중 ｢2027년 현장실습 지원사업｣에 선정되어 협약 대상인 기업"
-          ],
-          "title": "제출 서류"
-        }
-      ],
-      "apply_end": "2026-12-18",
-      "documents": [
-        "참가신청서",
-        "정보제공 및 활용 동의서",
-        "신청자격 적정성 확인서",
-        "사업자등록증",
-        "법인등기부등본(법인)",
-        "국세·지방세 납세증명서",
-        "4대보험 가입자 명부·완납증명서",
-        "표준재무제표 증명원(2025년)",
-        "대학과 체결한 표준현장실습 협약서"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "비영리 사업자",
-        "세무당국 체납처분, 채무불이행자 등재, 파산·회생 절차 개시 신청 기업"
-      ],
-      "limit_text": "실습생 1인당 월 120만원(최대 2개월)",
-      "refined_at": "2026-12-12T07:26:52+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-10-30",
-      "source_hash": "7aa5424af38c20a4848e646b01c7160d",
-      "apply_status": "",
-      "content_hash": "a9d305fb2a52153ee78d3f79b05d4d14",
-      "generated_at": "2026-12-08T23:16:28+00:00",
-      "attachment_hash": "7aa5424af38c20a4848e646b01c7160d",
-      "attachment_chars": 5255,
-      "attachment_files": [
-        "붙임1. (공고문) 2027년 현장실습지원사업 계절제(동계) 참여기업 모집 공고문.pdf"
-      ]
-    }
-  },
-  {
-    "source": "bizinfo",
     "source_id": "PBLN_000000000128261",
     "name": "[전북] 4극3특 과학기술혁신지원사업 오픈이노베이션 랩 시제품 제작 및 국내외 BM 고도화 지원 참여기업 모집 공고",
     "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128261",
@@ -2200,7 +1363,7 @@
     "apply_start": "2026-12-02",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 12893,
+    "views": 13608,
     "hashtags": [
       "기술",
       "전북",
@@ -2214,7 +1377,7 @@
     "attachments": [
       {
         "name": "1. 공고문_4극3특 과학기술혁신지원사업_오픈이노베이션 랩_시제품 제작 및 국내외 BM고도화 지원.hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781684&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNjg0IiwiZmlsZVNuIjoiMCJ9.FgeCUmft_vz337oc8U4AR8rD7LEWq14O9ISfTw4sqPA"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781684&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNjg0IiwiZmlsZVNuIjoiMCJ9.smAmmcmFbsO2x64pXAVkJy7Qhmf8DEfhZ4_PWM2JucQ"
       }
     ],
     "updated_at": "2026-12-04 14:42:07",
@@ -2371,167 +1534,178 @@
   },
   {
     "source": "bizinfo",
-    "source_id": "PBLN_000000000127848",
-    "name": "2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127848",
-    "category": "기술",
-    "subcategory": "시험/인증",
-    "region": "전국",
-    "provider": "산업통상부",
-    "agency": "국가기술표준원",
-    "contact": "한국산업기술진흥협회 인증심사팀 02-3460-9185, 9186, 9187, 9188 팩스 02-3460-9029",
+    "source_id": "PBLN_000000000127580",
+    "name": "2027년 현장실습 지원사업 표준현장실습 계절제(동계) 참여기업 모집 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127580",
+    "category": "인력",
+    "subcategory": "교육/훈련/연수",
+    "region": "경남",
+    "provider": "경상남도",
+    "agency": "경남테크노파크",
+    "contact": "경남테크노파크 기업지원단 055-259-3456, 3452 / lsh@gntp.or.kr, ywjeong@gntp.or.kr",
     "target": "중소기업",
-    "summary": "「산업기술혁신 촉진법」 제16조, 같은 법 시행령 제18조의5, 제19조 내지 제20조, 시행규칙 제2조의5 내지 제2조의7에 따라 2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수를 공고합니다.\n신제품을 지정받고자 하는 기관의 장(기업, 출연(연), 대학 등)\n국내 최초 개발 또는 이에 준하는 대체기술로서 기존의 기술을 혁신적으로 개선·개량한 우수한 기술을 핵심 기술로 적용하여 실용화가 완료된 성능과 품질이 우수한 제품\n신제품(NEP) 지정 등 지원",
-    "apply_method": "온라인 접수 (NEP신제품지정)",
-    "apply_start": "2026-11-18",
+    "summary": "경상남도와 (재)경남테크노파크는 지역 대학생에게 지역 내 우수기업 소개와 취업에 대한 관심도 고취·직무연계 선순환 채용환경 조성을 위해 「2027년 현장실습 지원사업」을 시행합니다. 이에, 경남지역대학의 표준현장실습학기제와 연계하여 기업 맞춤형 현장실습 참여기업을 모집하오니 지역기업의 많은 신청 바랍니다.\n표준현장실습 계절제(동계) 참여기업(실습생 매칭 완료)\n경상남도에 주소지를 두고 있는 중소·중견기업\n지원대상은 영리사업자에 한정되며, 비영리 사업자는 지원대상이 아님\n'27년 계절제(동계) 현장실습기간: 2026. 12월 말 ~ 2027. 2. 28.\n경남 소재 대학의 학생을 실습생으로 매칭한 기업에 한하여 실습생 1인당 월 120만원(최대 2개월) 지원\n기업당 연간 최대 5명까지 매칭 지원",
+    "apply_method": "방문, 우편, 온라인 접수\n접수처 : 경남 창원시 의창구 창원대로 18번길 22, 벤처동 504호\n온라인 : 경남테크노파크",
+    "apply_start": "2026-10-30",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 12470,
+    "views": 13377,
     "hashtags": [
-      "기술",
-      "신규신청",
-      "산업통상부",
+      "인력",
+      "경남",
       "2026",
-      "국가기술표준원",
-      "신제품",
-      "NEP"
+      "동계",
+      "채용환경",
+      "대학생",
+      "현장실습",
+      "우수기업"
     ],
     "attachments": [
       {
-        "name": "1. 2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수공고.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000779474&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc5NDc0IiwiZmlsZVNuIjoiMSJ9.fgbGYTnURiG1A_osZaHW39iHYrKRmXbQYGZyPb7412A"
+        "name": "붙임1. (공고문) 2027년 현장실습지원사업 계절제(동계) 참여기업 모집 공고문.pdf",
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000778229&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc4MjI5IiwiZmlsZVNuIjoiMCJ9.GQuVSrQTmji6SHXfkJT2JhmItpVNhfgzs7B_Kwx7Mnc"
       }
     ],
-    "updated_at": "2026-11-11 15:07:37",
+    "updated_at": "2026-10-30 15:15:03",
     "extra": {
-      "registered_at": "2026-11-11 10:06:26",
-      "category_code": "기술"
+      "registered_at": "2026-10-30 10:31:50",
+      "category_code": "인력"
     },
-    "id": "bizinfo:PBLN_000000000127848",
-    "content_hash": "57b214017c81870272e48d34f0a332f1",
-    "attachment_hash": "2d260bc1ed3984e85bd71bfcd51b3710",
-    "attachment_summary": "국가기술표준원이 2027년 제1회 신제품(NEP) 지정 신청을 받아요.\n국내 최초로 개발했거나 기존 기술을 혁신적으로 개선한 제품이 대상이고, 유효기간 연장 신청도 함께 받아요.\n200대 전략품목 분과를 골라 접수할 수 있고, 12월 18일 16시에 마감해요.",
-    "limit_text": "",
+    "id": "bizinfo:PBLN_000000000127580",
+    "content_hash": "a9d305fb2a52153ee78d3f79b05d4d14",
+    "attachment_hash": "7aa5424af38c20a4848e646b01c7160d",
+    "attachment_summary": "경남테크노파크가 표준현장실습 계절제(동계)에 참여하는 경남 기업을 모집해요.\n실습생 1명당 월 120만원, 최대 2개월까지 실습비를 지원해요.\n연 최대 5명까지, 실습 우수기업은 연 최대 10명까지 받을 수 있어요.",
+    "limit_text": "실습생 1인당 월 120만원(최대 2개월)",
     "rate_text": "",
     "exclusions": [
-      "신제품 지정 제외 대상에 해당하는 제품",
-      "마감(16시) 이후 제출한 신청서류"
+      "비영리 사업자",
+      "세무당국 체납처분, 채무불이행자 등재, 파산·회생 절차 개시 신청 기업"
     ],
     "documents": [
-      "신제품 지정 신청서(신규·연장 구분)",
-      "산업재산권 증명서류",
-      "연구개발 최종결과보고서",
-      "납품확인서·세금계산서·수출신고필증 등 판매 증빙",
-      "사업자등록증, 중소기업 입증서류",
-      "지정심사자료 사전공개 동의서"
+      "참가신청서",
+      "정보제공 및 활용 동의서",
+      "신청자격 적정성 확인서",
+      "사업자등록증",
+      "법인등기부등본(법인)",
+      "국세·지방세 납세증명서",
+      "4대보험 가입자 명부·완납증명서",
+      "표준재무제표 증명원(2025년)",
+      "대학과 체결한 표준현장실습 협약서"
     ],
     "pitfalls": [
-      "여러 품목에 해당해도 가점이 중복되지는 않아요.",
-      "접수는 온라인으로만 받고 12월 18일 16시에 닫혀요.",
-      "신청서식은 NEP 마크 누리집 서식자료실에서 받아야 해요."
+      "표준현장실습기업 부담금 약 167만원 가운데 최대 120만원만 지원합니다.",
+      "근무일수가 20일 미만이면 근무일수와 급여 비율로 깎여 지급됩니다.",
+      "다른 사업으로 같은 실습비를 받으면 지원이 조정·제외되고 5년 참여제한이 붙을 수 있습니다."
     ],
     "guide": {
       "forms": [
         {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000779474&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTcwOSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc5NDc0IiwiZmlsZVNuIjoiMSJ9.5dOHkhUIIZC7ipCgrebbyxL5GGmPLgZ72pOTd2mW8ps",
-          "name": "1. 2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수공고.pdf"
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000778229&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTcwOSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc4MjI5IiwiZmlsZVNuIjoiMCJ9.QmJYYTe9QHWXgXDEzJFZVk7qDJzFmU7s0M-QJaIhtxA",
+          "name": "붙임1. (공고문) 2027년 현장실습지원사업 계절제(동계) 참여기업 모집 공고문.pdf"
         }
       ],
       "source": "attachment",
       "missing": [
-        "지원한도",
         "금리"
       ],
       "quality": {
         "ok": true,
-        "filled": 4,
+        "filled": 5,
         "version": 1,
         "problems": [],
-        "checked_at": "2026-12-12T07:31:14+00:00",
-        "attachment_chars": 3718
+        "checked_at": "2026-12-12T07:26:52+00:00",
+        "attachment_chars": 5230
       },
       "targets": [
-        "신제품 지정을 받으려는 기업·연구기관·대학",
-        "국내 최초 개발 또는 이에 준하는 대체기술로 기존 기술을 혁신적으로 개선한 제품 보유 기관",
-        "실용화가 끝나 성능과 품질이 우수한 제품을 만든 기관"
+        "경남에 주소지를 둔 중소·중견기업(영리사업자)",
+        "경남 소재 대학 학생을 실습생으로 매칭한 기업",
+        "표준현장실습 계절제(동계) 참여기업"
       ],
       "version": 1,
-      "evidence": [],
-      "headline": "2027년 제1회 신제품(NEP) 지정 — 200대 전략품목 포함, 12월 18일 16시",
+      "evidence": [
+        "- ｢표준현장실습학기제 운영기준｣ 내기업부담금약167만원중최대120만원지원"
+      ],
+      "headline": "경남 표준현장실습 동계 참여기업 — 실습생 1인당 월 120만원",
       "pitfalls": [
-        "여러 품목에 해당해도 가점이 중복되지는 않아요.",
-        "접수는 온라인으로만 받고 12월 18일 16시에 닫혀요.",
-        "신청서식은 NEP 마크 누리집 서식자료실에서 받아야 해요."
+        "표준현장실습기업 부담금 약 167만원 가운데 최대 120만원만 지원합니다.",
+        "근무일수가 20일 미만이면 근무일수와 급여 비율로 깎여 지급됩니다.",
+        "다른 사업으로 같은 실습비를 받으면 지원이 조정·제외되고 5년 참여제한이 붙을 수 있습니다."
       ],
       "sections": [
         {
           "lines": [
-            "○ 신제품을 지정받고자 하는 기관의 장(기업, 출연(연), 대학 등)"
+            "ㅇ 지역 대학생들에 대한 실습 및 현장교육을 통해 지역기업 현장 적응력을 높이고 학생의 실무·직무 능력과 기업에서 필요한 소양을 함양",
+            "ㅇ 대학생 표준현장실습과 지역기업을 연계·지원하여 지역 내 우수기업 소개와 취업에 대한 관심도 고취 및 일자리 연계를 통한 취업기회 제공"
+          ],
+          "title": "사업 개요"
+        },
+        {
+          "lines": [
+            "ㅇ (지원내용) 대학생 표준현장실습학기제 실습기업으로 확정된 기업에게 참여 실습생 현장실습비 지원",
+            "※연 최대 5명, 실습우수기업 연 최대 10명",
+            "ㅇ (지원금액) 현장실습생 1명당 월 120만원 / 최대 2개월 지원",
+            "- ｢표준현장실습학기제 운영기준｣ 내기업부담금약167만원중최대120만원지원"
+          ],
+          "title": "사업 개요"
+        },
+        {
+          "lines": [
+            "ㅇ (지원대상) 표준현장실습 계절제(동계)* 참여기업(실습생 매칭 완료)",
+            "- 경상남도에 주소지를 두고 있는 중소·중견기업",
+            "- 지원대상은 영리사업자에 한정되며, 비영리 사업자는 지원대상이 아님",
+            "* '27년 계절제(동계) 현장실습기간: 2026. 12월 말 ~ 2027. 2. 28."
           ],
           "title": "신청 자격"
         },
         {
           "lines": [
-            "○ 국내 최초 개발 또는 이에 준하는 대체기술로서 기존의 기술을 혁신적으로 개선·개량한 우수한 기술을 핵심 기술로 적용하여 실용화가 완료된 성능과 품질이 우수한 제품",
-            "○ 신청제품 중 신제품(NEP) 200대 전략품목([별첨 2] 참고)에 해당된다고 신청 기관이 판단하는 경우 신청 시 200대 전략품목 분과를 선택하여 접수",
-            "※ 신제품(NEP)지정 제외 대상",
-            "- 이미 국내에서 일반화된 기술을 적용한 제품"
+            "ㅇ (지원 한도) 경남 소재 대학의 학생을 실습생으로 매칭한 기업에 한하여",
+            "- 실습생 1인당 월 120만원 / 최대 2개월 지원",
+            "- 기업당 연간 최대 5명까지 매칭 지원",
+            "↳ 단, 학기제(1·2학기) 참여시 최대 2명 지원 제한"
           ],
-          "title": "신청 자격"
+          "title": "지원 내용"
         },
         {
           "lines": [
-            "○ 신청서식은홈페이지(https://www.nepmark.or.kr) 정보센터서식자료실참고",
-            "- 신청서식 및 각종 제출서류는 온라인 제출(파일 업로드)"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "신청",
-            "서식",
-            "①신청서(신규와연장을구분하여작성⸱제출)",
-            "-(신규)신제품지정신청서(산업기술혁신촉진법시행규칙별지제7호서식)"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "서류",
-            "③ 신기술성을 증명하는 자료 1부(다음 중 어느 하나에 해당하는 자료)",
-            "가.「산업기술혁신촉진법」또는「환경기술및환경산업지원법」또는「건설기술관리법」에 따른신기술인증서및관련평가자료",
-            "나. 신청제품과 관련된 산업재산권을 증명하는 서류"
+            "- 기업 → 경남TP(현장실습비 지급 관련 증빙 서류 제출)",
+            "◦지원금 지급(경남TP → 기업)",
+            "* 신청기업: ｢2027년 현장실습 지원사업｣ 참가신청서 제출기업",
+            "** 지원기업: 신청기업 중 ｢2027년 현장실습 지원사업｣에 선정되어 협약 대상인 기업"
           ],
           "title": "제출 서류"
         }
       ],
       "apply_end": "2026-12-18",
       "documents": [
-        "신제품 지정 신청서(신규·연장 구분)",
-        "산업재산권 증명서류",
-        "연구개발 최종결과보고서",
-        "납품확인서·세금계산서·수출신고필증 등 판매 증빙",
-        "사업자등록증, 중소기업 입증서류",
-        "지정심사자료 사전공개 동의서"
+        "참가신청서",
+        "정보제공 및 활용 동의서",
+        "신청자격 적정성 확인서",
+        "사업자등록증",
+        "법인등기부등본(법인)",
+        "국세·지방세 납세증명서",
+        "4대보험 가입자 명부·완납증명서",
+        "표준재무제표 증명원(2025년)",
+        "대학과 체결한 표준현장실습 협약서"
       ],
       "rate_text": "",
       "apply_note": "",
       "exclusions": [
-        "신제품 지정 제외 대상에 해당하는 제품",
-        "마감(16시) 이후 제출한 신청서류"
+        "비영리 사업자",
+        "세무당국 체납처분, 채무불이행자 등재, 파산·회생 절차 개시 신청 기업"
       ],
-      "limit_text": "",
-      "refined_at": "2026-12-12T07:31:14+00:00",
+      "limit_text": "실습생 1인당 월 120만원(최대 2개월)",
+      "refined_at": "2026-12-12T07:26:52+00:00",
       "refined_by": "ai",
-      "apply_start": "2026-11-18",
-      "source_hash": "2d260bc1ed3984e85bd71bfcd51b3710",
+      "apply_start": "2026-10-30",
+      "source_hash": "7aa5424af38c20a4848e646b01c7160d",
       "apply_status": "",
-      "content_hash": "57b214017c81870272e48d34f0a332f1",
+      "content_hash": "a9d305fb2a52153ee78d3f79b05d4d14",
       "generated_at": "2026-12-08T23:16:28+00:00",
-      "attachment_hash": "2d260bc1ed3984e85bd71bfcd51b3710",
-      "attachment_chars": 3718,
+      "attachment_hash": "7aa5424af38c20a4848e646b01c7160d",
+      "attachment_chars": 5255,
       "attachment_files": [
-        "1. 2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수공고.pdf"
+        "붙임1. (공고문) 2027년 현장실습지원사업 계절제(동계) 참여기업 모집 공고문.pdf"
       ]
     }
   },
@@ -2552,7 +1726,7 @@
     "apply_start": "2026-11-30",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 12459,
+    "views": 13336,
     "hashtags": [
       "인력",
       "경영",
@@ -2566,7 +1740,7 @@
     "attachments": [
       {
         "name": "2027년 서울영커리언스 인턴십 참여기업 모집 수정 공고문.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781384&fileSn=2&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMzg0IiwiZmlsZVNuIjoiMiJ9.39QKwdBgipABJgdYWGQcJH-eihvdubyxRJ2qeP-K8T4"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781384&fileSn=2&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMzg0IiwiZmlsZVNuIjoiMiJ9.3C4GYrUg_yVed5ol0wiF5IFODQNDrbhc9eZuNnUuRVU"
       }
     ],
     "updated_at": "2026-12-02 10:57:55",
@@ -2705,158 +1879,167 @@
   },
   {
     "source": "bizinfo",
-    "source_id": "PBLN_000000000128299",
-    "name": "2027년 제31회 중국 상하이 미용 전시회(CBE)(The 31th China Beauty Expo - Shanghai 2027) 한국관 참가기업 모집 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128299",
-    "category": "수출",
-    "subcategory": "시장개척",
+    "source_id": "PBLN_000000000127848",
+    "name": "2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127848",
+    "category": "기술",
+    "subcategory": "시험/인증",
     "region": "전국",
     "provider": "산업통상부",
-    "agency": "대한무역투자진흥공사",
-    "contact": "(전시회 문의) 코이코 02-577-5927, graceseo@thekoeco.com / (신청 오류 문의) KOTRA 해외전시팀 02-3460-7275, rlaaja5h@kotra.or.kr / (KOTRA 무역투자 24사이트 관련 문의) KOTRA 고객전략팀 1600-7119",
+    "agency": "국가기술표준원",
+    "contact": "한국산업기술진흥협회 인증심사팀 02-3460-9185, 9186, 9187, 9188 팩스 02-3460-9029",
     "target": "중소기업",
-    "summary": "KOTRA와 주식회사 코이코는 2027년 05월 12일 ~ 05월 14일 (3일간) 중국 상하이에서 개최되는 ‘2027 제31회 중국 상하이 미용 박람회(CBE) (The 31th China Beauty Expo – Shanghai 2027)’ 한국관 참가기업을 아래와 같이 모집하오니 관심기업들의 많은 신청 바랍니다.\n2027 제31회 중국 상하이 미용 박람회(CBE)에 참가를 원하는 기업\n전시 품목 : 미용용품, 화장품, 향수, 메이크업, 헤어제품, 네일, 뷰티살롱제품, 설비, 원료, 액세서리, OEM/ODM 등 모든 미용 관련 제품\n부스임차료와 장치비의 50% 이내, 운송비 1CBM 편도 100%, 한국관 디렉토리 제작비 100%, 행정·마케팅·홍보·전시회 현장 등 지원",
-    "apply_method": "아래 3가지 절차를 모두 완료해야 최종 신청 완료로 간주\n온라인 신청 (무역투자24·GEP)\n수행기관 부속서류 이메일 제출 (graceseo@thekoeco.com)\n참가 신청금 납부",
-    "apply_start": "2026-12-07",
+    "summary": "「산업기술혁신 촉진법」 제16조, 같은 법 시행령 제18조의5, 제19조 내지 제20조, 시행규칙 제2조의5 내지 제2조의7에 따라 2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수를 공고합니다.\n신제품을 지정받고자 하는 기관의 장(기업, 출연(연), 대학 등)\n국내 최초 개발 또는 이에 준하는 대체기술로서 기존의 기술을 혁신적으로 개선·개량한 우수한 기술을 핵심 기술로 적용하여 실용화가 완료된 성능과 품질이 우수한 제품\n신제품(NEP) 지정 등 지원",
+    "apply_method": "온라인 접수 (NEP신제품지정)",
+    "apply_start": "2026-11-18",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 12287,
+    "views": 13140,
     "hashtags": [
-      "수출",
+      "기술",
+      "신규신청",
+      "산업통상부",
       "2026",
-      "CBE",
-      "헤어제품",
-      "상하이",
-      "원료",
-      "메이크업",
-      "한국관"
+      "국가기술표준원",
+      "신제품",
+      "NEP"
     ],
     "attachments": [
       {
-        "name": "2027 중국 상하이 미용 전시회.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781862&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODYyIiwiZmlsZVNuIjoiMSJ9.aXWl_TQw--zAOrgzk6WuHQ_-Tl7qRrk-pFe4-F40BDs"
+        "name": "1. 2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수공고.pdf",
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000779474&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc5NDc0IiwiZmlsZVNuIjoiMSJ9.amEX52p9PK1NTf2gxzzWuerBabYxA4ADUWbD-xRSpIs"
       }
     ],
-    "updated_at": "2026-12-08 14:26:16",
+    "updated_at": "2026-11-11 15:07:37",
     "extra": {
-      "registered_at": "2026-12-08 11:04:52",
-      "category_code": "수출"
+      "registered_at": "2026-11-11 10:06:26",
+      "category_code": "기술"
     },
-    "id": "bizinfo:PBLN_000000000128299",
-    "content_hash": "2e2565eb8777034c469918b46335e2bd",
-    "attachment_hash": "687dafb2d654be016850bf1b02787d2c",
-    "attachment_summary": "KOTRA가 2027 상하이 미용 박람회(CBE) 한국관 참가기업을 모집해요.\n부스 임차·장치비를 50% 이내로 지원하고, 운송비도 지원해요. 전시는 2027년 5월 12일부터 14일까지예요.\n온라인 신청, 서류 이메일 제출, 신청금 600만원 납부를 모두 마쳐야 접수가 끝나요.",
-    "limit_text": "부스임차·장치비 50% 이내",
+    "id": "bizinfo:PBLN_000000000127848",
+    "content_hash": "57b214017c81870272e48d34f0a332f1",
+    "attachment_hash": "2d260bc1ed3984e85bd71bfcd51b3710",
+    "attachment_summary": "국가기술표준원이 2027년 제1회 신제품(NEP) 지정 신청을 받아요.\n국내 최초로 개발했거나 기존 기술을 혁신적으로 개선한 제품이 대상이고, 유효기간 연장 신청도 함께 받아요.\n200대 전략품목 분과를 골라 접수할 수 있고, 12월 18일 16시에 마감해요.",
+    "limit_text": "",
     "rate_text": "",
     "exclusions": [
-      "정부·지자체에서 같은 전시회 참가비를 중복 지원받는 기업",
-      "신청 마감까지 신청금을 내지 않은 기업(불참 간주)"
+      "신제품 지정 제외 대상에 해당하는 제품",
+      "마감(16시) 이후 제출한 신청서류"
     ],
     "documents": [
-      "사업자등록증 사본",
-      "한국관 참가 신청서",
-      "전시품목 상세서",
-      "카탈로그·브로셔(국·영문)",
-      "기업경쟁력 증빙 서류"
+      "신제품 지정 신청서(신규·연장 구분)",
+      "산업재산권 증명서류",
+      "연구개발 최종결과보고서",
+      "납품확인서·세금계산서·수출신고필증 등 판매 증빙",
+      "사업자등록증, 중소기업 입증서류",
+      "지정심사자료 사전공개 동의서"
     ],
     "pitfalls": [
-      "온라인 신청, 서류 이메일 제출, 신청금 납부 세 가지를 모두 마쳐야 신청이 완료됩니다.",
-      "신청금 600만원을 내지 않으면 선정에서 빠지고, 선정 뒤 취소하면 환불되지 않습니다.",
-      "중복 수혜가 확인되면 국고지원금 전액 환불과 참여 제한이 붙습니다."
+      "여러 품목에 해당해도 가점이 중복되지는 않아요.",
+      "접수는 온라인으로만 받고 12월 18일 16시에 닫혀요.",
+      "신청서식은 NEP 마크 누리집 서식자료실에서 받아야 해요."
     ],
     "guide": {
       "forms": [
         {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781862&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTY5OSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODYyIiwiZmlsZVNuIjoiMSJ9.s9G91GYMNOZxbFiE6n-JDjXAu4fVQxccgEZFn4yMqqM",
-          "name": "2027 중국 상하이 미용 전시회.pdf"
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000779474&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTcwOSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc5NDc0IiwiZmlsZVNuIjoiMSJ9.5dOHkhUIIZC7ipCgrebbyxL5GGmPLgZ72pOTd2mW8ps",
+          "name": "1. 2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수공고.pdf"
         }
       ],
       "source": "attachment",
       "missing": [
+        "지원한도",
         "금리"
       ],
       "quality": {
         "ok": true,
-        "filled": 5,
+        "filled": 4,
         "version": 1,
         "problems": [],
-        "checked_at": "2026-12-12T07:28:56+00:00",
-        "attachment_chars": 5026
+        "checked_at": "2026-12-12T07:31:14+00:00",
+        "attachment_chars": 3718
       },
       "targets": [
-        "2027 상하이 CBE에 참가하려는 국내 기업",
-        "화장품·미용용품·헤어·네일·뷰티 설비·원료·OEM/ODM 관련 기업"
+        "신제품 지정을 받으려는 기업·연구기관·대학",
+        "국내 최초 개발 또는 이에 준하는 대체기술로 기존 기술을 혁신적으로 개선한 제품 보유 기관",
+        "실용화가 끝나 성능과 품질이 우수한 제품을 만든 기관"
       ],
       "version": 1,
       "evidence": [],
-      "headline": "상하이 CBE 미용 전시회 한국관 — 부스임차·장치비 50% 이내",
+      "headline": "2027년 제1회 신제품(NEP) 지정 — 200대 전략품목 포함, 12월 18일 16시",
       "pitfalls": [
-        "온라인 신청, 서류 이메일 제출, 신청금 납부 세 가지를 모두 마쳐야 신청이 완료됩니다.",
-        "신청금 600만원을 내지 않으면 선정에서 빠지고, 선정 뒤 취소하면 환불되지 않습니다.",
-        "중복 수혜가 확인되면 국고지원금 전액 환불과 참여 제한이 붙습니다."
+        "여러 품목에 해당해도 가점이 중복되지는 않아요.",
+        "접수는 온라인으로만 받고 12월 18일 16시에 닫혀요.",
+        "신청서식은 NEP 마크 누리집 서식자료실에서 받아야 해요."
       ],
       "sections": [
         {
           "lines": [
-            "① 온라인 신청",
-            "(1) KOTRA 무역투자24(www.kotra.or.kr) 또는 글로벌전시플랫폼(www.gep.or.kr) 접속",
-            "(2) 2027 제31회 중국 상하이 미용 전시회 한국관 참가기업 모집 공고 확인",
-            "(3) 공고문 하단 [신청하기] 버튼 클릭"
+            "○ 신제품을 지정받고자 하는 기관의 장(기업, 출연(연), 대학 등)"
           ],
-          "title": "신청 방법"
+          "title": "신청 자격"
         },
         {
           "lines": [
-            "- 온라인 참가신청 시 첨부한 모든 서류를 아래의 이메일로 제출",
-            "- 제출처 : 주식회사 코이코, 서지희 과장, graceseo@thekoeco.com"
+            "○ 국내 최초 개발 또는 이에 준하는 대체기술로서 기존의 기술을 혁신적으로 개선·개량한 우수한 기술을 핵심 기술로 적용하여 실용화가 완료된 성능과 품질이 우수한 제품",
+            "○ 신청제품 중 신제품(NEP) 200대 전략품목([별첨 2] 참고)에 해당된다고 신청 기관이 판단하는 경우 신청 시 200대 전략품목 분과를 선택하여 접수",
+            "※ 신제품(NEP)지정 제외 대상",
+            "- 이미 국내에서 일반화된 기술을 적용한 제품"
+          ],
+          "title": "신청 자격"
+        },
+        {
+          "lines": [
+            "○ 신청서식은홈페이지(https://www.nepmark.or.kr) 정보센터서식자료실참고",
+            "- 신청서식 및 각종 제출서류는 온라인 제출(파일 업로드)"
           ],
           "title": "제출 서류"
         },
         {
           "lines": [
-            "(1) 사업자등록증 사본",
-            "(2) 한국관 참가 신청서",
-            "(3) 전시품목 상세서",
-            "(4) 신청기업의 카탈로그 및 브로셔(국·영문)"
+            "신청",
+            "서식",
+            "①신청서(신규와연장을구분하여작성⸱제출)",
+            "-(신규)신제품지정신청서(산업기술혁신촉진법시행규칙별지제7호서식)"
           ],
           "title": "제출 서류"
         },
         {
           "lines": [
-            "ㅇ 전시회 관련 문의",
-            "주식회사 코이코 담당자 서지희 과장",
-            "연락처 : 02-577-5927, 메일주소 : graceseo@thekoeco.com",
-            "ㅇ 신청 오류 문의"
+            "서류",
+            "③ 신기술성을 증명하는 자료 1부(다음 중 어느 하나에 해당하는 자료)",
+            "가.「산업기술혁신촉진법」또는「환경기술및환경산업지원법」또는「건설기술관리법」에 따른신기술인증서및관련평가자료",
+            "나. 신청제품과 관련된 산업재산권을 증명하는 서류"
           ],
-          "title": "문의처"
+          "title": "제출 서류"
         }
       ],
       "apply_end": "2026-12-18",
       "documents": [
-        "사업자등록증 사본",
-        "한국관 참가 신청서",
-        "전시품목 상세서",
-        "카탈로그·브로셔(국·영문)",
-        "기업경쟁력 증빙 서류"
+        "신제품 지정 신청서(신규·연장 구분)",
+        "산업재산권 증명서류",
+        "연구개발 최종결과보고서",
+        "납품확인서·세금계산서·수출신고필증 등 판매 증빙",
+        "사업자등록증, 중소기업 입증서류",
+        "지정심사자료 사전공개 동의서"
       ],
       "rate_text": "",
       "apply_note": "",
       "exclusions": [
-        "정부·지자체에서 같은 전시회 참가비를 중복 지원받는 기업",
-        "신청 마감까지 신청금을 내지 않은 기업(불참 간주)"
+        "신제품 지정 제외 대상에 해당하는 제품",
+        "마감(16시) 이후 제출한 신청서류"
       ],
-      "limit_text": "부스임차·장치비 50% 이내",
-      "refined_at": "2026-12-12T07:28:56+00:00",
+      "limit_text": "",
+      "refined_at": "2026-12-12T07:31:14+00:00",
       "refined_by": "ai",
-      "apply_start": "2026-12-07",
-      "source_hash": "687dafb2d654be016850bf1b02787d2c",
+      "apply_start": "2026-11-18",
+      "source_hash": "2d260bc1ed3984e85bd71bfcd51b3710",
       "apply_status": "",
-      "content_hash": "2e2565eb8777034c469918b46335e2bd",
-      "generated_at": "2026-12-08T23:16:29+00:00",
-      "attachment_hash": "687dafb2d654be016850bf1b02787d2c",
-      "attachment_chars": 5026,
+      "content_hash": "57b214017c81870272e48d34f0a332f1",
+      "generated_at": "2026-12-08T23:16:28+00:00",
+      "attachment_hash": "2d260bc1ed3984e85bd71bfcd51b3710",
+      "attachment_chars": 3718,
       "attachment_files": [
-        "2027 중국 상하이 미용 전시회.pdf"
+        "1. 2027년 제1회 신제품(NEP)지정 신규신청(200대 전략품목 포함) 및 유효기간 연장신청 접수공고.pdf"
       ]
     }
   },
@@ -2877,7 +2060,7 @@
     "apply_start": "2026-12-02",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 11671,
+    "views": 12300,
     "hashtags": [
       "기술",
       "전북",
@@ -2891,7 +2074,7 @@
     "attachments": [
       {
         "name": "2. 공고문_4극3특 과학기술혁신지원사업_오픈이노베이션 랩_시험분석·인증 지원.hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781686&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNjg2IiwiZmlsZVNuIjoiMCJ9.--iV267LQ-peETZjbZUeqe9qm2N8p7xZB30i82kNjvs"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781686&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNjg2IiwiZmlsZVNuIjoiMCJ9.ZcqaPmPGmI-6q6TiCxcxWQBSlUHJqaLKS8A3rvxPzsk"
       }
     ],
     "updated_at": "2026-12-04 14:42:07",
@@ -3052,7 +2235,7 @@
     "apply_start": "2026-12-01",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 11306,
+    "views": 12264,
     "hashtags": [
       "수출",
       "산업통상부",
@@ -3066,7 +2249,7 @@
     "attachments": [
       {
         "name": "GMEP 2027 모집공고문.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781469&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNDY5IiwiZmlsZVNuIjoiMSJ9.f42uHYcDYB0ccI3fIKCfIXOWHvncmNorsL06s9DeH2s"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781469&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNDY5IiwiZmlsZVNuIjoiMSJ9.HBRXet1maiEVDy6EjFOpfGw8U4IcZXkAAkRPK5l1ilg"
       }
     ],
     "updated_at": "2026-12-09 17:44:29",
@@ -3182,7 +2365,7 @@
     "apply_start": "2026-11-17",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 10819,
+    "views": 11236,
     "hashtags": [
       "경영",
       "경남",
@@ -3196,7 +2379,7 @@
     "attachments": [
       {
         "name": "2027년 과수 고품질 시설현대화사업 신청 안내 자료.hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780533&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwNTMzIiwiZmlsZVNuIjoiMCJ9.3TRvwMgh0hwqp7BFYvCUzYpsIcNjeEUk7bgrwRV8sBE"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780533&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwNTMzIiwiZmlsZVNuIjoiMCJ9.KylwdDeU6izKRmOH4lPTA5Kl1aItk5YoTy8ArxD7CWI"
       }
     ],
     "updated_at": "2026-11-20 14:53:55",
@@ -3332,7 +2515,7 @@
     "apply_start": "2026-12-07",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 9595,
+    "views": 10895,
     "hashtags": [
       "수출",
       "국제패션박람회",
@@ -3346,7 +2529,7 @@
     "attachments": [
       {
         "name": "K-Fashion+Trade+지원(글로벌+패션전시회+참가_2027+뉴욕+코트리)+모집공고.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781854&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODU0IiwiZmlsZVNuIjoiMCJ9.-Rl3JJFIKvkj-Yslw99D7BjoOQoie6DWOWL1KNLRIiI"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781854&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODU0IiwiZmlsZVNuIjoiMCJ9.0M-cMr0rWB7Rjl_OuuPKMjNq5AnBwUqT0JcenCRxas8"
       }
     ],
     "updated_at": "2026-12-08 14:26:16",
@@ -3506,7 +2689,7 @@
     "apply_start": "2026-12-10",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 9549,
+    "views": 10583,
     "hashtags": [
       "기술",
       "경영",
@@ -3520,7 +2703,7 @@
     "attachments": [
       {
         "name": "붙임1. 기술사업화 바우처(BIZ-UP)지원사업 모집공고.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782203&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMjAzIiwiZmlsZVNuIjoiMCJ9.wkNw-vweSExu4ARNHYnAG1-GdCYn_QdnBYaNuHXe1yg"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782203&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgwNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMjAzIiwiZmlsZVNuIjoiMCJ9.65UgtzLRe85AoLEIpM8Pu2pocequ3Be3iS3lJuA0Hwg"
       }
     ],
     "updated_at": "2026-12-11 14:09:42",
@@ -3642,171 +2825,6 @@
   },
   {
     "source": "bizinfo",
-    "source_id": "PBLN_000000000128094",
-    "name": "[전북] 2026년 10차 전북특별자치도 ILP 서비스 지원사업 ILP 서비스 기술연결 수요기업 모집 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128094",
-    "category": "기술",
-    "subcategory": "기술사업화/이전/지도",
-    "region": "전북",
-    "provider": "전북특별자치도",
-    "agency": "전북테크노파크",
-    "contact": "전북테크노파크 기업지원단 기술사업화팀 063-219-2168, annalee@jbtp.or.kr",
-    "target": "중소기업",
-    "summary": "전북특별자치도와 (재)전북테크노파크가 지원하는「전북특별자치도 ILP 서비스」는 공공연구기관·대학의 지식·연구성과·기술을 기업과 공유-연결하고 참여자간 협력을 통해 기술사업화를 촉진하기 위한 사업입니다. 전북특별자치도형 ILP 서비스에 참여하여 기술연결 및 사업화 추진을 희망하는 기업은 아래 공고내용에 따라 신청하여 주시기 바랍니다.\n도내 사업장(본사, 지점, 공장, 연구소 등)을 보유한 기업으로 사업화를 위한 기술수요 또는 기술적 애로사항을 보유한 기업\nILP 서비스를 통한 기술연결에 수반되는 비용 지원",
-    "apply_method": "온라인 접수(전북특별자치도 ILP 서비스 시스템)",
-    "apply_start": "2026-11-23",
-    "apply_end": "2026-12-18",
-    "status": "soon",
-    "views": 9362,
-    "hashtags": [
-      "기술",
-      "전북",
-      "연구개발자원",
-      "연구협력",
-      "2026",
-      "기술연결",
-      "ILP",
-      "전략수립"
-    ],
-    "attachments": [
-      {
-        "name": "(공고문)2026년ILP서비스기술연결수요기업모집공고(10차).pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780751&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwNzUxIiwiZmlsZVNuIjoiMSJ9.tumSDu5uBMT7eZUADVcHAorU7QPmUqJyOqbzhRlFz6E"
-      }
-    ],
-    "updated_at": "2026-11-24 14:38:36",
-    "extra": {
-      "registered_at": "2026-11-24 11:16:38",
-      "category_code": "기술"
-    },
-    "id": "bizinfo:PBLN_000000000128094",
-    "content_hash": "3c57da77112046249657dd9dfddf5eaf",
-    "attachment_hash": "7babe014252a141fed08a7355ad89d07",
-    "attachment_summary": "전북테크노파크가 공공연구기관·대학의 기술을 기업과 연결하는 ILP 서비스 수요기업을 모집해요.\n기술수요나 애로가 있는 도내 기업에 기술연결에 드는 비용을 지원해요.\n12월 18일까지 전북 ILP 서비스 시스템으로 온라인 접수해요.",
-    "limit_text": "",
-    "rate_text": "",
-    "exclusions": [
-      "휴·폐업 상태이거나 도내 사업장이 없는 기업",
-      "수요기술 탐색·매칭이 어려운 경우",
-      "공고 내용에 적합하지 않은 경우"
-    ],
-    "documents": [
-      "기술연결 요청서",
-      "사업자등록증",
-      "기술수요·애로 관련 자료"
-    ],
-    "pitfalls": [
-      "수요기술을 찾지 못하면 지원이 종료될 수 있어요.",
-      "요청서 내용을 허위로 쓰면 지원이 취소돼요.",
-      "10차 모집으로 접수는 12월 18일까지예요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780751&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTcwNCwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwNzUxIiwiZmlsZVNuIjoiMSJ9.3UxqySPttuQCTEwHBPEucHjCLOOp5KpdVoMAFonJP2A",
-          "name": "(공고문)2026년ILP서비스기술연결수요기업모집공고(10차).pdf"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "지원한도",
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 4,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-12T07:39:18+00:00",
-        "attachment_chars": 3683
-      },
-      "targets": [
-        "전북에 사업장(본사·지점·공장·연구소 등)을 둔 기업",
-        "사업화를 위한 기술수요나 기술적 애로가 있는 기업",
-        "공공연구기관·대학 기술을 활용해 사업화하려는 기업"
-      ],
-      "version": 1,
-      "evidence": [],
-      "headline": "전북 ILP 서비스 — 공공연구기관 기술과 기업 연결 비용 지원",
-      "pitfalls": [
-        "수요기술을 찾지 못하면 지원이 종료될 수 있어요.",
-        "요청서 내용을 허위로 쓰면 지원이 취소돼요.",
-        "10차 모집으로 접수는 12월 18일까지예요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "▶ “전북특별자치도 ILP(Industrial Liaison Program) 서비스” 란?",
-            "도내외 공공기관의 연구성과 및 기술을 도내 기업과 연결하여 기술과 인재, 사업화 등의 맞춤형 연구협력과 기술사업화를 지원하는 플랫폼",
-            "· (공공기관) 도내외 대학과 연구기관이 개발한 기술을 기업과 연결하여 개발한 기술이 사장되는 것을 막고 지식재산권과 연구자가 가진 노하우를 적극 활용할 수 있도록 협력체계 구축",
-            "· (기업) 기업의 수요에 따라 기업의 애로사항을 단계별로 연결하여 해결하는 맞춤형 연구협력과 기술사업화 촉진을 위한 지원을 받을 수 있음"
-          ],
-          "title": "사업 개요"
-        },
-        {
-          "lines": [
-            "○ 공공 연구개발자원(기술, 전문성, 노하우, 연구역량 등)을 활용하여 도내 기업이 보유한 기술 애로사항 해결",
-            "○ 공공 연구기관(대학, 연구기관 등)이 보유한 최신 연구성과 및 기술을 기업과 연결 하여 사업화를 촉진",
-            "○ 기업의 수요에 기반한 맞춤형 연구협력을 통해 실용적인 연구개발을 촉진하고 혁신적인 솔루션을 도출"
-          ],
-          "title": "사업 개요"
-        },
-        {
-          "lines": [
-            "구 분 세부 내용",
-            "지 원 명 전북특별자치도형 ILP 서비스 기술연결 지원",
-            "지원내용 수요-공급 기술 연결 및 기술확보 방안"
-          ],
-          "title": "지원 내용"
-        },
-        {
-          "lines": [
-            "지원규모 지원목표: 연 50건(개사)",
-            "모집기간 공고일 ~ 2026. 12. 18(금)",
-            "※ 연간 상시 수요조사 예정"
-          ],
-          "title": "신청 자격"
-        },
-        {
-          "lines": [
-            "□ 세부내용 : ILP 서비스를 통한 기술연결에 수반되는 비용 지원",
-            "□ 지원대상 : 도내 사업장(본사, 지점, 공장, 연구소 등)을 보유한 기업으로 사업화를 위한 기술수요 또는 기술적 애로사항을 보유한 기업",
-            "※ 신청제한: 휴·폐업 상태의 기업 또는 도내 사업장이 없는 기업",
-            "□ 지원규모 : 연 50건(개사) 지원 예정"
-          ],
-          "title": "지원 내용"
-        }
-      ],
-      "apply_end": "2026-12-18",
-      "documents": [
-        "기술연결 요청서",
-        "사업자등록증",
-        "기술수요·애로 관련 자료"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "휴·폐업 상태이거나 도내 사업장이 없는 기업",
-        "수요기술 탐색·매칭이 어려운 경우",
-        "공고 내용에 적합하지 않은 경우"
-      ],
-      "limit_text": "",
-      "refined_at": "2026-12-12T07:39:18+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-11-23",
-      "source_hash": "7babe014252a141fed08a7355ad89d07",
-      "apply_status": "",
-      "content_hash": "3c57da77112046249657dd9dfddf5eaf",
-      "generated_at": "2026-12-08T23:16:28+00:00",
-      "attachment_hash": "7babe014252a141fed08a7355ad89d07",
-      "attachment_chars": 3683,
-      "attachment_files": [
-        "(공고문)2026년ILP서비스기술연결수요기업모집공고(10차).pdf"
-      ]
-    }
-  },
-  {
-    "source": "bizinfo",
     "source_id": "PBLN_000000000128201",
     "name": "[전북] 임실군 2026년 착한가격업소 지정 모집 공고",
     "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128201",
@@ -3822,7 +2840,7 @@
     "apply_start": "2026-11-27",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 9272,
+    "views": 9900,
     "hashtags": [
       "경영",
       "전북",
@@ -3836,7 +2854,7 @@
     "attachments": [
       {
         "name": "2026년 착한가격업소 모집 공고문.hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781274&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMjc0IiwiZmlsZVNuIjoiMCJ9.FMweM7Ja7l2ZUle4XyWEbjWGoNlcC2_kTQxeGuXwfec"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781274&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMjc0IiwiZmlsZVNuIjoiMCJ9.vExp6GhIZszSTY7_MmM-VrcB281__gsLK4JQPhwPiWk"
       }
     ],
     "updated_at": "2026-11-30 14:46:51",
@@ -3992,7 +3010,7 @@
     "apply_start": "2026-12-04",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 8997,
+    "views": 9869,
     "hashtags": [
       "수출",
       "INDEX",
@@ -4006,7 +3024,7 @@
     "attachments": [
       {
         "name": "제163호_전시팀_「2027 아랍에미리트 두바이 가구 판로확대 수출컨소시엄」 한국관 참여기업 모집의 건.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781761&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNzYxIiwiZmlsZVNuIjoiMCJ9.wCccSiTInvAPLicdrXNNIeKgTC2VjAQLgPBF8oPmoBM"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781761&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxNzYxIiwiZmlsZVNuIjoiMCJ9.IhaL-QCA1RjY6YTYnxR67sPvV9TeZXJ3NCcyH_3sG_0"
       }
     ],
     "updated_at": "2026-12-15 14:32:40",
@@ -4105,6 +3123,171 @@
   },
   {
     "source": "bizinfo",
+    "source_id": "PBLN_000000000128094",
+    "name": "[전북] 2026년 10차 전북특별자치도 ILP 서비스 지원사업 ILP 서비스 기술연결 수요기업 모집 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128094",
+    "category": "기술",
+    "subcategory": "기술사업화/이전/지도",
+    "region": "전북",
+    "provider": "전북특별자치도",
+    "agency": "전북테크노파크",
+    "contact": "전북테크노파크 기업지원단 기술사업화팀 063-219-2168, annalee@jbtp.or.kr",
+    "target": "중소기업",
+    "summary": "전북특별자치도와 (재)전북테크노파크가 지원하는「전북특별자치도 ILP 서비스」는 공공연구기관·대학의 지식·연구성과·기술을 기업과 공유-연결하고 참여자간 협력을 통해 기술사업화를 촉진하기 위한 사업입니다. 전북특별자치도형 ILP 서비스에 참여하여 기술연결 및 사업화 추진을 희망하는 기업은 아래 공고내용에 따라 신청하여 주시기 바랍니다.\n도내 사업장(본사, 지점, 공장, 연구소 등)을 보유한 기업으로 사업화를 위한 기술수요 또는 기술적 애로사항을 보유한 기업\nILP 서비스를 통한 기술연결에 수반되는 비용 지원",
+    "apply_method": "온라인 접수(전북특별자치도 ILP 서비스 시스템)",
+    "apply_start": "2026-11-23",
+    "apply_end": "2026-12-18",
+    "status": "soon",
+    "views": 9815,
+    "hashtags": [
+      "기술",
+      "전북",
+      "연구개발자원",
+      "연구협력",
+      "2026",
+      "기술연결",
+      "ILP",
+      "전략수립"
+    ],
+    "attachments": [
+      {
+        "name": "(공고문)2026년ILP서비스기술연결수요기업모집공고(10차).pdf",
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780751&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwNzUxIiwiZmlsZVNuIjoiMSJ9.94CbnLje0K0Vg5pYb_rnYVC9b5BJ_lQVydHPEChoTG0"
+      }
+    ],
+    "updated_at": "2026-11-24 14:38:36",
+    "extra": {
+      "registered_at": "2026-11-24 11:16:38",
+      "category_code": "기술"
+    },
+    "id": "bizinfo:PBLN_000000000128094",
+    "content_hash": "3c57da77112046249657dd9dfddf5eaf",
+    "attachment_hash": "7babe014252a141fed08a7355ad89d07",
+    "attachment_summary": "전북테크노파크가 공공연구기관·대학의 기술을 기업과 연결하는 ILP 서비스 수요기업을 모집해요.\n기술수요나 애로가 있는 도내 기업에 기술연결에 드는 비용을 지원해요.\n12월 18일까지 전북 ILP 서비스 시스템으로 온라인 접수해요.",
+    "limit_text": "",
+    "rate_text": "",
+    "exclusions": [
+      "휴·폐업 상태이거나 도내 사업장이 없는 기업",
+      "수요기술 탐색·매칭이 어려운 경우",
+      "공고 내용에 적합하지 않은 경우"
+    ],
+    "documents": [
+      "기술연결 요청서",
+      "사업자등록증",
+      "기술수요·애로 관련 자료"
+    ],
+    "pitfalls": [
+      "수요기술을 찾지 못하면 지원이 종료될 수 있어요.",
+      "요청서 내용을 허위로 쓰면 지원이 취소돼요.",
+      "10차 모집으로 접수는 12월 18일까지예요."
+    ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780751&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5Njc3MTcwNCwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwNzUxIiwiZmlsZVNuIjoiMSJ9.3UxqySPttuQCTEwHBPEucHjCLOOp5KpdVoMAFonJP2A",
+          "name": "(공고문)2026년ILP서비스기술연결수요기업모집공고(10차).pdf"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "지원한도",
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 4,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-12T07:39:18+00:00",
+        "attachment_chars": 3683
+      },
+      "targets": [
+        "전북에 사업장(본사·지점·공장·연구소 등)을 둔 기업",
+        "사업화를 위한 기술수요나 기술적 애로가 있는 기업",
+        "공공연구기관·대학 기술을 활용해 사업화하려는 기업"
+      ],
+      "version": 1,
+      "evidence": [],
+      "headline": "전북 ILP 서비스 — 공공연구기관 기술과 기업 연결 비용 지원",
+      "pitfalls": [
+        "수요기술을 찾지 못하면 지원이 종료될 수 있어요.",
+        "요청서 내용을 허위로 쓰면 지원이 취소돼요.",
+        "10차 모집으로 접수는 12월 18일까지예요."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "▶ “전북특별자치도 ILP(Industrial Liaison Program) 서비스” 란?",
+            "도내외 공공기관의 연구성과 및 기술을 도내 기업과 연결하여 기술과 인재, 사업화 등의 맞춤형 연구협력과 기술사업화를 지원하는 플랫폼",
+            "· (공공기관) 도내외 대학과 연구기관이 개발한 기술을 기업과 연결하여 개발한 기술이 사장되는 것을 막고 지식재산권과 연구자가 가진 노하우를 적극 활용할 수 있도록 협력체계 구축",
+            "· (기업) 기업의 수요에 따라 기업의 애로사항을 단계별로 연결하여 해결하는 맞춤형 연구협력과 기술사업화 촉진을 위한 지원을 받을 수 있음"
+          ],
+          "title": "사업 개요"
+        },
+        {
+          "lines": [
+            "○ 공공 연구개발자원(기술, 전문성, 노하우, 연구역량 등)을 활용하여 도내 기업이 보유한 기술 애로사항 해결",
+            "○ 공공 연구기관(대학, 연구기관 등)이 보유한 최신 연구성과 및 기술을 기업과 연결 하여 사업화를 촉진",
+            "○ 기업의 수요에 기반한 맞춤형 연구협력을 통해 실용적인 연구개발을 촉진하고 혁신적인 솔루션을 도출"
+          ],
+          "title": "사업 개요"
+        },
+        {
+          "lines": [
+            "구 분 세부 내용",
+            "지 원 명 전북특별자치도형 ILP 서비스 기술연결 지원",
+            "지원내용 수요-공급 기술 연결 및 기술확보 방안"
+          ],
+          "title": "지원 내용"
+        },
+        {
+          "lines": [
+            "지원규모 지원목표: 연 50건(개사)",
+            "모집기간 공고일 ~ 2026. 12. 18(금)",
+            "※ 연간 상시 수요조사 예정"
+          ],
+          "title": "신청 자격"
+        },
+        {
+          "lines": [
+            "□ 세부내용 : ILP 서비스를 통한 기술연결에 수반되는 비용 지원",
+            "□ 지원대상 : 도내 사업장(본사, 지점, 공장, 연구소 등)을 보유한 기업으로 사업화를 위한 기술수요 또는 기술적 애로사항을 보유한 기업",
+            "※ 신청제한: 휴·폐업 상태의 기업 또는 도내 사업장이 없는 기업",
+            "□ 지원규모 : 연 50건(개사) 지원 예정"
+          ],
+          "title": "지원 내용"
+        }
+      ],
+      "apply_end": "2026-12-18",
+      "documents": [
+        "기술연결 요청서",
+        "사업자등록증",
+        "기술수요·애로 관련 자료"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "휴·폐업 상태이거나 도내 사업장이 없는 기업",
+        "수요기술 탐색·매칭이 어려운 경우",
+        "공고 내용에 적합하지 않은 경우"
+      ],
+      "limit_text": "",
+      "refined_at": "2026-12-12T07:39:18+00:00",
+      "refined_by": "ai",
+      "apply_start": "2026-11-23",
+      "source_hash": "7babe014252a141fed08a7355ad89d07",
+      "apply_status": "",
+      "content_hash": "3c57da77112046249657dd9dfddf5eaf",
+      "generated_at": "2026-12-08T23:16:28+00:00",
+      "attachment_hash": "7babe014252a141fed08a7355ad89d07",
+      "attachment_chars": 3683,
+      "attachment_files": [
+        "(공고문)2026년ILP서비스기술연결수요기업모집공고(10차).pdf"
+      ]
+    }
+  },
+  {
+    "source": "bizinfo",
     "source_id": "PBLN_000000000128304",
     "name": "2027년 전주 서부시장상점가 청년창업공간 청춘시전 상인 모집 공고",
     "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128304",
@@ -4120,7 +3303,7 @@
     "apply_start": "2026-12-08",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 8750,
+    "views": 9787,
     "hashtags": [
       "창업",
       "중장년상인",
@@ -4134,7 +3317,7 @@
     "attachments": [
       {
         "name": "2027년 서부시장상점가 청년창업공간 입점상인 모집공고.hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781876&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODc2IiwiZmlsZVNuIjoiMCJ9.R3igAoHPEYN06EZsuWW7qu3Lsd1y4ykWBqwnDF_4sdI"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781876&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODc2IiwiZmlsZVNuIjoiMCJ9.8pZtYtN-zWmri-L09wJopVpu8DLSYwgnpzzNmRvLVDo"
       }
     ],
     "updated_at": "2026-12-08 14:26:16",
@@ -4277,7 +3460,7 @@
     "apply_start": "2026-12-01",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 8186,
+    "views": 8807,
     "hashtags": [
       "경영",
       "전남광주",
@@ -4291,7 +3474,7 @@
     "attachments": [
       {
         "name": "2027년 원예특작분야 사업신청 알림 공고문.hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781089&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMDg5IiwiZmlsZVNuIjoiMCJ9.7mia-E8uSDgEGrwJVAn0wKokuTIq4OGFIIp_0iZj-E8"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781089&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMDg5IiwiZmlsZVNuIjoiMCJ9.6Sy3RWUSMhBmYVJjhzWNM2Gh4gB8Aiu8hkdmatcWkp0"
       }
     ],
     "updated_at": "2026-11-27 14:17:22",
@@ -4416,7 +3599,7 @@
     "apply_start": "2026-11-26",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 8038,
+    "views": 8591,
     "hashtags": [
       "기술",
       "첨단패키징",
@@ -4430,7 +3613,7 @@
     "attachments": [
       {
         "name": "붙임1_2026반도체첨단패키징실증센터구축기업지원4차공고문(안) (1).pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781220&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMjIwIiwiZmlsZVNuIjoiMSJ9.lFBI05o4_EWVBofxVenOYNEaUPjeDuSSPYLmqPP752Q"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781220&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMjIwIiwiZmlsZVNuIjoiMSJ9.AzIju1MUJBfsnJJDR4oPgVXprkA2c6Yrnb0l2uMwzLg"
       }
     ],
     "updated_at": "2026-11-30 14:46:51",
@@ -4579,6 +3762,158 @@
   },
   {
     "source": "bizinfo",
+    "source_id": "PBLN_000000000128310",
+    "name": "[전남광주] 2026년 3차 지역특화형 스마트공장(식품ㆍ바이오) 구축지원사업(기초) 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128310",
+    "category": "경영",
+    "subcategory": "시설/입지지원",
+    "region": "광주·전남",
+    "provider": "전남광주통합특별시",
+    "agency": "전남테크노파크",
+    "contact": "전남테크노파크 스마트제조혁신센터 061-729-2581, 2586 / moonhs@jntp.or.kr",
+    "target": "중소기업",
+    "summary": "전남 소재 중소·중견 제조기업 중 식품, 바이오 분야를 대상으로 기초단계 스마트공장 보급을 위해 전라남도에서 지방비(도 30%, 시군 30%)를 지원하는 “2026년 지역특화형(식품, 바이오) 스마트공장 구축지원사업(기초)“을 공고하오니 많은 신청 바랍니다.\n전남 소재 중소·중견기업 중 스마트공장 구축이 필요한 식품, 바이오분야 제조기업\n도입기업·공급기업 컨소시엄 형태로 신청\n도입기업 : 국내 제조기업 중「중소기업기본법」에 따른 중소기업, 「중견기업 성장촉진 및 경쟁력 강화에 관한 특별법」에 따른 중견기업\n공급기업 : 스마트공장 구축 역량을 보유한 기업 및 협업체로서 스마트공장 사업관리시스템의 '공급기업 Pool'에 등록된 기업\n스마트HACCP 또는 스마트GMP 시스템 구축 지원\n스마트HACCP 또는 스마트GMP 관련 솔루션, 설비(IoT 센서, 데이터 수집, 모니터링 장비 등) 구축 등 기반마련 지원",
+    "apply_method": "온라인 접수 (스마트공장 사업관리시스템)",
+    "apply_start": "2026-12-08",
+    "apply_end": "2026-12-18",
+    "status": "soon",
+    "views": 8574,
+    "hashtags": [
+      "경영",
+      "전남광주",
+      "기초단계스마트공장",
+      "2026",
+      "시스템구축",
+      "스마트공장구축",
+      "기초",
+      "구축"
+    ],
+    "attachments": [
+      {
+        "name": "1. 전남 지역특화형 스마트공장(식품 바이오) 구축지원사업(기초) 공고문(3차).hwpx",
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781952&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxOTUyIiwiZmlsZVNuIjoiMSJ9.KQ0cO8WeDs0DDdvuQegoIflHUGm64ZuQWZyhCJfLhAM"
+      }
+    ],
+    "updated_at": "2026-12-09 13:47:58",
+    "extra": {
+      "registered_at": "2026-12-09 09:55:02",
+      "category_code": "경영"
+    },
+    "id": "bizinfo:PBLN_000000000128310",
+    "content_hash": "19346738eecd017f70266742cbb97889",
+    "attachment_hash": "cdd7baa63a97240994af58cdcc3d0e4e",
+    "attachment_summary": "전남 식품·바이오 제조기업에 스마트공장 기초단계 구축을 지원하는 3차 공고예요\n스마트HACCP·스마트GMP 관련 솔루션과 IoT 센서·모니터링 장비 구축을 지원해요\n지원금은 기초·동일수준 모두 최대 0.6억원이고 사업기간은 최대 6개월이에요\n지방비 60%(도 30%·시군 30%)를 대고 나머지는 기업이 부담해요\n12월 18일 17시까지 스마트공장 사업관리시스템에서 온라인 접수해요",
+    "limit_text": "최대 0.6억원(기초·동일수준)",
+    "rate_text": "",
+    "exclusions": [
+      "휴·폐업 중이거나 국세·지방세 체납 중인 기업",
+      "유흥·향락업, 숙박·음식점, 불건전 오락용품 제조업",
+      "같은 사업계획으로 정부 지원을 받고 있거나 받은 기업",
+      "스마트제조혁신 지원사업에서 참여제한을 받은 기업",
+      "중기부·전남형 스마트공장(기초단계) 보급사업을 수행 중인 기업"
+    ],
+    "documents": [
+      "사업계획서(사업계획 최종합의서 직인 날인)",
+      "국세·지방세 완납증명서(구축사업장 소재지 기준)",
+      "사업자등록증명원(제조업·식품·바이오 분야 확인)",
+      "정보활용 동의서(대표자·사업담당자 서명)",
+      "최근 3개년(2023~2025) 재무제표, 4대보험 가입자명부",
+      "해당 시 종된사업장 명세·급여명세서·청년기업 인증서·수출실적증명서"
+    ],
+    "pitfalls": [
+      "마감일 17시가 지나면 신청·수정이 안 돼요. 접속이 몰리니 2~3일 전에 미리 제출하세요.",
+      "H/W 구입비는 최대 5,000만원까지만 편성되고 클라우드 이용료는 넣을 수 없어요. 회계정산비 50만원은 꼭 넣어야 합니다.",
+      "대면 발표평가와 현장확인을 거치고, 중간점검에서 중단이나 최종평가 실패 판정을 받으면 사업비를 환수당해요."
+    ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781952&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzI4OTk5OSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxOTUyIiwiZmlsZVNuIjoiMSJ9.7-8XI-PHxm4Yq2JK98FKS9Id_XWajdVbzYkF0cJvChk",
+          "name": "1. 전남 지역특화형 스마트공장(식품 바이오) 구축지원사업(기초) 공고문(3차).hwpx"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 5,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-14T23:24:09+00:00",
+        "attachment_chars": 7776
+      },
+      "targets": [
+        "전남에 있는 중소·중견 제조기업 중 식품·바이오 분야",
+        "도입기업과 공급기업 Pool 등록 기업이 컨소시엄을 이뤄 신청해야 해요",
+        "사업자번호별 사업장 단위로 신청할 수 있어요(종된 사업장은 명세 제출)"
+      ],
+      "version": 1,
+      "evidence": [
+        "지원유형 (지원금) | 기초 (0.6억원) | 동일수준 (0.6억원)"
+      ],
+      "headline": "전남 식품·바이오 스마트공장 기초 — 최대 0.6억원, 5개사 모집",
+      "pitfalls": [
+        "마감일 17시가 지나면 신청·수정이 안 돼요. 접속이 몰리니 2~3일 전에 미리 제출하세요.",
+        "H/W 구입비는 최대 5,000만원까지만 편성되고 클라우드 이용료는 넣을 수 없어요. 회계정산비 50만원은 꼭 넣어야 합니다.",
+        "대면 발표평가와 현장확인을 거치고, 중간점검에서 중단이나 최종평가 실패 판정을 받으면 사업비를 환수당해요."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "- 전남 소재 식품, 바이오 분야 제조기업을 대상으로 지방비 60%(도 30, 시군 30)를 지원하여 스마트공장 기초단계 구축지원",
+            "- 스마트터링 장비 등) 도입 지원",
+            "❍ 과제구분",
+            "구 분 | 주요 내용"
+          ],
+          "title": "지원 내용"
+        },
+        {
+          "lines": [
+            "[지원대상] 전남 소재 중소·중견기업 중 스마트공장 구축이 필요한 식품, 바이오분야 제조기업",
+            "[지원유형] 기초, 동일수준",
+            "지원유형 | 구축수준 | 지원금 (최대) | 사업기간 (최대)",
+            "지역특화형 (기초) | 기초 (최초신청) | - 기초 수준 이상 구축 예정인 기업 * 스마트 HACCP 또는 GMP 관련 생산정보 디지털화"
+          ],
+          "title": "지원 내용"
+        }
+      ],
+      "apply_end": "2026-12-18",
+      "documents": [
+        "사업계획서(사업계획 최종합의서 직인 날인)",
+        "국세·지방세 완납증명서(구축사업장 소재지 기준)",
+        "사업자등록증명원(제조업·식품·바이오 분야 확인)",
+        "정보활용 동의서(대표자·사업담당자 서명)",
+        "최근 3개년(2023~2025) 재무제표, 4대보험 가입자명부",
+        "해당 시 종된사업장 명세·급여명세서·청년기업 인증서·수출실적증명서"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "휴·폐업 중이거나 국세·지방세 체납 중인 기업",
+        "유흥·향락업, 숙박·음식점, 불건전 오락용품 제조업",
+        "같은 사업계획으로 정부 지원을 받고 있거나 받은 기업",
+        "스마트제조혁신 지원사업에서 참여제한을 받은 기업",
+        "중기부·전남형 스마트공장(기초단계) 보급사업을 수행 중인 기업"
+      ],
+      "limit_text": "최대 0.6억원(기초·동일수준)",
+      "refined_at": "2026-12-14T23:24:09+00:00",
+      "refined_by": "ai",
+      "apply_start": "2026-12-08",
+      "source_hash": "cdd7baa63a97240994af58cdcc3d0e4e",
+      "apply_status": "",
+      "content_hash": "19346738eecd017f70266742cbb97889",
+      "generated_at": "2026-12-14T23:15:09+00:00",
+      "attachment_hash": "cdd7baa63a97240994af58cdcc3d0e4e",
+      "attachment_chars": 7776,
+      "attachment_files": [
+        "1. 전남 지역특화형 스마트공장(식품 바이오) 구축지원사업(기초) 공고문(3차).hwpx"
+      ]
+    }
+  },
+  {
+    "source": "bizinfo",
     "source_id": "PBLN_000000000127982",
     "name": "2026년 임실산타축제 관광객 유치 여행사 인센티브 지원계획 공고",
     "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127982",
@@ -4594,7 +3929,7 @@
     "apply_start": "2026-11-16",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 7879,
+    "views": 8328,
     "hashtags": [
       "내수",
       "2026",
@@ -4608,7 +3943,7 @@
     "attachments": [
       {
         "name": "(공고문)2026년 임실산타축제 관광객 모객여행사 인센티브 지원 계획 공고.hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780184&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwMTg0IiwiZmlsZVNuIjoiMSJ9.emuYHqd3QrvYiCzrys3edDu9HvxoVB8s0rKv64J_6dg"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780184&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwMTg0IiwiZmlsZVNuIjoiMSJ9.CCUmRR_jHZzGPWnOLaMaoXLAkv8Lx5wL1RwxxcKSMsE"
       }
     ],
     "updated_at": "2026-11-18 14:51:33",
@@ -4737,158 +4072,6 @@
   },
   {
     "source": "bizinfo",
-    "source_id": "PBLN_000000000128310",
-    "name": "[전남광주] 2026년 3차 지역특화형 스마트공장(식품ㆍ바이오) 구축지원사업(기초) 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128310",
-    "category": "경영",
-    "subcategory": "시설/입지지원",
-    "region": "광주·전남",
-    "provider": "전남광주통합특별시",
-    "agency": "전남테크노파크",
-    "contact": "전남테크노파크 스마트제조혁신센터 061-729-2581, 2586 / moonhs@jntp.or.kr",
-    "target": "중소기업",
-    "summary": "전남 소재 중소·중견 제조기업 중 식품, 바이오 분야를 대상으로 기초단계 스마트공장 보급을 위해 전라남도에서 지방비(도 30%, 시군 30%)를 지원하는 “2026년 지역특화형(식품, 바이오) 스마트공장 구축지원사업(기초)“을 공고하오니 많은 신청 바랍니다.\n전남 소재 중소·중견기업 중 스마트공장 구축이 필요한 식품, 바이오분야 제조기업\n도입기업·공급기업 컨소시엄 형태로 신청\n도입기업 : 국내 제조기업 중「중소기업기본법」에 따른 중소기업, 「중견기업 성장촉진 및 경쟁력 강화에 관한 특별법」에 따른 중견기업\n공급기업 : 스마트공장 구축 역량을 보유한 기업 및 협업체로서 스마트공장 사업관리시스템의 '공급기업 Pool'에 등록된 기업\n스마트HACCP 또는 스마트GMP 시스템 구축 지원\n스마트HACCP 또는 스마트GMP 관련 솔루션, 설비(IoT 센서, 데이터 수집, 모니터링 장비 등) 구축 등 기반마련 지원",
-    "apply_method": "온라인 접수 (스마트공장 사업관리시스템)",
-    "apply_start": "2026-12-08",
-    "apply_end": "2026-12-18",
-    "status": "soon",
-    "views": 7598,
-    "hashtags": [
-      "경영",
-      "전남광주",
-      "기초단계스마트공장",
-      "2026",
-      "시스템구축",
-      "스마트공장구축",
-      "기초",
-      "구축"
-    ],
-    "attachments": [
-      {
-        "name": "1. 전남 지역특화형 스마트공장(식품 바이오) 구축지원사업(기초) 공고문(3차).hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781952&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxOTUyIiwiZmlsZVNuIjoiMSJ9.r1H0PBc4URtGlQowafh2wH__AZt7pZc95s5eaQlKRFU"
-      }
-    ],
-    "updated_at": "2026-12-09 13:47:58",
-    "extra": {
-      "registered_at": "2026-12-09 09:55:02",
-      "category_code": "경영"
-    },
-    "id": "bizinfo:PBLN_000000000128310",
-    "content_hash": "19346738eecd017f70266742cbb97889",
-    "attachment_hash": "cdd7baa63a97240994af58cdcc3d0e4e",
-    "attachment_summary": "전남 식품·바이오 제조기업에 스마트공장 기초단계 구축을 지원하는 3차 공고예요\n스마트HACCP·스마트GMP 관련 솔루션과 IoT 센서·모니터링 장비 구축을 지원해요\n지원금은 기초·동일수준 모두 최대 0.6억원이고 사업기간은 최대 6개월이에요\n지방비 60%(도 30%·시군 30%)를 대고 나머지는 기업이 부담해요\n12월 18일 17시까지 스마트공장 사업관리시스템에서 온라인 접수해요",
-    "limit_text": "최대 0.6억원(기초·동일수준)",
-    "rate_text": "",
-    "exclusions": [
-      "휴·폐업 중이거나 국세·지방세 체납 중인 기업",
-      "유흥·향락업, 숙박·음식점, 불건전 오락용품 제조업",
-      "같은 사업계획으로 정부 지원을 받고 있거나 받은 기업",
-      "스마트제조혁신 지원사업에서 참여제한을 받은 기업",
-      "중기부·전남형 스마트공장(기초단계) 보급사업을 수행 중인 기업"
-    ],
-    "documents": [
-      "사업계획서(사업계획 최종합의서 직인 날인)",
-      "국세·지방세 완납증명서(구축사업장 소재지 기준)",
-      "사업자등록증명원(제조업·식품·바이오 분야 확인)",
-      "정보활용 동의서(대표자·사업담당자 서명)",
-      "최근 3개년(2023~2025) 재무제표, 4대보험 가입자명부",
-      "해당 시 종된사업장 명세·급여명세서·청년기업 인증서·수출실적증명서"
-    ],
-    "pitfalls": [
-      "마감일 17시가 지나면 신청·수정이 안 돼요. 접속이 몰리니 2~3일 전에 미리 제출하세요.",
-      "H/W 구입비는 최대 5,000만원까지만 편성되고 클라우드 이용료는 넣을 수 없어요. 회계정산비 50만원은 꼭 넣어야 합니다.",
-      "대면 발표평가와 현장확인을 거치고, 중간점검에서 중단이나 최종평가 실패 판정을 받으면 사업비를 환수당해요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781952&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzI4OTk5OSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxOTUyIiwiZmlsZVNuIjoiMSJ9.7-8XI-PHxm4Yq2JK98FKS9Id_XWajdVbzYkF0cJvChk",
-          "name": "1. 전남 지역특화형 스마트공장(식품 바이오) 구축지원사업(기초) 공고문(3차).hwpx"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 5,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-14T23:24:09+00:00",
-        "attachment_chars": 7776
-      },
-      "targets": [
-        "전남에 있는 중소·중견 제조기업 중 식품·바이오 분야",
-        "도입기업과 공급기업 Pool 등록 기업이 컨소시엄을 이뤄 신청해야 해요",
-        "사업자번호별 사업장 단위로 신청할 수 있어요(종된 사업장은 명세 제출)"
-      ],
-      "version": 1,
-      "evidence": [
-        "지원유형 (지원금) | 기초 (0.6억원) | 동일수준 (0.6억원)"
-      ],
-      "headline": "전남 식품·바이오 스마트공장 기초 — 최대 0.6억원, 5개사 모집",
-      "pitfalls": [
-        "마감일 17시가 지나면 신청·수정이 안 돼요. 접속이 몰리니 2~3일 전에 미리 제출하세요.",
-        "H/W 구입비는 최대 5,000만원까지만 편성되고 클라우드 이용료는 넣을 수 없어요. 회계정산비 50만원은 꼭 넣어야 합니다.",
-        "대면 발표평가와 현장확인을 거치고, 중간점검에서 중단이나 최종평가 실패 판정을 받으면 사업비를 환수당해요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "- 전남 소재 식품, 바이오 분야 제조기업을 대상으로 지방비 60%(도 30, 시군 30)를 지원하여 스마트공장 기초단계 구축지원",
-            "- 스마트터링 장비 등) 도입 지원",
-            "❍ 과제구분",
-            "구 분 | 주요 내용"
-          ],
-          "title": "지원 내용"
-        },
-        {
-          "lines": [
-            "[지원대상] 전남 소재 중소·중견기업 중 스마트공장 구축이 필요한 식품, 바이오분야 제조기업",
-            "[지원유형] 기초, 동일수준",
-            "지원유형 | 구축수준 | 지원금 (최대) | 사업기간 (최대)",
-            "지역특화형 (기초) | 기초 (최초신청) | - 기초 수준 이상 구축 예정인 기업 * 스마트 HACCP 또는 GMP 관련 생산정보 디지털화"
-          ],
-          "title": "지원 내용"
-        }
-      ],
-      "apply_end": "2026-12-18",
-      "documents": [
-        "사업계획서(사업계획 최종합의서 직인 날인)",
-        "국세·지방세 완납증명서(구축사업장 소재지 기준)",
-        "사업자등록증명원(제조업·식품·바이오 분야 확인)",
-        "정보활용 동의서(대표자·사업담당자 서명)",
-        "최근 3개년(2023~2025) 재무제표, 4대보험 가입자명부",
-        "해당 시 종된사업장 명세·급여명세서·청년기업 인증서·수출실적증명서"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "휴·폐업 중이거나 국세·지방세 체납 중인 기업",
-        "유흥·향락업, 숙박·음식점, 불건전 오락용품 제조업",
-        "같은 사업계획으로 정부 지원을 받고 있거나 받은 기업",
-        "스마트제조혁신 지원사업에서 참여제한을 받은 기업",
-        "중기부·전남형 스마트공장(기초단계) 보급사업을 수행 중인 기업"
-      ],
-      "limit_text": "최대 0.6억원(기초·동일수준)",
-      "refined_at": "2026-12-14T23:24:09+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-12-08",
-      "source_hash": "cdd7baa63a97240994af58cdcc3d0e4e",
-      "apply_status": "",
-      "content_hash": "19346738eecd017f70266742cbb97889",
-      "generated_at": "2026-12-14T23:15:09+00:00",
-      "attachment_hash": "cdd7baa63a97240994af58cdcc3d0e4e",
-      "attachment_chars": 7776,
-      "attachment_files": [
-        "1. 전남 지역특화형 스마트공장(식품 바이오) 구축지원사업(기초) 공고문(3차).hwpx"
-      ]
-    }
-  },
-  {
-    "source": "bizinfo",
     "source_id": "PBLN_000000000128184",
     "name": "[경남] 하동군 2027년 청년창업농 맞춤형 지원사업 신청 공고",
     "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128184",
@@ -4904,7 +4087,7 @@
     "apply_start": "2026-11-25",
     "apply_end": "2026-12-18",
     "status": "soon",
-    "views": 6839,
+    "views": 7344,
     "hashtags": [
       "창업",
       "경남",
@@ -4918,7 +4101,7 @@
     "attachments": [
       {
         "name": "2027년 청년창업농 맞춤형 지원사업 시행지침(변경 표시).hwpx",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781210&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMjEwIiwiZmlsZVNuIjoiMSJ9.JqPdfXMZIQ-F49rD1NFbExcYVOraxFu1J4jwEeK8eIo"
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781210&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzQ2MjgxMSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMjEwIiwiZmlsZVNuIjoiMSJ9.XdDDnNRyy7x4io_U4806vnZH2amj4_Gdf7VQ4Iu4Sfo"
       }
     ],
     "updated_at": "2026-11-30 14:46:51",
@@ -5050,182 +4233,6 @@
       "attachment_chars": 8001,
       "attachment_files": [
         "2027년 청년창업농 맞춤형 지원사업 시행지침(변경 표시).hwpx"
-      ]
-    }
-  },
-  {
-    "source": "bizinfo",
-    "source_id": "PBLN_000000000128352",
-    "name": "2027년 해외공동물류센터 사업 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128352",
-    "category": "수출",
-    "subcategory": "해외진출",
-    "region": "전국",
-    "provider": "산업통상부",
-    "agency": "대한무역투자진흥공사",
-    "contact": "KOTRA 물류지원실 02-3460-3336, 7435, 7428 / logistics_support@kotra.or.kr",
-    "target": "중소기업",
-    "summary": "해외 현지에 독자적으로 물류센터를 구축하기 어려운 중소·중견기업이 현지 KOTRA 협력물류회사의 창고를 공동으로 이용하는 사업입니다.\n신청 지역에 물류센터가 필요한, 국내에서 수출 중(예정 포함)인 국내 중소·중견기업\n전세계 해외공동물류센터 보유 무역관 소재지역(최대 3개 신청 가능)\n1개사당 연간 KOTRA 해외공동물류센터 국고지원 사업 최대 3개 무역관까지 이용 가능\nKOTRA 무역관 해외공동물류센터를 활용한 풀필먼트 + 수출마케팅 서비스 지원(무역관별 최대 1,300만원)",
-    "apply_method": "온라인 접수(무역투자24)",
-    "apply_start": "2026-12-08",
-    "apply_end": "2026-12-20",
-    "status": "soon",
-    "views": 13410,
-    "hashtags": [
-      "수출",
-      "2026",
-      "산업통상부",
-      "대한무역투자진흥공사",
-      "공동물류",
-      "내륙운송",
-      "마케팅",
-      "물류"
-    ],
-    "attachments": [
-      {
-        "name": "2027 해외공동물류센터 사업 공고문.pdf",
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782185&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMTg1IiwiZmlsZVNuIjoiMCJ9.YG74HedhC98dmptk2jjOvfixKZG_gaeoEZhg0caq-U0"
-      }
-    ],
-    "updated_at": "2026-12-11 14:09:42",
-    "extra": {
-      "registered_at": "2026-12-11 10:44:45",
-      "category_code": "수출"
-    },
-    "id": "bizinfo:PBLN_000000000128352",
-    "content_hash": "2517fdbc4c7ff9b227482b54d5d22b5b",
-    "attachment_hash": "408e30fa3d921f47ce112f3dd4c80dab",
-    "attachment_summary": "KOTRA 해외공동물류센터의 보관·배송·수출마케팅을 무역관별로 최대 1,300만원까지 지원해요\n미국·일본 1,300만원, 유럽·캐나다 1,100만원, 중국 900만원까지\n참가비는 중소기업 30%, 중견기업 50%를 기업이 내는 매칭 방식이에요\n12월 8일~20일 접수, 무역관 3곳까지 신청할 수 있어요",
-    "limit_text": "무역관별 최대 1,300만원(참가비 중소 30%)",
-    "rate_text": "",
-    "exclusions": [
-      "상호출자제한기업집단·공시대상기업집단 계열 기업",
-      "휴·폐업했거나 가동 중이 아닌 기업",
-      "국세·지방세 체납 기업",
-      "보조금 부정수급으로 참여가 제한된 기업과 특수관계기업",
-      "사행산업 등 지원이 부적절한 업종"
-    ],
-    "documents": [
-      "사업계획서(홈페이지에서 작성)",
-      "사업자등록증명",
-      "국세·지방세 완납 증빙",
-      "중소기업확인서 또는 중견기업확인서",
-      "회사소개서와 제품·기술 카탈로그",
-      "가점 서류(선택)"
-    ],
-    "pitfalls": [
-      "선정되면 1주 안에 참가비를 내야 해요. 늦으면 자동 취소되고, 부득이하면 최대 1주만 연장돼요.",
-      "한도 총액의 80%를 못 쓰면 다음 해 사업 참여에 불이익이 있고, 참가비는 돌려받지 못해요.",
-      "수출바우처와 같은 이용 건을 두 번 정산하면 부정수급이 돼 보조금을 환수당해요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782185&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzIwMzYzNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMTg1IiwiZmlsZVNuIjoiMCJ9.FNb0s8nOYBvQkgbrRsnDZVjH38o4tMoN0cnWYRET9RI",
-          "name": "2027 해외공동물류센터 사업 공고문.pdf"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 5,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-13T23:24:26+00:00",
-        "attachment_chars": 5221
-      },
-      "targets": [
-        "국내에서 수출 중이거나 수출을 준비하는 중소·중견기업",
-        "해외공동물류센터가 있는 무역관 소재 지역만 신청할 수 있어요",
-        "무역관마다 신청서를 따로 내야 해요(3곳이면 3부)"
-      ],
-      "version": 1,
-      "evidence": [
-        "□ 지원금액 : 무역관별 최대 1,300만원"
-      ],
-      "headline": "해외공동물류센터 — 무역관별 최대 1,300만원, 참가비 30% 부담",
-      "pitfalls": [
-        "선정되면 1주 안에 참가비를 내야 해요. 늦으면 자동 취소되고, 부득이하면 최대 1주만 연장돼요.",
-        "한도 총액의 80%를 못 쓰면 다음 해 사업 참여에 불이익이 있고, 참가비는 돌려받지 못해요.",
-        "수출바우처와 같은 이용 건을 두 번 정산하면 부정수급이 돼 보조금을 환수당해요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "□ 신청자격 : 신청 지역에 물류센터가 필요한, 국내에서 수출 중(예정 포함)인 국내 중소 중견기업",
-            "□ 신청지역 : 전세계 해외공동물류센터 보유 무역관 소재지역(최대 3개 신청 가능)",
-            "* 1개사당 연간 KOTRA 해외공동물류센터 국고지원 사업 최대 3개 무역관까지 이용 가능",
-            "□ 지원금액 : 무역관별 최대 1,300만원"
-          ],
-          "title": "사업 개요"
-        },
-        {
-          "lines": [
-            "◈ 상호출자제한기업집단, 공시대상기업집단 계열 기업",
-            "* 중소기업확인서/중견기업확인서를 보유하여도 상호출자제한기업집단, 공시대상기업집단에 해당하는 경우 불가",
-            "◈ 휴·폐업 기업 또는 가동 중에 있지 않은 기업",
-            "◈ 국세･지방세를 체납 중인 법인 또는 개인사업자"
-          ],
-          "title": "제외 대상"
-        },
-        {
-          "lines": [
-            "3 국세 및 지방세 완납 증빙 (법인 및 개인사업자) 홈페이지 內 제출",
-            "4 중소기업확인서 / 중견기업확인서",
-            "중소기업현황정보시스템(sminfo.mss.go.kr), 중견기업정보마당(mme.or.kr) 확인서 발급"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "5 회사소개서 및 제품/기술 카탈로그 (혹은 브로슈어) 홈페이지 內 제출 선택 6 가점 관련 서류 홈페이지 內 제출",
-            "* 신청일 기준 유효한 서류 제출, 가점 우대사항은 별첨2 참조"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "□ 평가 기준 : 계량 요소 종합 평가",
-            "평가범주 평가지표",
-            "계량 최근 2개년 수출실적(전세계, 신청지역 국가), 수출국가 수 등 가점 사회적 경제기업, 인구 감소지역 소재 기업 등(별첨 2 참조)",
-            "* 수출실적은 관세청 수출통계 사업자등록번호 기준"
-          ],
-          "title": "평가 기준"
-        }
-      ],
-      "apply_end": "2026-12-20",
-      "documents": [
-        "사업계획서(홈페이지에서 작성)",
-        "사업자등록증명",
-        "국세·지방세 완납 증빙",
-        "중소기업확인서 또는 중견기업확인서",
-        "회사소개서와 제품·기술 카탈로그",
-        "가점 서류(선택)"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "상호출자제한기업집단·공시대상기업집단 계열 기업",
-        "휴·폐업했거나 가동 중이 아닌 기업",
-        "국세·지방세 체납 기업",
-        "보조금 부정수급으로 참여가 제한된 기업과 특수관계기업",
-        "사행산업 등 지원이 부적절한 업종"
-      ],
-      "limit_text": "무역관별 최대 1,300만원(참가비 중소 30%)",
-      "refined_at": "2026-12-13T23:24:26+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-12-08",
-      "source_hash": "408e30fa3d921f47ce112f3dd4c80dab",
-      "apply_status": "",
-      "content_hash": "2517fdbc4c7ff9b227482b54d5d22b5b",
-      "generated_at": "2026-12-13T23:15:02+00:00",
-      "attachment_hash": "408e30fa3d921f47ce112f3dd4c80dab",
-      "attachment_chars": 5221,
-      "attachment_files": [
-        "2027 해외공동물류센터 사업 공고문.pdf"
       ]
     }
   },
@@ -11328,6 +10335,51 @@
     "exclusions": [],
     "documents": [],
     "pitfalls": [],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000777156&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NjA5Nzk2OSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc3MTU2IiwiZmlsZVNuIjoiMCJ9.mJWGPzoDVU2qbUQeuy9LEYPFlFr5Yh8DLEu2gKuFlPk",
+          "name": "(공고문) 구미 국가산업단지 스마트 안전솔루션 서비스 수혜기업 모집 공고.pdf"
+        }
+      ],
+      "source": "notice",
+      "missing": [
+        "지원한도",
+        "금리",
+        "제외조건",
+        "제출서류"
+      ],
+      "targets": [
+        "구미국가산업단지 체계적인 산업단지 안전관리를 위해 입주기업체에 스마트 안전솔루션의 구축을 지원하고자 하오니, 해당 프로그램 참여를 희망하는 중소ㆍ중견기업의 많은 신청 바랍니다."
+      ],
+      "version": 1,
+      "evidence": [],
+      "headline": "구미국가산업단지 체계적인 산업단지 안전관리를 위해 입주기업체에 스마트 안전솔루션의 구축을 지원하고자 하오니, 해당 프로그램 참여를 희망하는 중소ㆍ중견기업의 많은 신청 바랍니다.",
+      "pitfalls": [
+        "지원범위 : 솔루션 설치, 모니터링 시스템(2개 솔루션 중복지원 가능)"
+      ],
+      "sections": [
+        {
+          "lines": [
+            "구미국가산업단지 체계적인 산업단지 안전관리를 위해 입주기업체에 스마트 안전솔루션의 구축을 지원하고자 하오니, 해당 프로그램 참여를 희망하는 중소ㆍ중견기업의 많은 신청 바랍니다.",
+            "☞ 구미국가산업단지(1~4공단) 특별안전구역 내 입주업체",
+            "☞ 구미전자정보기술원이 지정된 안전솔루션을 직접 보급 지원",
+            "- 지원범위 : 솔루션 설치, 모니터링 시스템(2개 솔루션 중복지원 가능)"
+          ],
+          "title": "본문"
+        }
+      ],
+      "documents": [],
+      "rate_text": "",
+      "exclusions": [],
+      "limit_text": "",
+      "generated_at": "2026-12-01T04:08:12+00:00",
+      "attachment_hash": "",
+      "attachment_chars": 0,
+      "attachment_files": [
+        "(공고문) 구미 국가산업단지 스마트 안전솔루션 서비스 수혜기업 모집 공고.pdf"
+      ]
+    },
     "content_hash": "b2cb54943268aa4f4265ea3c0a306ab2",
     "extra": {
       "category_code": "기술",
@@ -11412,6 +10464,116 @@
       "12월 여행은 12월 10일까지 접수된 신청서만 지원금을 받아요.",
       "허위·부정 수급이 확인되면 전액 환수하고 5년간 지원을 제한해요."
     ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000777180&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NjYwMTMzMCwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc3MTgwIiwiZmlsZVNuIjoiMSJ9.dvfCKe5DbKBrtMuHGZWx3atVZs0qtieUt0U3U4gv1io",
+          "name": "2026년 하반기 아산시 단체관광객 유치 인센티브 지원 계획 공고.hwpx"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 5,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-12T07:31:11+00:00",
+        "attachment_chars": 6013
+      },
+      "targets": [
+        "관광진흥법에 따라 여행업을 등록한 여행사",
+        "단체 관광객을 아산시로 유치한 사업자·단체"
+      ],
+      "version": 1,
+      "evidence": [
+        "※ 사업자(단체) 당 연 200만원 한도. (신청 횟수는 무관)"
+      ],
+      "headline": "아산시 단체관광객 유치 인센티브 — 여행사당 연 200만원 한도",
+      "pitfalls": [
+        "사전계획서는 일정 개시 5일 전까지 이메일이나 팩스로 내야 해요.",
+        "12월 여행은 12월 10일까지 접수된 신청서만 지원금을 받아요.",
+        "허위·부정 수급이 확인되면 전액 환수하고 5년간 지원을 제한해요."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "❍ 단체관광객 유치계획이 있는 관광진흥법에 따른 여행업 등록 여행사로서 아산시 관광진흥과에 관광객 유치 사전계획서를 제출(일정시행 5일 전)하여 사전협의가 완료된 경우",
+            "※ 아래 지원내용에 부합하는 실적이 충족되어야 함.",
+            "※ 사업자(단체) 당 연 200만원 한도. (신청 횟수는 무관)"
+          ],
+          "title": "지원 내용"
+        },
+        {
+          "lines": [
+            "구 분 | 기준인원 | 지 원 액 | 지 원 조 건",
+            "단체 관광객 (내 ·외국인) | 20인 이상 | 당일 | 내국인: 10,000원 외국인: 15,000원 (기존: 8,000원) | ‣ 관광지 방문 : 2개소 이상 (유료 관광지 1개 이상 포함)…",
+            "숙박 | 내국인: 20,000원 외국인: 30,000원 1인/1박당 (기존: 15,000원) | ‣ 숙박 : 1박 이상 ‣ 관광지 방문 : 2개소 이상 (유료 관광지 1개 이상 포함) ‣ 식사 :…",
+            "수학 여행단 (현장 체험학습) | 20인 이상 | 당일 | 내국인: 10,000원 외국인: 15,000원 (기존: 5,000원) | ‣ 관광지 : 2개소 이상 (유료관광지 1개 이상 포함) ‣ 식…"
+          ],
+          "title": "지원 내용"
+        },
+        {
+          "lines": [
+            "<식사>",
+            "우리 시 관내 소재한 식품위생법에서 정한 유료 음식업소, 농촌체험마을 등의 체험과 연계하여 제공하는 유료 식사 등에 이용한 사실이 확인되어야 함",
+            "<숙박>",
+            "우리 시 관내 소재한 「관광진흥법」에 따른 호텔, 콘도미니엄, 한옥체험, 등록야영장, 「공중위생관리법」에 따라 신고·등록한 일반 숙박업소, 「농어촌정비법」에 따라 등록한 농어촌민박, 기타 적법한…"
+          ],
+          "title": "유의 사항"
+        },
+        {
+          "lines": [
+            "❍ 사전계획서 미제출 및 제출된 서류의 사실 확인이 어려운 경우",
+            "❍ 보상 기간 내 미신청한 경우 (일정 종료 후 15일 이내)",
+            "❍ 여행상품 추진 사업체 또는 단체 관계자(직원, 운전기사, 안내원 등)",
+            "❍ 시․도 및 기초자치단체의 재정지원에 의하여 개최되는 초청 행사 참여나 여행에 의한 관광 (팸투어 등)"
+          ],
+          "title": "제외 대상"
+        },
+        {
+          "lines": [
+            "❍ 사전계획 신청 접수",
+            "- 신청시기: 일정 개시 5일 전 제출 (전자메일 또는 팩스 제출)",
+            "- 신청방법: 직접방문, 전자메일 제출"
+          ],
+          "title": "신청 방법"
+        }
+      ],
+      "apply_end": "",
+      "documents": [
+        "관광객 유치 사전계획서",
+        "사업자등록증, 관광업(여행업)등록증",
+        "지원금 지급신청서",
+        "음식·숙박업소 이용확인서, 개인정보 동의서",
+        "통장 사본"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "사전계획서를 내지 않았거나 서류 사실 확인이 어려운 경우",
+        "일정 종료 후 15일 이내에 신청하지 않은 경우",
+        "여행사 직원·운전기사·안내원 등 관계자",
+        "정부·지자체 지원을 받는 초청 행사와 팸투어",
+        "정치·종교 집회, 체육대회처럼 관광 목적이 아닌 방문",
+        "충남도내에서 같은 건으로 인센티브를 받은 경우(전액 환수·5년 배제)"
+      ],
+      "limit_text": "사업자당 연 200만원 한도",
+      "refined_at": "2026-12-12T07:31:11+00:00",
+      "refined_by": "ai",
+      "apply_start": "",
+      "source_hash": "f6e53ba218f64c764fe8e85fb8220dff",
+      "apply_status": "",
+      "content_hash": "aa8e144cbe2f99e810ddc44eeb268aac",
+      "generated_at": "2026-12-06T23:56:13+00:00",
+      "attachment_hash": "8b97f753e80555ee35fb59c817ca9b56",
+      "attachment_chars": 6036,
+      "attachment_files": [
+        "2026년 하반기 아산시 단체관광객 유치 인센티브 지원 계획 공고.hwpx"
+      ]
+    },
     "content_hash": "aa8e144cbe2f99e810ddc44eeb268aac",
     "extra": {
       "category_code": "경영",
@@ -11495,6 +10657,108 @@
       "기술지도는 1시간 수준으로 짧게 진행돼요",
       "시설농업AI로봇과 관련한 기술에 한해서만 지원해요"
     ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000777249&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NjYwMTMzMCwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc3MjQ5IiwiZmlsZVNuIjoiMCJ9.a1vFhWhp76954xyl56oSsw3MgplRGf2JVHLy_ggcXXg",
+          "name": "시설농업AI로봇 기업지원(기술지도) 사업공고 2026.hwp"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "지원한도",
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 4,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-12T07:26:46+00:00",
+        "attachment_chars": 2932
+      },
+      "targets": [
+        "시설농업 AI로봇 관련 기업(본사·공장·연구소 등)",
+        "AI모델, 로봇 부품, 설계, SW를 개발하는 연관기업도 포함돼요"
+      ],
+      "version": 1,
+      "evidence": [],
+      "headline": "시설농업 AI로봇 기업에 연구원 기술지도 — 2개사, 지도 1시간",
+      "pitfalls": [
+        "지원 기업수는 2개사로, 한도가 차면 마감돼요",
+        "기술지도는 1시간 수준으로 짧게 진행돼요",
+        "시설농업AI로봇과 관련한 기술에 한해서만 지원해요"
+      ],
+      "sections": [
+        {
+          "lines": [
+            "≫ 휴업 또는 폐업 중인 기업",
+            "≫ 국세(지방세) 체납처분, 채무불이행자, 파산‧회생기업, 자본전액잠식, 국가R&D 참여제한 기업(대표자) 등",
+            "▶ 단, 회생인가를 받은 기업, 중소기업진흥공단 등으로부터 재창업자금을 지원 받은 기업 등 정부･공공기관 으로부터 재기지원 필요성을 인정받은 자(기업)는 참여 가능 ≫ 제출 서류의 미비 또는 제출…",
+            "2 | | 지원내용"
+          ],
+          "title": "제외 대상"
+        },
+        {
+          "lines": [
+            "지원분야 | 세부내용 | 지원",
+            "기업수 | 지원기관",
+            "기술지도 | 시설농업AI로봇 관련 기술개발, 사업화, 장비활용 등 | 2 | 한국생산기술연구원"
+          ],
+          "title": "지원 내용"
+        },
+        {
+          "lines": [
+            "○ 지원 기관의 전문 인력을 통한 기술지도",
+            "○ 지원기관 방문 또는 기업 현장 방문을 통한 기술지도",
+            "3 | | 유의사항",
+            "○ 시설농업AI로봇과 관련한 기술에 한하여 기술지도를 지원함"
+          ],
+          "title": "지원 내용"
+        },
+        {
+          "lines": [
+            "○ 공고기간 : 수시 모집 (2026. 10. 15. ~ ), 지원 기업수 한도 까지",
+            "○ 신청방법 : 첨부된 신청서 양식을 활용하여 기타서류와 함께 이메일 제출",
+            "* 선정된 기업에 한해서 추후 원본 제출을 요청할 수 있음"
+          ],
+          "title": "신청 방법"
+        },
+        {
+          "lines": [
+            "기관명 | 담당자명 | 이메일 | 연락처",
+            "한국생산기술연구원 | 양승환 | yangsh@kitech.re.kr | 063-920-1276"
+          ],
+          "title": "제출 서류"
+        }
+      ],
+      "apply_end": "",
+      "documents": [
+        "기술지원(기술자문) 수혜기업 신청서 1부",
+        "사업자등록증"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "휴업 또는 폐업 중인 기업",
+        "국세·지방세 체납, 채무불이행자, 파산·회생기업, 자본전액잠식 기업",
+        "국가R&D 참여제한 기업(대표자)",
+        "제출서류가 미비하거나 사실과 다른 경우"
+      ],
+      "limit_text": "",
+      "refined_at": "2026-12-12T07:26:46+00:00",
+      "refined_by": "ai",
+      "apply_start": "",
+      "source_hash": "794e30a27233110abc9c2f989848de3d",
+      "apply_status": "",
+      "content_hash": "5b3b8fe7fc494ef82a537b3898d4840a",
+      "generated_at": "2026-12-06T23:56:13+00:00",
+      "attachment_hash": "794e30a27233110abc9c2f989848de3d",
+      "attachment_chars": 2932,
+      "attachment_files": [
+        "시설농업AI로봇 기업지원(기술지도) 사업공고 2026.hwp"
+      ]
+    },
     "content_hash": "5b3b8fe7fc494ef82a537b3898d4840a",
     "extra": {
       "category_code": "기술",
@@ -11637,6 +10901,119 @@
       "접수 마감일 17시 이후에는 신청·제출·수정이 안 돼요. 마감 2~3일 전에 끝내세요.",
       "선정되면 전문가 컨설팅을 4회 받아야 하고 기업 자부담 21만원이 들어요."
     ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000777323&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NjYwMTMzMCwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc3MzIzIiwiZmlsZVNuIjoiMCJ9.QgUgxhLrHl_7c9NjsDsDQ62w81GiJM_nmR160TH7VxQ",
+          "name": "01.2026년지역특화스마트공장구축지원사업공고문(안)_5차추가모집.hwp"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 5,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-12T07:26:52+00:00",
+        "attachment_chars": 14867
+      },
+      "targets": [
+        "전북특별자치도 안 농·식품 제조 중소기업이거나 중견기업",
+        "MES·FEMS·PLM·SCM·스마트 HACCP 같은 스마트공장 솔루션 도입을 준비하는 기업",
+        "사업자번호로 구분되는 사업장별로 신청할 수 있고, 종된 사업장은 증빙서류가 필요해요",
+        "공급기업과 컨소시엄을 꾸리거나, 개발 인력과 역량이 있으면 단독으로도 신청할 수 있어요"
+      ],
+      "version": 1,
+      "evidence": [
+        "◦ (지원 조건) 목표수준별 총 2.5억원 내에서 2회(1회차고도화→2회차동일수준)까지 지원하되, 회당 최대 2억원 한도, 지원비율 50% 이내에서 지원가능",
+        "◦ (신청 기간) ’26. 10. 20.(월) ~ 모집 시 까지 신청접수"
+      ],
+      "headline": "김제 농·식품기업 스마트공장 — 고도화 최대 2억원, 기초 0.8억원",
+      "pitfalls": [
+        "2회차 동일수준 지원은 1회차 고도화 사업이 완료돼 성공 판정을 받아야 신청할 수 있어요.",
+        "접수 마감일 17시 이후에는 신청·제출·수정이 안 돼요. 마감 2~3일 전에 끝내세요.",
+        "선정되면 전문가 컨설팅을 4회 받아야 하고 기업 자부담 21만원이 들어요."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "◦ (사업 목적) 전북특별자치도내 중소‧중견 농‧식품기업 제조 현장에 적합한 고도화 수준의 스마트공장을 지원하여 기업의 제조혁신 경쟁력 향상 도모",
+            "◦ (지원 대상) 전북특별자치도내 중소·중견 농‧식품 제조기업 중 스마트공장 구축이 필요한 제조기업",
+            "◦ (지원 내용) 정보통신기술(ICT)로 제품의 기획-설계-제조-판매 과정을 통합하여 제조 공정을 최적화하는 스마트공장 구축지원",
+            "- 제품설계‧생산공정 개선 등을 위한 스마트공장 솔루션 구축 및 솔루션과 연동되는 자동화장비‧제어기‧센서 등 구축 지원"
+          ],
+          "title": "사업 개요"
+        },
+        {
+          "lines": [
+            "(도입·공급기업) | - 사업 계획서",
+            "- 국세·지방세 완납 증명서 각 1부(발행일로부터 3개월 이내)",
+            "- 사업자 등록 증명원 각 1부(발행일로부터 3개월 이내)",
+            "- 중소기업 지원사업 통합관리시스템 정보활용동의서"
+          ],
+          "title": "제출 서류"
+        },
+        {
+          "lines": [
+            "◦ (도입기업) 전북특별자치도 내 농·식품 제조기업 중 「중소기업기본법」에 따른 중소기업 또는「중견기업 성장촉진 및 경쟁력 강화에 관한 특별법」에 따른 중견기업",
+            "* MES, FEMS, PLM, SCM, CPS ERP, 스마트 HACCP 등의 스마트공장 솔루션 도입을 준비 중인 기업",
+            "- 사업자번호로 구분되는 도입기업 사업장별로 신청 가능",
+            "* 종된 사업장의 경우 종된 사업장별로 신청가능하며 증빙서류(사업자단위과세 적용 종된 사업장 명세) 제출 필요"
+          ],
+          "title": "신청 자격"
+        },
+        {
+          "lines": [
+            "중간점검(협약후3개월내) | ← | ⑦ 최종선정 및 협약체결 | ← | ⑥ 현장확인 및 원가계산 | ← | ⑤ 기술성평가(대면)",
+            "지역테크노파크, 도입·공급기업 | | `중소벤처기업부,",
+            "스마트제조혁신추진단,",
+            "지역테크노파크,"
+          ],
+          "title": "제출 서류"
+        },
+        {
+          "lines": [
+            "☞ 세부관리지침 및 세부관리기준 등 관련 규정을 준수하여 신청 및 사업수행",
+            "□ 신청·접수 관련",
+            "◦ (컨소시엄 구성) 도입기업과 공급기업 간 컨소시엄을 구성하고, 함께 완성된 사업계획서를 작성하여 기한 내 온라인 접수",
+            "- 다만, 솔루션 개발 인력 및 역량을 보유한 도입기업은 공급기업 없이 단독 신청*도 가능(필요시 사업종료 후 별도 정밀 정산절차 진행)"
+          ],
+          "title": "유의 사항"
+        }
+      ],
+      "apply_end": "",
+      "documents": [
+        "사업계획서",
+        "국세·지방세 완납증명서 각 1부(3개월 이내)",
+        "사업자등록증명원 각 1부(3개월 이내)",
+        "중소기업 지원사업 통합관리시스템 정보활용동의서",
+        "최근 년도 수출실적 확인·증명서(해당 시)",
+        "가점 증빙서류(해당 시)"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "개별 사업공고에서 신청제한이나 지원제외에 해당하는 경우",
+        "공고를 숙지하지 못했거나 공급기업이 미등록이라 최종 제출되지 않은 경우",
+        "단독 신청이면 사업비에 현물 인건비를 넣을 수 없어요"
+      ],
+      "limit_text": "고도화 최대 2억원(50%)·기초 최대 0.8억원(80%)",
+      "refined_at": "2026-12-12T07:26:52+00:00",
+      "refined_by": "ai",
+      "apply_start": "2026-10-20",
+      "source_hash": "4dba82906e380073f69a1420d0ba23f5",
+      "apply_status": "",
+      "content_hash": "65637effc369b7dee34f8557d85b772d",
+      "generated_at": "2026-12-06T23:56:13+00:00",
+      "attachment_hash": "6c898c36edb143c005a6d97e704eae20",
+      "attachment_chars": 8001,
+      "attachment_files": [
+        "01.2026년지역특화스마트공장구축지원사업공고문(안)_5차추가모집.hwp"
+      ]
+    },
     "content_hash": "65637effc369b7dee34f8557d85b772d",
     "extra": {
       "category_code": "기술",
@@ -11864,6 +11241,72 @@
       "수시로 접수하지만 예산이 소진되면 마감될 수 있어요.",
       "지원 범위와 방법은 수정 공고 내용을 따라야 해요."
     ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000777558&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NjA5Nzk2OSwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc3NTU4IiwiZmlsZVNuIjoiMSJ9.hbiqC0DWUoWohEQgIGFmG2fGquQ4W9PVP3NnGnaKtmA",
+          "name": "[첨부1]26년도분산에너지국제인증지원사업재공고공고문.hwpx"
+        }
+      ],
+      "source": "notice",
+      "missing": [
+        "지원한도",
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 4,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-12T07:35:22+00:00",
+        "attachment_chars": 6278
+      },
+      "targets": [
+        "인증 취득을 앞둔 분산에너지 관련 중소·중견기업",
+        "전력망 관련 제품·설비를 만드는 중소·중견기업",
+        "해외 진출을 준비하는 분산에너지 분야 기업"
+      ],
+      "version": 1,
+      "evidence": [],
+      "headline": "분산에너지 국제인증 지원 — 인증 취득비용, 협약 후 6개월",
+      "pitfalls": [
+        "협약 후 6개월 안에 인증 절차를 마쳐야 해요.",
+        "수시로 접수하지만 예산이 소진되면 마감될 수 있어요.",
+        "지원 범위와 방법은 수정 공고 내용을 따라야 해요."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "국내 분산에너지 분야 우수기업의 해외진출 활성화를 위해 ｢2026년도 분산에너지 국제인증 지원사업｣의 지원방법, 사업자 선정절차 등의 지원 내용을 다음과 같이 공고합니다.",
+            "☞ 인증 취득 예정인 분산에너지 및 전력망 관련 중소ㆍ중견기업",
+            "☞ 유ㆍ무형 해외인증 획득 지원",
+            "중소기업"
+          ],
+          "title": "본문"
+        }
+      ],
+      "documents": [
+        "사업 신청서와 사업계획서",
+        "사업자등록증, 중소·중견기업 확인서",
+        "인증 취득 계획서와 견적서"
+      ],
+      "rate_text": "",
+      "exclusions": [
+        "분산에너지·전력망 분야와 무관한 기업",
+        "이미 인증을 취득해 지원이 필요 없는 경우"
+      ],
+      "limit_text": "",
+      "refined_at": "2026-12-12T07:35:22+00:00",
+      "refined_by": "ai",
+      "source_hash": "7e6ca5aa42d83d338278ee0b24fc84e0",
+      "content_hash": "0027493ef297902a190b316b97d8fa4f",
+      "generated_at": "2026-12-01T04:08:12+00:00",
+      "attachment_hash": "",
+      "attachment_chars": 0,
+      "attachment_files": [
+        "[첨부1]26년도분산에너지국제인증지원사업재공고공고문.hwpx"
+      ]
+    },
     "content_hash": "0027493ef297902a190b316b97d8fa4f",
     "extra": {
       "category_code": "기술",
@@ -15665,6 +15108,75 @@
     }
   },
   {
+    "id": "bizinfo:PBLN_000000000127583",
+    "source": "bizinfo",
+    "source_id": "PBLN_000000000127583",
+    "name": "2026년 진주시 단체관광객 유치 인센티브 지원계획 연장 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000127583",
+    "category": "경영",
+    "subcategory": "디자인/상품화/사업화",
+    "region": "경남",
+    "provider": "경상남도",
+    "agency": "기초자치단체",
+    "contact": "진주시청 관광진흥과 055-749-8252, ejej@korea.kr",
+    "target": "중소기업",
+    "summary": "진주시 관광객 유치 및 지역경제 활성화를 위하여 국내·외 단체관광객을 유치한 여행사 등에 인센티브를 지원하고자「2026년 진주시 단체관광객 유치 인센티브 지원계획」을 공고합니다.\n관광진흥법 제4조에 따라 등록된 여행사, 관광숙박업소 및 관광체험관\n단체관광객 유치에 따른 지원금 지급\n단체관광객 유치 포상금(단체관광, 기차관광, 항공관광, 버스임차비)\n포상적지원금(우수여행사 지원비, 숙박업소 지원비, 관광체험관 지원비)",
+    "apply_method": "방문 또는 우편, 이메일 접수\n접수처 : (52789) 경남 진주시 동진로 155, 8층 진주시청 관광진흥과 (단체관광객 인센티브 담당자)\n이메일 : ejej@korea.kr\n사전계획서 제출은 이메일 가능\n연계 인센티브 신청 접수처 공고문 참조\n사전계획서 및 인센티브 지급 신청방법 상이하므로 자세한 신청방법 공고문 참조",
+    "apply_start": "2026-11-01",
+    "apply_end": "2026-12-16",
+    "status": "open",
+    "views": 10987,
+    "hashtags": [
+      "경영",
+      "경남",
+      "포상적지원금",
+      "2026",
+      "우수여행사",
+      "관광체험관",
+      "관광숙박업소",
+      "숙박업소"
+    ],
+    "attachments": [
+      {
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000778265&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzc4MjY1IiwiZmlsZVNuIjoiMSJ9.Qx_zwv7PZnrr3uUi74ZabO51IY19ebnabRaoNB9UgyI",
+        "name": "2026년 진주시 단체관광객 유치 인센티브 지원계획 공고_11월~.hwpx"
+      }
+    ],
+    "updated_at": "2026-10-30T15:15:03+00:00",
+    "attachment_hash": "15489504d447e4069ba85a5293521d63",
+    "attachment_summary": "진주로 단체관광객을 데려온 여행사에 1박 1인 10,000원을 줘요. 외국인은 2박에 30,000원까지\n숙박업소·체험관·여행사가 누적인원을 채우면 100만~200만원 포상도 받아요\n진주에 있는 업체가 받으면 지급액의 100분의 20을 더 줘요\n여행 기간은 11월 1일~12월 16일이에요",
+    "limit_text": "1박 1인 10,000원·포상 최대 200만원",
+    "rate_text": "",
+    "exclusions": [
+      "진주시가 주최·주관하는 행사로 경비를 지원받는 단체",
+      "정치·종교 행사나 관광이 주목적이 아닌 경우",
+      "체육대회에 나가는 선수·임원과 가족",
+      "다른 지자체(사천·산청 제외)를 관광한 뒤 진주에서 식사·숙박만 한 경우",
+      "여행사 관계자, 버스 기사, 안내원",
+      "단체관광 계획을 미리 알리지 않은 경우",
+      "내국인 진주시민"
+    ],
+    "documents": [
+      "여행계획서와 일정표(여행 3일 전)",
+      "인센티브 지급신청서",
+      "관광객 시설 이용확인서",
+      "단체관광객 명단",
+      "관광지·체험 사진대장",
+      "개인정보 동의서, 공공재정환수법 준수 서약서",
+      "사업자등록증 사본, 통장 사본"
+    ],
+    "pitfalls": [
+      "여행 3일 전에 계획서를 내야 하고, 관광이 끝난 뒤 10일 안에 신청해야 해요.",
+      "업체당 건별로 100만원을 넘겨 받을 수 없어요.",
+      "음식점은 1인 1식 8,000원 이상 결제돼야 인정되고, 간이영수증·현금매출전표·거래명세표는 안 돼요."
+    ],
+    "content_hash": "8374d102ebc4ce254a1c73e8f5be7668",
+    "extra": {
+      "category_code": "경영",
+      "registered_at": "2026-10-30 10:40:49"
+    }
+  },
+  {
     "id": "bizinfo:PBLN_000000000127589",
     "source": "bizinfo",
     "source_id": "PBLN_000000000127589",
@@ -16481,7 +15993,7 @@
     "apply_method": "이메일 접수(post@djbea.or.kr)\n제출시 제목에 [소상공인 아이돌봄 지원_성함] 작성 후 송부 요망",
     "apply_start": "2026-01-30",
     "apply_end": "2026-12-15",
-    "status": "unknown",
+    "status": "closed",
     "views": 9101,
     "hashtags": [
       "인력",
@@ -16548,7 +16060,7 @@
     "apply_method": "이메일 접수 (post@djbea.or.kr)\n제출시 제목 [육아휴직자 대체인력 인건비지원 신청_사업장명] 작성 후 송부",
     "apply_start": "2026-01-30",
     "apply_end": "2026-12-15",
-    "status": "unknown",
+    "status": "closed",
     "views": 9043,
     "hashtags": [
       "인력",
@@ -18573,7 +18085,7 @@
     "apply_method": "온라인 접수 (동백전 앱)\n에너지바우처 전담 민원센터 : 시청 1층(동백전 앱 사용불가자에 한하여 운영)",
     "apply_start": "2026-09-28",
     "apply_end": "2026-12-15",
-    "status": "open",
+    "status": "closed",
     "views": 22140,
     "hashtags": [
       "경영",
@@ -23763,6 +23275,64 @@
     }
   },
   {
+    "id": "bizinfo:PBLN_000000000128027",
+    "source": "bizinfo",
+    "source_id": "PBLN_000000000128027",
+    "name": "2027년 농촌진흥청 국립원예특작과학원 산업체 협력연구 참여기업 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128027",
+    "category": "기술",
+    "subcategory": "공동기술개발",
+    "region": "전국",
+    "provider": "농촌진흥청",
+    "agency": "국립원예특작과학원",
+    "contact": "국립원예특작과학원 기획조정과 063-238-6122",
+    "target": "중소기업",
+    "summary": "「농촌진흥청 산업체 협력연구 운영규정(농촌진흥청 훈령 제1525호, 2026. 5. 12.)」에 따라 농촌진흥청 국립원예특작과학원에서는 농업연구개발사업의 실용화 촉진 등을 위하여 농촌진흥청 소속 연구기관과 산업체가 공동으로 수행하는 협력연구에 참여할 협력산업체를 선정하고자 하오니 우수한 연구역량 및 실용화 경험을 보유한 산업체의 많은 신청을 바랍니다.\n매칭과제와 관련이 있는 산업체(상법 제169조에 따른 회사)\n시설 미소해충 정밀 제어를 위한 예찰-진동-연막 연계 무인 자동화 방제 기술 개발, 원예특용작물 유래 혈당 조절 소재를 활용한 가공식품 개발 지원",
+    "apply_method": "이메일 접수(jybin77@korea.kr)",
+    "apply_start": "2026-11-18",
+    "apply_end": "2026-12-16",
+    "status": "open",
+    "views": 11708,
+    "hashtags": [
+      "기술",
+      "원예특용작물",
+      "미소해충",
+      "농업연구개발",
+      "국립원예특작과학원",
+      "2026",
+      "가공식품",
+      "농촌진흥청"
+    ],
+    "attachments": [
+      {
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000780383&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgwMzgzIiwiZmlsZVNuIjoiMCJ9.9nS2o9qNBTHwU7pdDo4-t7lenwGTgy_acI8kfZhI5e0",
+        "name": "(공고)_2027년_국립원예특작과학원_산업체_협력연구.pdf"
+      }
+    ],
+    "updated_at": "2026-11-19T14:44:04+00:00",
+    "attachment_hash": "63b2f0e29be56c89f55865fa57845675",
+    "attachment_summary": "국립원예특작과학원이 2027년 산업체 협력연구에 참여할 기업을 모집해요.\n원예특작 분야 연구과제를 연구기관과 기업이 함께 수행하는 방식이고, 기업에 연구비를 주는 사업은 아니에요.\n참여의향서를 12월 16일 18시까지 이메일로 내면 됩니다.",
+    "limit_text": "",
+    "rate_text": "",
+    "exclusions": [
+      "농촌진흥청 산업체 협력연구 운영규정상 참여 제한 효력이 남아 있는 산업체",
+      "매칭 과제와 관련성이 없는 산업체"
+    ],
+    "documents": [
+      "신규 협력연구과제 참여의향서"
+    ],
+    "pitfalls": [
+      "기업에 연구비를 지원하는 사업이 아니에요.",
+      "12월 16일 18시 도착분까지만 인정해요.",
+      "매칭 과제와 관련이 있어야 신청할 수 있어요."
+    ],
+    "content_hash": "e9078b677caea913ef28e0f3c3e07edd",
+    "extra": {
+      "category_code": "기술",
+      "registered_at": "2026-11-19 13:12:44"
+    }
+  },
+  {
     "id": "bizinfo:PBLN_000000000128029",
     "source": "bizinfo",
     "source_id": "PBLN_000000000128029",
@@ -26249,7 +25819,7 @@
     "apply_method": "방문 접수\n접수처 : 성주군 성주읍 성주로 3200, 별관 2층 경제교통과 지역경제팀",
     "apply_start": "2026-11-12",
     "apply_end": "2026-12-15",
-    "status": "soon",
+    "status": "closed",
     "views": 8366,
     "hashtags": [
       "경영",
@@ -29216,6 +28786,68 @@
     }
   },
   {
+    "id": "bizinfo:PBLN_000000000128172",
+    "source": "bizinfo",
+    "source_id": "PBLN_000000000128172",
+    "name": "[경남] 김해시 2027년 청년창업농 맞춤형 지원사업 공모계획 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128172",
+    "category": "창업",
+    "subcategory": "사업화지원",
+    "region": "경남",
+    "provider": "경상남도",
+    "agency": "기초자치단체",
+    "contact": "김해시 농업정책과 농촌인력복지팀 055-350-4053",
+    "target": "창업벤처",
+    "summary": "청년농업인의 다양항 창농아이디어를 지원하여 경쟁력 있는 농업 경영체 육성을 위한 「2027년 청년 창업농 맞춤형 지원사업」 공모계획을 공고합니다.\n관내 거주 청년농업인(18세 이상 ~ 50세 미만(‘77~’09 출생))\n농업법인: 영농조합법인\n청년농업인의 맞춤형 창농 아이디어 지원\n시설농업 분야 : 개소당 6억원 내외(50% 지원)\n노지농업, 체험 및 가공 분야 : 개소당 3억원 내외(50% 지원)\n기타창농 분야 : 개소당 2억원 내외(50% 지원)",
+    "apply_method": "방문 접수\n접수처 : 김해시 농업정책과 농촌인력복지팀, 전하로198번길 102",
+    "apply_start": "2026-11-25",
+    "apply_end": "2026-12-16",
+    "status": "open",
+    "views": 12663,
+    "hashtags": [
+      "창업",
+      "경남",
+      "2026",
+      "기초자치단체",
+      "김해시",
+      "청년농업인",
+      "청년",
+      "농업법인"
+    ],
+    "attachments": [
+      {
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781130&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQxMiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxMTMwIiwiZmlsZVNuIjoiMCJ9.urdvanTgMvmafL8N4H5hrL8vySfzaSTdy2v1WTixtZ8",
+        "name": "2027년 청년창업농 맞춤형 지원사업 공모계획 공고.hwpx"
+      }
+    ],
+    "updated_at": "2026-11-27T14:17:22+00:00",
+    "attachment_hash": "d2779e5f9855f2281a7d68ffdb5e4063",
+    "attachment_summary": "김해에 사는 만 18~49세 청년농업인이나 영농조합법인이 창농 아이디어를 사업화하도록 시설·장비를 지원해요.\n시설농업은 개소당 6억원, 노지·체험·가공은 3억원, 기타창농은 2억원 안팍을 절반씩 대줘요.\n신청은 12월 16일까지 김해시 농업정책과로 방문접수합니다.",
+    "limit_text": "시설농업 6억원·노지 3억원·기타 2억원",
+    "rate_text": "",
+    "exclusions": [
+      "지방보조금 관리 법령상 지방보조사업 수행배제 대상자는 신청할 수 없어요",
+      "토지·하우스 구입비와 임차료, 승용차·운반차량, 단순 냉난방기와 트랙터·드론 같은 범용 농기계는 지원 대상이 아니에요"
+    ],
+    "documents": [
+      "사업신청서·사업계획서(별지 1·2호)",
+      "자부담금 확보 증빙",
+      "토지·건물 등기부등본",
+      "사업 위치도(지적도)",
+      "임대차 계약서·농업경영체등록증·농지원부 등 기타 증빙"
+    ],
+    "pitfalls": [
+      "사업비의 절반(50%)은 자부담(융자)이라 자기 자금 계획이 없으면 신청하기 어려워요",
+      "보조금은 보탬e로 집행하고 김해시 지방보조금 전용카드(농협)로만 써야 해요",
+      "시설하우스는 내재해형 규격을 갖춰야 하고, 시공도 적격업체에 맡겨야 해요"
+    ],
+    "content_hash": "80591c10d01be2bf02c914bc036e378b",
+    "extra": {
+      "category_code": "창업",
+      "registered_at": "2026-11-27 11:24:48"
+    }
+  },
+  {
     "id": "bizinfo:PBLN_000000000128173",
     "source": "bizinfo",
     "source_id": "PBLN_000000000128173",
@@ -29812,7 +29444,7 @@
     "apply_method": "온라인 접수(K-biohub)",
     "apply_start": "2026-11-26",
     "apply_end": "2026-12-15",
-    "status": "soon",
+    "status": "closed",
     "views": 5177,
     "hashtags": [
       "수출",
@@ -29874,7 +29506,7 @@
     "apply_method": "우편, 이메일 접수\n접수처 : 경남 하동군 하동읍 군청로 23, 하동군청 3층 관광진흥과(관광마케팅팀)단체 관광객 유치 인센티브 담당자 앞\n이메일 : na395@korea.kr\n여행 시작일 7일 전까지 제출요망 제출 시 전화 확인(055-880-2378)\n송부 시 파일명에 여행사명 반드시 명기(예시: 하동여행사_관광계획서)\n사전계획서 및 인센티브 지급 신청방법 상이하므로 자세한 신청방법 공고문 참조",
     "apply_start": "2026-11-26",
     "apply_end": "2026-12-15",
-    "status": "soon",
+    "status": "closed",
     "views": 4086,
     "hashtags": [
       "경영",
@@ -32439,7 +32071,7 @@
     "apply_method": "온라인 접수(서울경제진흥원)",
     "apply_start": "2026-12-03",
     "apply_end": "2026-12-15",
-    "status": "soon",
+    "status": "closed",
     "views": 11342,
     "hashtags": [
       "수출",
@@ -33678,7 +33310,7 @@
     "apply_method": "이메일 접수 (kc35@ccei.kr)",
     "apply_start": "2026-12-02",
     "apply_end": "2026-12-15",
-    "status": "soon",
+    "status": "closed",
     "views": 11150,
     "hashtags": [
       "기술",
@@ -34620,7 +34252,7 @@
     "apply_method": "온라인 접수 (탄생육아 몽땅정보통)",
     "apply_start": "2026-12-01",
     "apply_end": "2026-12-15",
-    "status": "soon",
+    "status": "closed",
     "views": 16115,
     "hashtags": [
       "인력",
@@ -35865,7 +35497,7 @@
     "apply_method": "온라인 접수(경상남도 해외마케팅 지원시스템)",
     "apply_start": "2026-12-07",
     "apply_end": "2026-12-15",
-    "status": "soon",
+    "status": "closed",
     "views": 1006,
     "hashtags": [
       "수출",
@@ -36560,6 +36192,71 @@
     }
   },
   {
+    "id": "bizinfo:PBLN_000000000128298",
+    "source": "bizinfo",
+    "source_id": "PBLN_000000000128298",
+    "name": "[충남] 2026년 프랜차이즈 가맹 소상공인 법률 지원사업 모집 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128298",
+    "category": "경영",
+    "subcategory": "디자인/상품화/사업화",
+    "region": "충남",
+    "provider": "충청남도",
+    "agency": "충남경제진흥원",
+    "contact": "충남경제진흥원 041-404-1368 / 보부상콜센터 041-424-4000",
+    "target": "소상공인",
+    "summary": "충청남도 내 프랜차이즈 가맹 소상공인의 불공정 거래 피해 예방 및 분쟁 해결을 지원하기 위해「2026년 프랜차이즈 가맹 소상공인 법률 지원사업」대상자를 다음과 같이 모집하오니 많은 참여 바랍니다.\n충청남도 내 사업장을 둔 소상공인\n도내 프랜차이즈 가맹 소상공인\n도내 프랜차이즈 가맹본부이자 소상공인\n도내 사업장을 둔 일반 소상공인\n가맹계약 분쟁·불공정거래 구제·분쟁조정 신청 및 정보공개서·지식재산권(IP) 검토, 상가임대차·행정구제 등 소상공인 경영 전반에 걸친 법률 상담 지원",
+    "apply_method": "온라인 접수(충남경제진흥원 통합지원시스템)",
+    "apply_start": "2026-12-07",
+    "apply_end": "2026-12-16",
+    "status": "soon",
+    "views": 8847,
+    "hashtags": [
+      "경영",
+      "충남",
+      "행정구제",
+      "가맹분쟁",
+      "2026",
+      "상가임대차",
+      "가맹",
+      "불공정거래"
+    ],
+    "attachments": [
+      {
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781858&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxODU4IiwiZmlsZVNuIjoiMSJ9.H2h2VGUy0IScnRWTV51Z6ef0FG24m1mM7JDlx-Er4q0",
+        "name": "2026년 충남 프랜차이즈 가맹 소상공인 법률 지원사업 참가 소상공인 모집 공고(1).pdf"
+      }
+    ],
+    "updated_at": "2026-12-08T14:26:16+00:00",
+    "attachment_hash": "7f15e608b081e38f04c3da755b551b72",
+    "attachment_summary": "충남경제진흥원이 도내 프랜차이즈 가맹 소상공인의 법률 상담을 지원해요.\n1차 상담은 무료, 2~4차는 회당 10만원으로 업체당 30만원까지 지원해요.\n가맹계약 분쟁, 불공정거래 구제, 정보공개서·지식재산권 검토, 상가임대차 상담까지 받을 수 있어요.",
+    "limit_text": "1차 무료, 2~4차 회당 10만원(업체당 최대 30만원)",
+    "rate_text": "",
+    "exclusions": [
+      "법률 지원이 가능한 내용이 아닌 신청",
+      "같은 사안으로 이미 지원을 받은 경우",
+      "중복·허위 신청으로 확인된 경우",
+      "자격 요건을 채우지 못한 경우"
+    ],
+    "documents": [
+      "사업신청서",
+      "사업자등록증명원(사업자등록증이 아니라 증명원)",
+      "소상공인확인서",
+      "사업신청 확약서",
+      "개인정보 수집·이용·제공 및 제3자 제공 동의서",
+      "정산서나 분쟁 증빙자료(해당 시 상담 자료)"
+    ],
+    "pitfalls": [
+      "1차 상담은 무료지만 2~4차는 회당 10만원이고, 업체당 30만원을 넘지 않아요.",
+      "프랜차이즈 가맹 소상공인이 분쟁조정까지 가면 완료 건당 30만원을 따로 지원해요.",
+      "비용은 진흥원이 전문가에게 바로 지급해요. 신청자가 낼 부담금은 없어요."
+    ],
+    "content_hash": "e043f5973230e01e131d5fa96ca7609b",
+    "extra": {
+      "category_code": "경영",
+      "registered_at": "2026-12-08 10:46:28"
+    }
+  },
+  {
     "id": "bizinfo:PBLN_000000000128301",
     "source": "bizinfo",
     "source_id": "PBLN_000000000128301",
@@ -36701,7 +36398,7 @@
     "apply_method": "이메일 접수(basara7808@sehub.net)",
     "apply_start": "2026-12-08",
     "apply_end": "2026-12-15",
-    "status": "soon",
+    "status": "closed",
     "views": 8916,
     "hashtags": [
       "경영",
@@ -36808,6 +36505,146 @@
     "extra": {
       "category_code": "기술",
       "registered_at": "2026-12-09 13:03:12"
+    }
+  },
+  {
+    "id": "bizinfo:PBLN_000000000128319",
+    "source": "bizinfo",
+    "source_id": "PBLN_000000000128319",
+    "name": "[대전] 대덕구 2026년 4분기 착한가격업소 신규 모집 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128319",
+    "category": "경영",
+    "subcategory": "디자인/상품화/사업화",
+    "region": "대전",
+    "provider": "대전광역시",
+    "agency": "기초자치단체",
+    "contact": "대덕구청 경제과 경제팀 042-608-6925",
+    "target": "중소기업",
+    "summary": "「행정안전부 착한가격업소 지정 및 관리 지침」,「대전광역시 대덕구 착한가격업소 지원에 관한 조례」에 따라 지역 내 물가안정에 기여해 온 업소를 착한가격업소로 지정하고자 다음과 같이 모집 공고합니다.\n착한가격메뉴가 대덕구 평균가격 이하인 관내 개인서비스 업소(외식업, 이·미용업, 세탁업 등)\n착한가격업소 표찰 제공, 행정안전부·구 홈페이지 등을 통한 업소 홍보, 물가안정 기여에 따른 인센티브(운영물품 또는 운영비) 지급 지원",
+    "apply_method": "방문 또는 이메일 접수\n접수처 : 대덕구청 별관 2층 경제과 소상공인지원팀\n이메일 : whdaud1008@korea.kr\n이메일 신청 시 접수확인 전화 필수(042-608-6925)",
+    "apply_start": "2026-12-04",
+    "apply_end": "2026-12-24",
+    "status": "open",
+    "views": 6630,
+    "hashtags": [
+      "경영",
+      "대전",
+      "착한가격메뉴",
+      "2026",
+      "대덕구",
+      "이용업",
+      "미용업",
+      "개인서비스업소"
+    ],
+    "attachments": [
+      {
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781969&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxOTY5IiwiZmlsZVNuIjoiMSJ9.COq2G4m1uQ4PQGtF1eLkoTvei-Y0nKB_ctRIJjaDRuo",
+        "name": "2026년 4분기 착한가격업소 신규 모집 공고문.hwpx"
+      }
+    ],
+    "updated_at": "2026-12-09T13:47:58+00:00",
+    "attachment_hash": "86d70baa12ac33eea67ee709b94f00ad",
+    "attachment_summary": "신청 2026-12-04 ~ 2026-12-24 18:00\n대상 대덕구 관내 개인서비스 업소(외식업, 이·미용업, 세탁업 등)\n혜택 착한가격업소 표찰, 행정안전부·구 홈페이지 홍보, 운영물품·운영비\n지정기준 점검표 40점 이상\n접수 대덕구청 별관 2층 방문 또는 이메일",
+    "limit_text": "",
+    "rate_text": "",
+    "exclusions": [
+      "최근 2년 이내 행정처분을 받은 업소(바가지요금은 1차 시정명령·경고도 포함)",
+      "지방세를 3회 이상 또는 100만원 이상 체납 중인 업소(신청일 기준)",
+      "영업 개시 후 6개월이 지나지 않은 업소",
+      "가맹사업자(프랜차이즈) 업소",
+      "옥외가격 표시제, 원산지 표시제 등 중앙·지자체 의무시책을 이행하지 않은 업소"
+    ],
+    "documents": [
+      "착한가격업소 지정 신청서 1부",
+      "사업자등록증 사본 1부",
+      "지방세완납증명서 1부",
+      "개인정보 수집·이용 동의서 1부",
+      "위생등급 결과서(해당 시) 1부"
+    ],
+    "pitfalls": [
+      "이메일로 내면 접수 확인 전화(042-608-6925)를 꼭 해야 해요. 확인하지 않으면 접수되지 않은 것으로 볼 수 있어요.",
+      "점심시간(12:00~13:00)과 공휴일은 방문 접수를 받지 않아요.",
+      "신청 뒤 12월 28일부터 1월 11일까지 현지실사가 있고, 지정 결과는 1월 18일에 나와요."
+    ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781969&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxOTY5IiwiZmlsZVNuIjoiMSJ9.COq2G4m1uQ4PQGtF1eLkoTvei-Y0nKB_ctRIJjaDRuo",
+          "name": "2026년 4분기 착한가격업소 신규 모집 공고문.hwpx"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "지원한도",
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 4,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-15T23:17:32+00:00",
+        "attachment_chars": 2780
+      },
+      "targets": [
+        "착한가격메뉴가 대덕구 평균가격보다 싼 관내 개인서비스 업소(외식업, 이·미용업, 세탁업 등)",
+        "영업을 시작한 지 6개월이 지난 업소(공고일 기준)",
+        "옥외가격 표시제, 원산지 표시제 등 의무시책을 지키는 업소"
+      ],
+      "version": 1,
+      "evidence": [],
+      "headline": "대전 대덕구 착한가격업소 모집 — 표찰·홍보·운영물품 지원",
+      "pitfalls": [
+        "이메일로 내면 접수 확인 전화(042-608-6925)를 꼭 해야 해요. 확인하지 않으면 접수되지 않은 것으로 볼 수 있어요.",
+        "점심시간(12:00~13:00)과 공휴일은 방문 접수를 받지 않아요.",
+        "신청 뒤 12월 28일부터 1월 11일까지 현지실사가 있고, 지정 결과는 1월 18일에 나와요."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "가. 착한가격업소 지정 신청서 1부 【붙임1】",
+            "나. 사업자등록증 사본 1부",
+            "다. 지방세완납증명서 1부",
+            "라. 개인정보 수집 및 이용 동의서 1부 【붙임2】"
+          ],
+          "title": "제출 서류"
+        }
+      ],
+      "apply_end": "2026-12-24",
+      "documents": [
+        "착한가격업소 지정 신청서 1부",
+        "사업자등록증 사본 1부",
+        "지방세완납증명서 1부",
+        "개인정보 수집·이용 동의서 1부",
+        "위생등급 결과서(해당 시) 1부"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "최근 2년 이내 행정처분을 받은 업소(바가지요금은 1차 시정명령·경고도 포함)",
+        "지방세를 3회 이상 또는 100만원 이상 체납 중인 업소(신청일 기준)",
+        "영업 개시 후 6개월이 지나지 않은 업소",
+        "가맹사업자(프랜차이즈) 업소",
+        "옥외가격 표시제, 원산지 표시제 등 중앙·지자체 의무시책을 이행하지 않은 업소"
+      ],
+      "limit_text": "",
+      "refined_at": "2026-12-15T23:17:32+00:00",
+      "refined_by": "ai",
+      "apply_start": "2026-12-04",
+      "source_hash": "86d70baa12ac33eea67ee709b94f00ad",
+      "apply_status": "",
+      "content_hash": "cc48a1beffacb147394d3f00653967f4",
+      "generated_at": "2026-12-15T16:02:32+00:00",
+      "attachment_hash": "86d70baa12ac33eea67ee709b94f00ad",
+      "attachment_chars": 2780,
+      "attachment_files": [
+        "2026년 4분기 착한가격업소 신규 모집 공고문.hwpx"
+      ]
+    },
+    "content_hash": "cc48a1beffacb147394d3f00653967f4",
+    "extra": {
+      "category_code": "경영",
+      "registered_at": "2026-12-09 13:14:31"
     }
   },
   {
@@ -37138,6 +36975,194 @@
     "extra": {
       "category_code": "경영",
       "registered_at": "2026-12-10 09:42:30"
+    }
+  },
+  {
+    "id": "bizinfo:PBLN_000000000128328",
+    "source": "bizinfo",
+    "source_id": "PBLN_000000000128328",
+    "name": "2027년 상반기 우수 상용품 시범사용 제안제품 신청 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128328",
+    "category": "경영",
+    "subcategory": "디자인/상품화/사업화",
+    "region": "전국",
+    "provider": "국방부",
+    "agency": "한국조달연구원",
+    "contact": "한국조달연구원 02-6951-4385, 5057, 5172 / (신청접수 방법 문의) 02-796–8234 (내선 605, 606) / (제안서 작성 및 신청서류 문의) 물자분야 (내선 603), 장비 및 정보화 분야 (내선 604) / defense@kip.re.kr",
+    "target": "중소기업",
+    "summary": "국방부는 군수품의 품질 개선 및 전투준비태세 향상을 위해 군 도입이 필요하다고 판단되는 상용품을 소량 구매하여 일부 부대에서 시범사용하는 제도를 운영하고 있습니다. 시범사용을 통해 상용품의 군 운용적합성 등을 평가하고, 그 결과를 신규 군수품 채택 및 상용전환 결정 등에 활용함으로써 국방규격품의 상용전환과 민간 우수제품의 군 도입을 확대하고자 합니다. 이에 「2027년 상반기 우수 상용품 시범사용 제안제품 신청」을 다음과 같이 공고하오니 많은 관심과 참여를 바랍니다.\n군수예산으로 조달 중이거나 조달 가능한 물자·장비류 관련 업체\n신청대상 품목 : 전투지원장비, 전투지원물자 등(일반·특수차량, 전원·동력장치, 피복·장구류, 특수피복류 등)\n우수 상용품 시범사용제도 참여제품, 대면평가 통과제품, 최종 적합제품 지원\n우수 상용품 시범사용제도 참여제품 : 시험비용 할인, 해외 인증 및 실증지원사업, 기술 컨설팅 지원\n대면평가 통과제품 : 제품설명 및 홍보 기회 제공(참가비 무료)\n최종 적합제품 : 국방장관 명의 지정서 수여, 조달청 ‘국방상용물자 전용몰’ 등록지원, 조달청 벤처나라 추천 등",
+    "apply_method": "온라인 접수 (한국조달연구원)",
+    "apply_start": "2026-12-07",
+    "apply_end": "2027-01-22",
+    "status": "open",
+    "views": 6760,
+    "hashtags": [
+      "경영",
+      "전투지원물자",
+      "전투지원장비",
+      "장구류",
+      "피복",
+      "특수차량",
+      "전용몰",
+      "국방장관"
+    ],
+    "attachments": [
+      {
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782054&fileSn=2&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMDU0IiwiZmlsZVNuIjoiMiJ9.t53opEvjCONcg63oHzkEhwswbFXXaIweJDF0yhGCk2k",
+        "name": "국방부 공고 2026-552호 2027년 상반기 우수 상용품 시범사용 제안품목 신청접수 공고문+.pdf"
+      }
+    ],
+    "updated_at": "2026-12-10T14:20:06+00:00",
+    "attachment_hash": "6be2bdb03766fc88be6994564a61185d",
+    "attachment_summary": "신청 공고일 ~ 2027-01-22 15:00 (한국조달연구원 홈페이지)\n대상 군수예산으로 조달하는 상용품을 만드는 기업\n방식 소량 구매해 부대에서 시범사용한 뒤 군수품 채택 검토\n품목 전투지원장비·물자, 각 군 수요자 제안 품목 등\n문의 02-6951-4385",
+    "limit_text": "",
+    "rate_text": "",
+    "exclusions": [
+      "방위력개선비로 조달하는 무기체계",
+      "부정당업자 제재 중이거나 입찰참가자격이 제한된 기업의 제품",
+      "덧붙임 2에 적힌 대상품목",
+      "대면평가에서 D급을 받았거나, 같은 제품으로 2회 이상 C등급 이하 평가를 받은 제품"
+    ],
+    "documents": [
+      "우수상용품 시범사용품목 신청서",
+      "제품 설명서",
+      "서약서",
+      "제품규격서",
+      "사업자등록증 사본(6개월 이내 발행)",
+      "공장등록증 또는 직접생산증명서(6개월 이내)",
+      "공공기관 제출용 신용평가등급 확인서",
+      "경쟁입찰 참가자격 등록증(3개월 이내)",
+      "신청자격 자가진단 체크리스트",
+      "신청제품 전산정보",
+      "기술·품질 평가 증빙자료(특허, 시험성적서 등)",
+      "법정규제 인증서와 가점 증빙(해당 시)"
+    ],
+    "pitfalls": [
+      "접수는 2027년 1월 22일 15시까지 한국조달연구원 홈페이지에서만 받아요. 서류심사 결과는 2월 말, 대면평가는 3월 말, 시범사용 품목 결정은 6~7월이에요.",
+      "선정돼도 군 소요가 없으면 구매로 이어지지 않아요. 제품 가격이 2천만원 이상이면 12개월 임차 제안을 신청서에 적어야 우선 채택될 수 있어요.",
+      "서류심사와 대면평가를 통과해야 제품설명회 참가 자격이 생겨요. 대면평가 B등급 이상이어야 현장실사로 넘어가요."
+    ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782054&fileSn=2&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMDU0IiwiZmlsZVNuIjoiMiJ9.t53opEvjCONcg63oHzkEhwswbFXXaIweJDF0yhGCk2k",
+          "name": "국방부 공고 2026-552호 2027년 상반기 우수 상용품 시범사용 제안품목 신청접수 공고문+.pdf"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "지원한도",
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 4,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-15T23:17:42+00:00",
+        "attachment_chars": 75840
+      },
+      "targets": [
+        "군수예산으로 조달 중이거나 조달할 수 있는 상용품을 만드는 기업",
+        "전투지원장비(차량, 전원·동력, 감시·정비·통신장비 등), 전투지원물자(피복·장구, 전기·전자, 근무지원물자 등) 제조기업",
+        "각 군이 시범사용을 희망해 공고한 수요자 제안 품목(덧붙임 1)을 만드는 기업"
+      ],
+      "version": 1,
+      "evidence": [],
+      "headline": "국방부 우수 상용품 시범사용 — 2027년 상반기 제안제품 신청",
+      "pitfalls": [
+        "접수는 2027년 1월 22일 15시까지 한국조달연구원 홈페이지에서만 받아요. 서류심사 결과는 2월 말, 대면평가는 3월 말, 시범사용 품목 결정은 6~7월이에요.",
+        "선정돼도 군 소요가 없으면 구매로 이어지지 않아요. 제품 가격이 2천만원 이상이면 12개월 임차 제안을 신청서에 적어야 우선 채택될 수 있어요.",
+        "서류심사와 대면평가를 통과해야 제품설명회 참가 자격이 생겨요. 대면평가 B등급 이상이어야 현장실사로 넘어가요."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "ㅇ 군 도입이 필요하다고 판단되는 상용품에 대해 선(先) 사용, 후(後) 결정 방식의 시범사용을 추진함으로써 장병 만족도가 높은 민간 우수 기술을 적용한 제품을 적기에 도입하고 군수품의 품질개선을…",
+            "관련근거",
+            "◾ 「국방전력발전업무 훈령」 제3절 전력지원체계 획득방안 결정 제121조(획득업무 일반지침)",
+            "◾ 「군수품 상용화 업무 훈령」 제3장 상용품 시범사용 및 운용적합성 평가"
+          ],
+          "title": "사업 개요"
+        },
+        {
+          "lines": [
+            "신청가능 대상 품목",
+            "① 전투지원장비 : 일반‧특수차량, 전원‧동력장치, 감시지원장비(탐지, 측정 등), 정비장비, 일반장비, 통신전자장비, 근무지원장비(소방장비, 세탁·세척장비, 냉·난방장비, 물자취급장비, 제설/연…",
+            "등), 각종 장비 수리부속류 등",
+            "② 전투지원물자 : 피복/장구류, 특수피복류, 화학물자류, 유류, 특수섬유물자(천막, 낙하산"
+          ],
+          "title": "신청 자격"
+        },
+        {
+          "lines": [
+            "① 방위력개선비로 조달하는 무기체계는 제외",
+            "* 제안기업은 제품의 단독 적용 가능 여부, 성능 개선 범위 및 한계, 추가 장비·예산 소요 가능성을 제안 단계에서 명확히 제시하여야 하며, 제안 내용과 실제 시범사용 조건이 상이한 경우 시범사용…",
+            "② 부정당업자 제재 기업이 신청한 제품",
+            "* 접수마감일 기준 부정당업자 제재 중이거나 관계 법령에 따른 입찰참가자격 제한을 받고 있는 기업은 신청 불가"
+          ],
+          "title": "제외 대상"
+        },
+        {
+          "lines": [
+            "1. 우수상용품 시범사용품목 신청서_(기업명) 별지 제1호",
+            "2. 제품 설명서_(기업명) 별지 제2호",
+            "3. 서약서_(기업명) 별지 제3호",
+            "4. 제품규격서_(기업명) 별지 제4호"
+          ],
+          "title": "제출 서류"
+        },
+        {
+          "lines": [
+            "ㅇ 서류심사 결과 통보 : ‘27. 2월 말",
+            "※ 신청기업 개별통보와 국방부 홈페이지 게시 예정",
+            "ㅇ 대면평가 : ‘27. 3월 말 (서류심사 통과제품에 한함)",
+            "ㅇ 현장실사 : ‘27. 4 ~ 5월 (대면평가 통과제품에 한함)"
+          ],
+          "title": "추진 일정"
+        }
+      ],
+      "apply_end": "2027-01-22",
+      "documents": [
+        "우수상용품 시범사용품목 신청서",
+        "제품 설명서",
+        "서약서",
+        "제품규격서",
+        "사업자등록증 사본(6개월 이내 발행)",
+        "공장등록증 또는 직접생산증명서(6개월 이내)",
+        "공공기관 제출용 신용평가등급 확인서",
+        "경쟁입찰 참가자격 등록증(3개월 이내)",
+        "신청자격 자가진단 체크리스트",
+        "신청제품 전산정보",
+        "기술·품질 평가 증빙자료(특허, 시험성적서 등)",
+        "법정규제 인증서와 가점 증빙(해당 시)"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "방위력개선비로 조달하는 무기체계",
+        "부정당업자 제재 중이거나 입찰참가자격이 제한된 기업의 제품",
+        "덧붙임 2에 적힌 대상품목",
+        "대면평가에서 D급을 받았거나, 같은 제품으로 2회 이상 C등급 이하 평가를 받은 제품"
+      ],
+      "limit_text": "",
+      "refined_at": "2026-12-15T23:17:42+00:00",
+      "refined_by": "ai",
+      "apply_start": "2026-12-07",
+      "source_hash": "6be2bdb03766fc88be6994564a61185d",
+      "apply_status": "",
+      "content_hash": "ad7c70bc45f44414bbcbd36f17acf083",
+      "generated_at": "2026-12-15T16:02:33+00:00",
+      "attachment_hash": "6be2bdb03766fc88be6994564a61185d",
+      "attachment_chars": 8001,
+      "attachment_files": [
+        "국방부 공고 2026-552호 2027년 상반기 우수 상용품 시범사용 제안품목 신청접수 공고문+.pdf"
+      ]
+    },
+    "content_hash": "ad7c70bc45f44414bbcbd36f17acf083",
+    "extra": {
+      "category_code": "경영",
+      "registered_at": "2026-12-10 09:58:46"
     }
   },
   {
@@ -37801,6 +37826,194 @@
     }
   },
   {
+    "id": "bizinfo:PBLN_000000000128338",
+    "source": "bizinfo",
+    "source_id": "PBLN_000000000128338",
+    "name": "[경남] 2026년 5차 뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업 지원대상기업 모집 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128338",
+    "category": "기술",
+    "subcategory": "기술사업화/이전/지도",
+    "region": "경남",
+    "provider": "경상남도",
+    "agency": "경남테크노파크",
+    "contact": "경남테크노파크 055-272-0817, 0831 / phj84@gntp.or.kr, yseongcheol8123@gntp.or.kr",
+    "target": "중소기업",
+    "summary": "첨단 로봇기술 융합을 통한 뿌리산업 경쟁력 제고를 위해 경남테크노파크에서 수행 중인 “뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업”을 다음과 같이 모집 공고하오니, 많은 참여바랍니다.\n공정연구 지원 및 로봇보급 지원 수요 기업 기준 뿌리 업종 경남 김해시·사천시 소재 중소기업\n(수요기업) 경남지역소재 중소기업으로 제조로봇기술을 적용하여 생산공정을 자동화하고자 희망하는 뿌리업종 기업\n(공급기업) 경남지역소재 중소기업으로 로봇 및 자동화 전문기업\n반드시 수요기업과 공급기업이 컨소시엄을 구성하여 참여\n뿌리기업 맞춤형 로봇보급 지원\n뿌리산업분야 제조산업에 생산공정을 개선하기 위하여 로봇기반 자동화 솔루션 설치 지원",
+    "apply_method": "온라인 접수(경남테크노파크)\n모든 서류는 담당자 이메일로 파일 우선 제출",
+    "apply_start": "2026-12-10",
+    "apply_end": "2026-12-28",
+    "status": "open",
+    "views": 6887,
+    "hashtags": [
+      "기술",
+      "경남",
+      "제조생산시스템개발",
+      "시스템시제작",
+      "실증보급",
+      "2026",
+      "자동화시스템",
+      "로봇보급"
+    ],
+    "attachments": [
+      {
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782080&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMDgwIiwiZmlsZVNuIjoiMSJ9.CX0xs4eBbe9rMBU9uXg9iJiHZUQ4aO9dCrmSy-nlUGE",
+        "name": "1. 2026년도 뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업 5차 모집 수정 공고_최종.pdf"
+      }
+    ],
+    "updated_at": "2026-12-10T14:20:06+00:00",
+    "attachment_hash": "93ba65eb654fcd50c3ec1bb9b68aba90",
+    "attachment_summary": "신청 2026-12-10 ~ 2026-12-28 16:00 (경남TP 홈페이지 전산등록)\n대상 경남 뿌리업종 중소기업 — 수요기업+공급기업 컨소시엄\n지원 김해 지원금 최대 80,000천원, 사천 최대 90,000천원/건\n민간부담금 지원금의 20% 이상\n규모 2건(김해 1, 사천 1)",
+    "limit_text": "건당 최대 8,000만원(김해)·9,000만원(사천)",
+    "rate_text": "",
+    "exclusions": [
+      "로봇과 관련 없는 제품·서비스이거나, 그 제품으로 R&D 과제를 수행 중인 경우",
+      "부도, 국세·지방세 체납처분, 신용정보기관 채무불이행자 등록 기업",
+      "파산·회생·개인회생 절차 개시를 신청한 기업",
+      "사업개시 3년 이상이고 최근 2개 회계연도 부채비율 500% 이상이거나 유동비율 50% 이하인 기업(신용등급 BBB 이상 등은 예외)"
+    ],
+    "documents": [
+      "제출서류 자체확인목록 1부",
+      "로봇보급 지원신청서와 자체공정연구 결과보고서",
+      "신청자격 적정성 확인서",
+      "기지원과제 중복성 검토 확인서",
+      "수행기업 대표 참여의사 확약서",
+      "개인정보 이용 동의 및 청렴서약서",
+      "현금 출자 확약서",
+      "로봇 보급 단가 산출서",
+      "법인인감증명서",
+      "사업자등록증·공장등록증 사본",
+      "최근 2년 재무제표 사본",
+      "4대보험 사업장 가입자 명부"
+    ],
+    "pitfalls": [
+      "민간부담금이 지원금의 20%예요. 김해는 16,000천원, 사천은 18,000천원 이상을 현금으로 부담해야 해요.",
+      "전산등록이 12월 28일 16시에 마감되고 마감일에는 접속이 몰려요. 외부기관 발급 서류는 제출일 1개월 이내 것이어야 해요.",
+      "공고문에 사천시 지원 건수가 1건과 2건으로 다르게 적혀 있어요. 신청 전 경남TP(055-272-0817)에 확인하는 게 안전해요."
+    ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782080&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMDgwIiwiZmlsZVNuIjoiMSJ9.CX0xs4eBbe9rMBU9uXg9iJiHZUQ4aO9dCrmSy-nlUGE",
+          "name": "1. 2026년도 뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업 5차 모집 수정 공고_최종.pdf"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 5,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-15T23:17:34+00:00",
+        "attachment_chars": 5368
+      },
+      "targets": [
+        "경남에 있는 뿌리업종 중소기업(뿌리기업확인서 보유, 또는 공장등록증 앞 4~5자리가 일치하면 인정)",
+        "제조로봇으로 생산공정을 자동화하려는 수요기업",
+        "로봇·자동화 전문 공급기업과 컨소시엄을 꾸려 수요기업이 주관기업으로 신청"
+      ],
+      "version": 1,
+      "evidence": [
+        "- 김해시(1건 지원): 지원금 최대 80,000천원/건, 민간부담금 16,000천원 이상"
+      ],
+      "headline": "경남 뿌리기업 제조로봇 5차 — 김해 8,000만원·사천 9,000만원",
+      "pitfalls": [
+        "민간부담금이 지원금의 20%예요. 김해는 16,000천원, 사천은 18,000천원 이상을 현금으로 부담해야 해요.",
+        "전산등록이 12월 28일 16시에 마감되고 마감일에는 접속이 몰려요. 외부기관 발급 서류는 제출일 1개월 이내 것이어야 해요.",
+        "공고문에 사천시 지원 건수가 1건과 2건으로 다르게 적혀 있어요. 신청 전 경남TP(055-272-0817)에 확인하는 게 안전해요."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "- 공정연구 지원 및 로봇보급 지원 수요 기업 기준 뿌리 업종 기업",
+            "* 뿌리기업확인서 보유 기업",
+            "* 공장등록증의 앞의 4자리 또는 5자리까지 일치(뿌리기업확인서가 없어도 가능)",
+            "* 국가뿌리산업진흥센터(KPIC) ‘정보안내’ → ‘뿌리산업의 범위’에 해당필요"
+          ],
+          "title": "신청 자격"
+        },
+        {
+          "lines": [
+            "- (수요기업) 경남지역소재 중소기업으로 제조로봇기술을 적용하여 생산공정을 자동화 하고자 희망하는 뿌리업종 기업",
+            "- (공급기업) 경남지역소재 중소기업으로 로봇 및 자동화 전문기업",
+            "* 수요기업이 주관기업으로 공급기업과 함께 실증보급지원 신청"
+          ],
+          "title": "신청 자격"
+        },
+        {
+          "lines": [
+            "- 김해시(1건 지원): 지원금 최대 80,000천원/건, 민간부담금 16,000천원 이상",
+            "- 사천시(1건 지원): 지원금 최대 90,000천원/건, 민간부담금 18,000천원 이상",
+            "※ 평가에 따라 지원기업 수 및 예산 조정될 수 있음",
+            "○ 지원절차 및 방법"
+          ],
+          "title": "지원 내용"
+        },
+        {
+          "lines": [
+            "○ 대상제품 및 서비스가 로봇과 관련이 없거나, 해당 제품으로 R&D과제를 수행 중인",
+            "과제",
+            "○ 과제신청자가 신청자격에 맞지 않거나, 신청과제의 내용이 사업의 기본목적, 특성, 공고내용에 적합하지 않은 경우",
+            "○ 아래 내용 중 하나에 해당하는 기업"
+          ],
+          "title": "제외 대상"
+        },
+        {
+          "lines": [
+            "○ 경남테크노파크 홈페이지에 전산등록",
+            "○ 전산등록: 2026년 12월 10일 ~ 12월 28일 16:00까지",
+            "- 등 록 처: 경남테크노파크 홈페이지(www.gntp.or.kr > 지원사업신청)",
+            "* 전산등록 전 회원가입 필요"
+          ],
+          "title": "문의처"
+        }
+      ],
+      "apply_end": "2026-12-28",
+      "documents": [
+        "제출서류 자체확인목록 1부",
+        "로봇보급 지원신청서와 자체공정연구 결과보고서",
+        "신청자격 적정성 확인서",
+        "기지원과제 중복성 검토 확인서",
+        "수행기업 대표 참여의사 확약서",
+        "개인정보 이용 동의 및 청렴서약서",
+        "현금 출자 확약서",
+        "로봇 보급 단가 산출서",
+        "법인인감증명서",
+        "사업자등록증·공장등록증 사본",
+        "최근 2년 재무제표 사본",
+        "4대보험 사업장 가입자 명부"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "로봇과 관련 없는 제품·서비스이거나, 그 제품으로 R&D 과제를 수행 중인 경우",
+        "부도, 국세·지방세 체납처분, 신용정보기관 채무불이행자 등록 기업",
+        "파산·회생·개인회생 절차 개시를 신청한 기업",
+        "사업개시 3년 이상이고 최근 2개 회계연도 부채비율 500% 이상이거나 유동비율 50% 이하인 기업(신용등급 BBB 이상 등은 예외)"
+      ],
+      "limit_text": "건당 최대 8,000만원(김해)·9,000만원(사천)",
+      "refined_at": "2026-12-15T23:17:34+00:00",
+      "refined_by": "ai",
+      "apply_start": "2026-12-10",
+      "source_hash": "93ba65eb654fcd50c3ec1bb9b68aba90",
+      "apply_status": "",
+      "content_hash": "c9bf60219cb9f8bad330ecf32580323c",
+      "generated_at": "2026-12-15T16:02:32+00:00",
+      "attachment_hash": "93ba65eb654fcd50c3ec1bb9b68aba90",
+      "attachment_chars": 5368,
+      "attachment_files": [
+        "1. 2026년도 뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업 5차 모집 수정 공고_최종.pdf"
+      ]
+    },
+    "content_hash": "c9bf60219cb9f8bad330ecf32580323c",
+    "extra": {
+      "category_code": "기술",
+      "registered_at": "2026-12-10 13:12:15"
+    }
+  },
+  {
     "id": "bizinfo:PBLN_000000000128339",
     "source": "bizinfo",
     "source_id": "PBLN_000000000128339",
@@ -38154,6 +38367,69 @@
     "extra": {
       "category_code": "창업",
       "registered_at": "2026-12-10 13:28:44"
+    }
+  },
+  {
+    "id": "bizinfo:PBLN_000000000128346",
+    "source": "bizinfo",
+    "source_id": "PBLN_000000000128346",
+    "name": "2027년 미국 라스베가스 국제방송장비전시회 (NAB 2027) 한국관 참가기업 모집 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128346",
+    "category": "수출",
+    "subcategory": "해외진출",
+    "region": "전국",
+    "provider": "산업통상부",
+    "agency": "대한무역투자진흥공사",
+    "contact": "(전시회 관련 문의) 한국정보통신기술산업협회 02-784-0213, jyshin@kbta.kr / KOTRA 해외전시팀 02-3460-7291, jhkim20@kotra.or.kr (GEP 신청 오류 문의) KOTRA 해외전시팀 02-3460-7285, 7288, wndusdk10@kotra.or.kr (KOTRA 무역투자 24사이트 오류 문의) KOTRA 고객전략팀 1600-7119",
+    "target": "중소기업",
+    "summary": "KOTRA와 한국정보통신기술산업협회는 2027년 04월 04일 ~ 04월 07일 (4일간) 미국에서 개최되는 ‘2027 미국 라스베이거스 국제방송장비전시회(NAB 2027)’ 한국관 참가기업을 아래와 같이 모집하오니 관심기업들의 많은 신청 바랍니다.\n‘2027 미국 라스베이거스 국제방송장비전시회(NAB 2027)’ 한국관 참가 희망하는 기업\n주요전시품목 : 방송 제작 장비 및 솔루션, 방송 송출·전송 장비 및 솔루션, AI·클라우드 및 미디어 소프트웨어, IP·스트리밍 및 차세대 방송 기술\n부스임차료 및 장치비70% 이내 국고지원 예정, 운송비 1CBM 편도100%, 한국관 디렉토리 제작비100%, 행정·마케팅·홍보 및 전시회 현장 지원",
+    "apply_method": "아래 3가지 신청을 모두 완료해야 최종 신청 완료로 간주\n온라인 접수 (KOTRA 무역투자24 또는 글로벌 전시포털(GEP))\n수행기관 부속서류 이메일 제출 (jyshin@kbta.kr )\n참가 신청금 납부",
+    "apply_start": "2026-10-20",
+    "apply_end": "2026-12-16",
+    "status": "soon",
+    "views": 8521,
+    "hashtags": [
+      "수출",
+      "전송방비",
+      "방송제작장비",
+      "2026",
+      "디렉토리제작비",
+      "스트리밍",
+      "방송장비",
+      "방송기술"
+    ],
+    "attachments": [
+      {
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782171&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMTcxIiwiZmlsZVNuIjoiMSJ9.079_cnR9-t6IoR9ZYBicpjMF7ZbvTN6JI2KyCvh1McA",
+        "name": "2027 미국 라스베가스 방송장비 전시회 한국관 참가기업 모집 공고문.pdf"
+      }
+    ],
+    "updated_at": "2026-12-11T14:09:42+00:00",
+    "attachment_hash": "912d2d6f2c92085ae1d352fc5536f25a",
+    "attachment_summary": "2027년 4월 4~7일 미국 라스베이거스 NAB 2027 한국관에 들어갈 16개사 내외를 뽑아요\n부스 임차료·장치비는 70% 이내, 운송비는 1CBM 편도 100%, 디렉토리 제작비 100%를 지원해요\n총 참가비는 500만원(예정, 9㎡ 1부스)이고 신청할 때 신청금 440만원을 먼저 내야 해요\n온라인 신청·서류 이메일 제출·신청금 납부 세 가지를 모두 마쳐야 신청이 끝나요\n12월 16일 18시 마감이고, 마감 뒤 21일 이내에 선정 결과를 알려 줘요",
+    "limit_text": "부스임차료·장치비 70% 이내 국고지원",
+    "rate_text": "",
+    "exclusions": [
+      "다른 정부·지자체에서 같은 전시회 참가비를 지원받는 기업(중복 수혜면 국고지원금 전액 환불)",
+      "단체 참가 해외전시회 지원이 연 5회를 넘는 기업",
+      "같은 전시회에 연속 4회를 넘겨 참가하는 기업"
+    ],
+    "documents": [
+      "한국관 참가신청서 및 전시품목 상세서",
+      "사업자등록증 사본",
+      "카달로그·브로슈어(국·영문)",
+      "기업경쟁력 증빙(인증서·특허 등)",
+      "정책우대 가점 증빙서류"
+    ],
+    "pitfalls": [
+      "온라인 신청만 하면 끝이 아니에요. 서류 이메일(jyshin@kbta.kr)과 신청금 440만원 납부까지 마쳐야 최종 신청으로 봅니다.",
+      "총 참가비 500만원은 국고지원을 뺀 기업 부담액이고, 잔금은 2027년 2~3월에 따로 안내돼요.",
+      "선정되면 buyKOREA에 출품 제품을 최소 2개 이상 등록해야 하고, 미등록이면 무역관 해외마케팅 지원을 못 받아요."
+    ],
+    "content_hash": "e56359d2a88d1c71f099b3215d2ae3b3",
+    "extra": {
+      "category_code": "수출",
+      "registered_at": "2026-12-11 09:55:33"
     }
   },
   {
@@ -38621,6 +38897,182 @@
     "extra": {
       "category_code": "인력",
       "registered_at": "2026-12-11 10:17:54"
+    }
+  },
+  {
+    "id": "bizinfo:PBLN_000000000128352",
+    "source": "bizinfo",
+    "source_id": "PBLN_000000000128352",
+    "name": "2027년 해외공동물류센터 사업 공고",
+    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128352",
+    "category": "수출",
+    "subcategory": "해외진출",
+    "region": "전국",
+    "provider": "산업통상부",
+    "agency": "대한무역투자진흥공사",
+    "contact": "KOTRA 물류지원실 02-3460-3336, 7435, 7428 / logistics_support@kotra.or.kr",
+    "target": "중소기업",
+    "summary": "해외 현지에 독자적으로 물류센터를 구축하기 어려운 중소·중견기업이 현지 KOTRA 협력물류회사의 창고를 공동으로 이용하는 사업입니다.\n신청 지역에 물류센터가 필요한, 국내에서 수출 중(예정 포함)인 국내 중소·중견기업\n전세계 해외공동물류센터 보유 무역관 소재지역(최대 3개 신청 가능)\n1개사당 연간 KOTRA 해외공동물류센터 국고지원 사업 최대 3개 무역관까지 이용 가능\nKOTRA 무역관 해외공동물류센터를 활용한 풀필먼트 + 수출마케팅 서비스 지원(무역관별 최대 1,300만원)",
+    "apply_method": "온라인 접수(무역투자24)",
+    "apply_start": "2026-12-08",
+    "apply_end": "2026-12-20",
+    "status": "soon",
+    "views": 13410,
+    "hashtags": [
+      "수출",
+      "2026",
+      "산업통상부",
+      "대한무역투자진흥공사",
+      "공동물류",
+      "내륙운송",
+      "마케팅",
+      "물류"
+    ],
+    "attachments": [
+      {
+        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782185&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMTg1IiwiZmlsZVNuIjoiMCJ9.YG74HedhC98dmptk2jjOvfixKZG_gaeoEZhg0caq-U0",
+        "name": "2027 해외공동물류센터 사업 공고문.pdf"
+      }
+    ],
+    "updated_at": "2026-12-11T14:09:42+00:00",
+    "attachment_hash": "408e30fa3d921f47ce112f3dd4c80dab",
+    "attachment_summary": "KOTRA 해외공동물류센터의 보관·배송·수출마케팅을 무역관별로 최대 1,300만원까지 지원해요\n미국·일본 1,300만원, 유럽·캐나다 1,100만원, 중국 900만원까지\n참가비는 중소기업 30%, 중견기업 50%를 기업이 내는 매칭 방식이에요\n12월 8일~20일 접수, 무역관 3곳까지 신청할 수 있어요",
+    "limit_text": "무역관별 최대 1,300만원(참가비 중소 30%)",
+    "rate_text": "",
+    "exclusions": [
+      "상호출자제한기업집단·공시대상기업집단 계열 기업",
+      "휴·폐업했거나 가동 중이 아닌 기업",
+      "국세·지방세 체납 기업",
+      "보조금 부정수급으로 참여가 제한된 기업과 특수관계기업",
+      "사행산업 등 지원이 부적절한 업종"
+    ],
+    "documents": [
+      "사업계획서(홈페이지에서 작성)",
+      "사업자등록증명",
+      "국세·지방세 완납 증빙",
+      "중소기업확인서 또는 중견기업확인서",
+      "회사소개서와 제품·기술 카탈로그",
+      "가점 서류(선택)"
+    ],
+    "pitfalls": [
+      "선정되면 1주 안에 참가비를 내야 해요. 늦으면 자동 취소되고, 부득이하면 최대 1주만 연장돼요.",
+      "한도 총액의 80%를 못 쓰면 다음 해 사업 참여에 불이익이 있고, 참가비는 돌려받지 못해요.",
+      "수출바우처와 같은 이용 건을 두 번 정산하면 부정수급이 돼 보조금을 환수당해요."
+    ],
+    "guide": {
+      "forms": [
+        {
+          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782185&fileSn=0&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzIwMzYzNiwiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMTg1IiwiZmlsZVNuIjoiMCJ9.FNb0s8nOYBvQkgbrRsnDZVjH38o4tMoN0cnWYRET9RI",
+          "name": "2027 해외공동물류센터 사업 공고문.pdf"
+        }
+      ],
+      "source": "attachment",
+      "missing": [
+        "금리"
+      ],
+      "quality": {
+        "ok": true,
+        "filled": 5,
+        "version": 1,
+        "problems": [],
+        "checked_at": "2026-12-13T23:24:26+00:00",
+        "attachment_chars": 5221
+      },
+      "targets": [
+        "국내에서 수출 중이거나 수출을 준비하는 중소·중견기업",
+        "해외공동물류센터가 있는 무역관 소재 지역만 신청할 수 있어요",
+        "무역관마다 신청서를 따로 내야 해요(3곳이면 3부)"
+      ],
+      "version": 1,
+      "evidence": [
+        "□ 지원금액 : 무역관별 최대 1,300만원"
+      ],
+      "headline": "해외공동물류센터 — 무역관별 최대 1,300만원, 참가비 30% 부담",
+      "pitfalls": [
+        "선정되면 1주 안에 참가비를 내야 해요. 늦으면 자동 취소되고, 부득이하면 최대 1주만 연장돼요.",
+        "한도 총액의 80%를 못 쓰면 다음 해 사업 참여에 불이익이 있고, 참가비는 돌려받지 못해요.",
+        "수출바우처와 같은 이용 건을 두 번 정산하면 부정수급이 돼 보조금을 환수당해요."
+      ],
+      "sections": [
+        {
+          "lines": [
+            "□ 신청자격 : 신청 지역에 물류센터가 필요한, 국내에서 수출 중(예정 포함)인 국내 중소 중견기업",
+            "□ 신청지역 : 전세계 해외공동물류센터 보유 무역관 소재지역(최대 3개 신청 가능)",
+            "* 1개사당 연간 KOTRA 해외공동물류센터 국고지원 사업 최대 3개 무역관까지 이용 가능",
+            "□ 지원금액 : 무역관별 최대 1,300만원"
+          ],
+          "title": "사업 개요"
+        },
+        {
+          "lines": [
+            "◈ 상호출자제한기업집단, 공시대상기업집단 계열 기업",
+            "* 중소기업확인서/중견기업확인서를 보유하여도 상호출자제한기업집단, 공시대상기업집단에 해당하는 경우 불가",
+            "◈ 휴·폐업 기업 또는 가동 중에 있지 않은 기업",
+            "◈ 국세･지방세를 체납 중인 법인 또는 개인사업자"
+          ],
+          "title": "제외 대상"
+        },
+        {
+          "lines": [
+            "3 국세 및 지방세 완납 증빙 (법인 및 개인사업자) 홈페이지 內 제출",
+            "4 중소기업확인서 / 중견기업확인서",
+            "중소기업현황정보시스템(sminfo.mss.go.kr), 중견기업정보마당(mme.or.kr) 확인서 발급"
+          ],
+          "title": "제출 서류"
+        },
+        {
+          "lines": [
+            "5 회사소개서 및 제품/기술 카탈로그 (혹은 브로슈어) 홈페이지 內 제출 선택 6 가점 관련 서류 홈페이지 內 제출",
+            "* 신청일 기준 유효한 서류 제출, 가점 우대사항은 별첨2 참조"
+          ],
+          "title": "제출 서류"
+        },
+        {
+          "lines": [
+            "□ 평가 기준 : 계량 요소 종합 평가",
+            "평가범주 평가지표",
+            "계량 최근 2개년 수출실적(전세계, 신청지역 국가), 수출국가 수 등 가점 사회적 경제기업, 인구 감소지역 소재 기업 등(별첨 2 참조)",
+            "* 수출실적은 관세청 수출통계 사업자등록번호 기준"
+          ],
+          "title": "평가 기준"
+        }
+      ],
+      "apply_end": "2026-12-20",
+      "documents": [
+        "사업계획서(홈페이지에서 작성)",
+        "사업자등록증명",
+        "국세·지방세 완납 증빙",
+        "중소기업확인서 또는 중견기업확인서",
+        "회사소개서와 제품·기술 카탈로그",
+        "가점 서류(선택)"
+      ],
+      "rate_text": "",
+      "apply_note": "",
+      "exclusions": [
+        "상호출자제한기업집단·공시대상기업집단 계열 기업",
+        "휴·폐업했거나 가동 중이 아닌 기업",
+        "국세·지방세 체납 기업",
+        "보조금 부정수급으로 참여가 제한된 기업과 특수관계기업",
+        "사행산업 등 지원이 부적절한 업종"
+      ],
+      "limit_text": "무역관별 최대 1,300만원(참가비 중소 30%)",
+      "refined_at": "2026-12-13T23:24:26+00:00",
+      "refined_by": "ai",
+      "apply_start": "2026-12-08",
+      "source_hash": "408e30fa3d921f47ce112f3dd4c80dab",
+      "apply_status": "",
+      "content_hash": "2517fdbc4c7ff9b227482b54d5d22b5b",
+      "generated_at": "2026-12-13T23:15:02+00:00",
+      "attachment_hash": "408e30fa3d921f47ce112f3dd4c80dab",
+      "attachment_chars": 5221,
+      "attachment_files": [
+        "2027 해외공동물류센터 사업 공고문.pdf"
+      ]
+    },
+    "content_hash": "2517fdbc4c7ff9b227482b54d5d22b5b",
+    "extra": {
+      "category_code": "수출",
+      "registered_at": "2026-12-11 10:44:45"
     }
   },
   {
@@ -39626,522 +40078,6 @@
     "extra": {
       "category_code": "기술",
       "registered_at": "2026-12-11 13:30:59"
-    }
-  },
-  {
-    "id": "bizinfo:PBLN_000000000128319",
-    "source": "bizinfo",
-    "source_id": "PBLN_000000000128319",
-    "name": "[대전] 대덕구 2026년 4분기 착한가격업소 신규 모집 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128319",
-    "category": "경영",
-    "subcategory": "디자인/상품화/사업화",
-    "region": "대전",
-    "provider": "대전광역시",
-    "agency": "기초자치단체",
-    "contact": "대덕구청 경제과 경제팀 042-608-6925",
-    "target": "중소기업",
-    "summary": "「행정안전부 착한가격업소 지정 및 관리 지침」,「대전광역시 대덕구 착한가격업소 지원에 관한 조례」에 따라 지역 내 물가안정에 기여해 온 업소를 착한가격업소로 지정하고자 다음과 같이 모집 공고합니다.\n착한가격메뉴가 대덕구 평균가격 이하인 관내 개인서비스 업소(외식업, 이·미용업, 세탁업 등)\n착한가격업소 표찰 제공, 행정안전부·구 홈페이지 등을 통한 업소 홍보, 물가안정 기여에 따른 인센티브(운영물품 또는 운영비) 지급 지원",
-    "apply_method": "방문 또는 이메일 접수\n접수처 : 대덕구청 별관 2층 경제과 소상공인지원팀\n이메일 : whdaud1008@korea.kr\n이메일 신청 시 접수확인 전화 필수(042-608-6925)",
-    "apply_start": "2026-12-04",
-    "apply_end": "2026-12-24",
-    "status": "open",
-    "views": 6630,
-    "hashtags": [
-      "경영",
-      "대전",
-      "착한가격메뉴",
-      "2026",
-      "대덕구",
-      "이용업",
-      "미용업",
-      "개인서비스업소"
-    ],
-    "attachments": [
-      {
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781969&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxOTY5IiwiZmlsZVNuIjoiMSJ9.COq2G4m1uQ4PQGtF1eLkoTvei-Y0nKB_ctRIJjaDRuo",
-        "name": "2026년 4분기 착한가격업소 신규 모집 공고문.hwpx"
-      }
-    ],
-    "updated_at": "2026-12-09T13:47:58+00:00",
-    "attachment_hash": "86d70baa12ac33eea67ee709b94f00ad",
-    "attachment_summary": "신청 2026-12-04 ~ 2026-12-24 18:00\n대상 대덕구 관내 개인서비스 업소(외식업, 이·미용업, 세탁업 등)\n혜택 착한가격업소 표찰, 행정안전부·구 홈페이지 홍보, 운영물품·운영비\n지정기준 점검표 40점 이상\n접수 대덕구청 별관 2층 방문 또는 이메일",
-    "limit_text": "",
-    "rate_text": "",
-    "exclusions": [
-      "최근 2년 이내 행정처분을 받은 업소(바가지요금은 1차 시정명령·경고도 포함)",
-      "지방세를 3회 이상 또는 100만원 이상 체납 중인 업소(신청일 기준)",
-      "영업 개시 후 6개월이 지나지 않은 업소",
-      "가맹사업자(프랜차이즈) 업소",
-      "옥외가격 표시제, 원산지 표시제 등 중앙·지자체 의무시책을 이행하지 않은 업소"
-    ],
-    "documents": [
-      "착한가격업소 지정 신청서 1부",
-      "사업자등록증 사본 1부",
-      "지방세완납증명서 1부",
-      "개인정보 수집·이용 동의서 1부",
-      "위생등급 결과서(해당 시) 1부"
-    ],
-    "pitfalls": [
-      "이메일로 내면 접수 확인 전화(042-608-6925)를 꼭 해야 해요. 확인하지 않으면 접수되지 않은 것으로 볼 수 있어요.",
-      "점심시간(12:00~13:00)과 공휴일은 방문 접수를 받지 않아요.",
-      "신청 뒤 12월 28일부터 1월 11일까지 현지실사가 있고, 지정 결과는 1월 18일에 나와요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000781969&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgxOTY5IiwiZmlsZVNuIjoiMSJ9.COq2G4m1uQ4PQGtF1eLkoTvei-Y0nKB_ctRIJjaDRuo",
-          "name": "2026년 4분기 착한가격업소 신규 모집 공고문.hwpx"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "지원한도",
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 4,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-15T23:17:32+00:00",
-        "attachment_chars": 2780
-      },
-      "targets": [
-        "착한가격메뉴가 대덕구 평균가격보다 싼 관내 개인서비스 업소(외식업, 이·미용업, 세탁업 등)",
-        "영업을 시작한 지 6개월이 지난 업소(공고일 기준)",
-        "옥외가격 표시제, 원산지 표시제 등 의무시책을 지키는 업소"
-      ],
-      "version": 1,
-      "evidence": [],
-      "headline": "대전 대덕구 착한가격업소 모집 — 표찰·홍보·운영물품 지원",
-      "pitfalls": [
-        "이메일로 내면 접수 확인 전화(042-608-6925)를 꼭 해야 해요. 확인하지 않으면 접수되지 않은 것으로 볼 수 있어요.",
-        "점심시간(12:00~13:00)과 공휴일은 방문 접수를 받지 않아요.",
-        "신청 뒤 12월 28일부터 1월 11일까지 현지실사가 있고, 지정 결과는 1월 18일에 나와요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "가. 착한가격업소 지정 신청서 1부 【붙임1】",
-            "나. 사업자등록증 사본 1부",
-            "다. 지방세완납증명서 1부",
-            "라. 개인정보 수집 및 이용 동의서 1부 【붙임2】"
-          ],
-          "title": "제출 서류"
-        }
-      ],
-      "apply_end": "2026-12-24",
-      "documents": [
-        "착한가격업소 지정 신청서 1부",
-        "사업자등록증 사본 1부",
-        "지방세완납증명서 1부",
-        "개인정보 수집·이용 동의서 1부",
-        "위생등급 결과서(해당 시) 1부"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "최근 2년 이내 행정처분을 받은 업소(바가지요금은 1차 시정명령·경고도 포함)",
-        "지방세를 3회 이상 또는 100만원 이상 체납 중인 업소(신청일 기준)",
-        "영업 개시 후 6개월이 지나지 않은 업소",
-        "가맹사업자(프랜차이즈) 업소",
-        "옥외가격 표시제, 원산지 표시제 등 중앙·지자체 의무시책을 이행하지 않은 업소"
-      ],
-      "limit_text": "",
-      "refined_at": "2026-12-15T23:17:32+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-12-04",
-      "source_hash": "86d70baa12ac33eea67ee709b94f00ad",
-      "apply_status": "",
-      "content_hash": "cc48a1beffacb147394d3f00653967f4",
-      "generated_at": "2026-12-15T16:02:32+00:00",
-      "attachment_hash": "86d70baa12ac33eea67ee709b94f00ad",
-      "attachment_chars": 2780,
-      "attachment_files": [
-        "2026년 4분기 착한가격업소 신규 모집 공고문.hwpx"
-      ]
-    },
-    "content_hash": "cc48a1beffacb147394d3f00653967f4",
-    "extra": {
-      "category_code": "경영",
-      "registered_at": "2026-12-09 13:14:31"
-    }
-  },
-  {
-    "id": "bizinfo:PBLN_000000000128328",
-    "source": "bizinfo",
-    "source_id": "PBLN_000000000128328",
-    "name": "2027년 상반기 우수 상용품 시범사용 제안제품 신청 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128328",
-    "category": "경영",
-    "subcategory": "디자인/상품화/사업화",
-    "region": "전국",
-    "provider": "국방부",
-    "agency": "한국조달연구원",
-    "contact": "한국조달연구원 02-6951-4385, 5057, 5172 / (신청접수 방법 문의) 02-796–8234 (내선 605, 606) / (제안서 작성 및 신청서류 문의) 물자분야 (내선 603), 장비 및 정보화 분야 (내선 604) / defense@kip.re.kr",
-    "target": "중소기업",
-    "summary": "국방부는 군수품의 품질 개선 및 전투준비태세 향상을 위해 군 도입이 필요하다고 판단되는 상용품을 소량 구매하여 일부 부대에서 시범사용하는 제도를 운영하고 있습니다. 시범사용을 통해 상용품의 군 운용적합성 등을 평가하고, 그 결과를 신규 군수품 채택 및 상용전환 결정 등에 활용함으로써 국방규격품의 상용전환과 민간 우수제품의 군 도입을 확대하고자 합니다. 이에 「2027년 상반기 우수 상용품 시범사용 제안제품 신청」을 다음과 같이 공고하오니 많은 관심과 참여를 바랍니다.\n군수예산으로 조달 중이거나 조달 가능한 물자·장비류 관련 업체\n신청대상 품목 : 전투지원장비, 전투지원물자 등(일반·특수차량, 전원·동력장치, 피복·장구류, 특수피복류 등)\n우수 상용품 시범사용제도 참여제품, 대면평가 통과제품, 최종 적합제품 지원\n우수 상용품 시범사용제도 참여제품 : 시험비용 할인, 해외 인증 및 실증지원사업, 기술 컨설팅 지원\n대면평가 통과제품 : 제품설명 및 홍보 기회 제공(참가비 무료)\n최종 적합제품 : 국방장관 명의 지정서 수여, 조달청 ‘국방상용물자 전용몰’ 등록지원, 조달청 벤처나라 추천 등",
-    "apply_method": "온라인 접수 (한국조달연구원)",
-    "apply_start": "2026-12-07",
-    "apply_end": "2027-01-22",
-    "status": "open",
-    "views": 6760,
-    "hashtags": [
-      "경영",
-      "전투지원물자",
-      "전투지원장비",
-      "장구류",
-      "피복",
-      "특수차량",
-      "전용몰",
-      "국방장관"
-    ],
-    "attachments": [
-      {
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782054&fileSn=2&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMDU0IiwiZmlsZVNuIjoiMiJ9.t53opEvjCONcg63oHzkEhwswbFXXaIweJDF0yhGCk2k",
-        "name": "국방부 공고 2026-552호 2027년 상반기 우수 상용품 시범사용 제안품목 신청접수 공고문+.pdf"
-      }
-    ],
-    "updated_at": "2026-12-10T14:20:06+00:00",
-    "attachment_hash": "6be2bdb03766fc88be6994564a61185d",
-    "attachment_summary": "신청 공고일 ~ 2027-01-22 15:00 (한국조달연구원 홈페이지)\n대상 군수예산으로 조달하는 상용품을 만드는 기업\n방식 소량 구매해 부대에서 시범사용한 뒤 군수품 채택 검토\n품목 전투지원장비·물자, 각 군 수요자 제안 품목 등\n문의 02-6951-4385",
-    "limit_text": "",
-    "rate_text": "",
-    "exclusions": [
-      "방위력개선비로 조달하는 무기체계",
-      "부정당업자 제재 중이거나 입찰참가자격이 제한된 기업의 제품",
-      "덧붙임 2에 적힌 대상품목",
-      "대면평가에서 D급을 받았거나, 같은 제품으로 2회 이상 C등급 이하 평가를 받은 제품"
-    ],
-    "documents": [
-      "우수상용품 시범사용품목 신청서",
-      "제품 설명서",
-      "서약서",
-      "제품규격서",
-      "사업자등록증 사본(6개월 이내 발행)",
-      "공장등록증 또는 직접생산증명서(6개월 이내)",
-      "공공기관 제출용 신용평가등급 확인서",
-      "경쟁입찰 참가자격 등록증(3개월 이내)",
-      "신청자격 자가진단 체크리스트",
-      "신청제품 전산정보",
-      "기술·품질 평가 증빙자료(특허, 시험성적서 등)",
-      "법정규제 인증서와 가점 증빙(해당 시)"
-    ],
-    "pitfalls": [
-      "접수는 2027년 1월 22일 15시까지 한국조달연구원 홈페이지에서만 받아요. 서류심사 결과는 2월 말, 대면평가는 3월 말, 시범사용 품목 결정은 6~7월이에요.",
-      "선정돼도 군 소요가 없으면 구매로 이어지지 않아요. 제품 가격이 2천만원 이상이면 12개월 임차 제안을 신청서에 적어야 우선 채택될 수 있어요.",
-      "서류심사와 대면평가를 통과해야 제품설명회 참가 자격이 생겨요. 대면평가 B등급 이상이어야 현장실사로 넘어가요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782054&fileSn=2&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMDU0IiwiZmlsZVNuIjoiMiJ9.t53opEvjCONcg63oHzkEhwswbFXXaIweJDF0yhGCk2k",
-          "name": "국방부 공고 2026-552호 2027년 상반기 우수 상용품 시범사용 제안품목 신청접수 공고문+.pdf"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "지원한도",
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 4,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-15T23:17:42+00:00",
-        "attachment_chars": 75840
-      },
-      "targets": [
-        "군수예산으로 조달 중이거나 조달할 수 있는 상용품을 만드는 기업",
-        "전투지원장비(차량, 전원·동력, 감시·정비·통신장비 등), 전투지원물자(피복·장구, 전기·전자, 근무지원물자 등) 제조기업",
-        "각 군이 시범사용을 희망해 공고한 수요자 제안 품목(덧붙임 1)을 만드는 기업"
-      ],
-      "version": 1,
-      "evidence": [],
-      "headline": "국방부 우수 상용품 시범사용 — 2027년 상반기 제안제품 신청",
-      "pitfalls": [
-        "접수는 2027년 1월 22일 15시까지 한국조달연구원 홈페이지에서만 받아요. 서류심사 결과는 2월 말, 대면평가는 3월 말, 시범사용 품목 결정은 6~7월이에요.",
-        "선정돼도 군 소요가 없으면 구매로 이어지지 않아요. 제품 가격이 2천만원 이상이면 12개월 임차 제안을 신청서에 적어야 우선 채택될 수 있어요.",
-        "서류심사와 대면평가를 통과해야 제품설명회 참가 자격이 생겨요. 대면평가 B등급 이상이어야 현장실사로 넘어가요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "ㅇ 군 도입이 필요하다고 판단되는 상용품에 대해 선(先) 사용, 후(後) 결정 방식의 시범사용을 추진함으로써 장병 만족도가 높은 민간 우수 기술을 적용한 제품을 적기에 도입하고 군수품의 품질개선을…",
-            "관련근거",
-            "◾ 「국방전력발전업무 훈령」 제3절 전력지원체계 획득방안 결정 제121조(획득업무 일반지침)",
-            "◾ 「군수품 상용화 업무 훈령」 제3장 상용품 시범사용 및 운용적합성 평가"
-          ],
-          "title": "사업 개요"
-        },
-        {
-          "lines": [
-            "신청가능 대상 품목",
-            "① 전투지원장비 : 일반‧특수차량, 전원‧동력장치, 감시지원장비(탐지, 측정 등), 정비장비, 일반장비, 통신전자장비, 근무지원장비(소방장비, 세탁·세척장비, 냉·난방장비, 물자취급장비, 제설/연…",
-            "등), 각종 장비 수리부속류 등",
-            "② 전투지원물자 : 피복/장구류, 특수피복류, 화학물자류, 유류, 특수섬유물자(천막, 낙하산"
-          ],
-          "title": "신청 자격"
-        },
-        {
-          "lines": [
-            "① 방위력개선비로 조달하는 무기체계는 제외",
-            "* 제안기업은 제품의 단독 적용 가능 여부, 성능 개선 범위 및 한계, 추가 장비·예산 소요 가능성을 제안 단계에서 명확히 제시하여야 하며, 제안 내용과 실제 시범사용 조건이 상이한 경우 시범사용…",
-            "② 부정당업자 제재 기업이 신청한 제품",
-            "* 접수마감일 기준 부정당업자 제재 중이거나 관계 법령에 따른 입찰참가자격 제한을 받고 있는 기업은 신청 불가"
-          ],
-          "title": "제외 대상"
-        },
-        {
-          "lines": [
-            "1. 우수상용품 시범사용품목 신청서_(기업명) 별지 제1호",
-            "2. 제품 설명서_(기업명) 별지 제2호",
-            "3. 서약서_(기업명) 별지 제3호",
-            "4. 제품규격서_(기업명) 별지 제4호"
-          ],
-          "title": "제출 서류"
-        },
-        {
-          "lines": [
-            "ㅇ 서류심사 결과 통보 : ‘27. 2월 말",
-            "※ 신청기업 개별통보와 국방부 홈페이지 게시 예정",
-            "ㅇ 대면평가 : ‘27. 3월 말 (서류심사 통과제품에 한함)",
-            "ㅇ 현장실사 : ‘27. 4 ~ 5월 (대면평가 통과제품에 한함)"
-          ],
-          "title": "추진 일정"
-        }
-      ],
-      "apply_end": "2027-01-22",
-      "documents": [
-        "우수상용품 시범사용품목 신청서",
-        "제품 설명서",
-        "서약서",
-        "제품규격서",
-        "사업자등록증 사본(6개월 이내 발행)",
-        "공장등록증 또는 직접생산증명서(6개월 이내)",
-        "공공기관 제출용 신용평가등급 확인서",
-        "경쟁입찰 참가자격 등록증(3개월 이내)",
-        "신청자격 자가진단 체크리스트",
-        "신청제품 전산정보",
-        "기술·품질 평가 증빙자료(특허, 시험성적서 등)",
-        "법정규제 인증서와 가점 증빙(해당 시)"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "방위력개선비로 조달하는 무기체계",
-        "부정당업자 제재 중이거나 입찰참가자격이 제한된 기업의 제품",
-        "덧붙임 2에 적힌 대상품목",
-        "대면평가에서 D급을 받았거나, 같은 제품으로 2회 이상 C등급 이하 평가를 받은 제품"
-      ],
-      "limit_text": "",
-      "refined_at": "2026-12-15T23:17:42+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-12-07",
-      "source_hash": "6be2bdb03766fc88be6994564a61185d",
-      "apply_status": "",
-      "content_hash": "ad7c70bc45f44414bbcbd36f17acf083",
-      "generated_at": "2026-12-15T16:02:33+00:00",
-      "attachment_hash": "6be2bdb03766fc88be6994564a61185d",
-      "attachment_chars": 8001,
-      "attachment_files": [
-        "국방부 공고 2026-552호 2027년 상반기 우수 상용품 시범사용 제안품목 신청접수 공고문+.pdf"
-      ]
-    },
-    "content_hash": "ad7c70bc45f44414bbcbd36f17acf083",
-    "extra": {
-      "category_code": "경영",
-      "registered_at": "2026-12-10 09:58:46"
-    }
-  },
-  {
-    "id": "bizinfo:PBLN_000000000128338",
-    "source": "bizinfo",
-    "source_id": "PBLN_000000000128338",
-    "name": "[경남] 2026년 5차 뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업 지원대상기업 모집 공고",
-    "url": "https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128338",
-    "category": "기술",
-    "subcategory": "기술사업화/이전/지도",
-    "region": "경남",
-    "provider": "경상남도",
-    "agency": "경남테크노파크",
-    "contact": "경남테크노파크 055-272-0817, 0831 / phj84@gntp.or.kr, yseongcheol8123@gntp.or.kr",
-    "target": "중소기업",
-    "summary": "첨단 로봇기술 융합을 통한 뿌리산업 경쟁력 제고를 위해 경남테크노파크에서 수행 중인 “뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업”을 다음과 같이 모집 공고하오니, 많은 참여바랍니다.\n공정연구 지원 및 로봇보급 지원 수요 기업 기준 뿌리 업종 경남 김해시·사천시 소재 중소기업\n(수요기업) 경남지역소재 중소기업으로 제조로봇기술을 적용하여 생산공정을 자동화하고자 희망하는 뿌리업종 기업\n(공급기업) 경남지역소재 중소기업으로 로봇 및 자동화 전문기업\n반드시 수요기업과 공급기업이 컨소시엄을 구성하여 참여\n뿌리기업 맞춤형 로봇보급 지원\n뿌리산업분야 제조산업에 생산공정을 개선하기 위하여 로봇기반 자동화 솔루션 설치 지원",
-    "apply_method": "온라인 접수(경남테크노파크)\n모든 서류는 담당자 이메일로 파일 우선 제출",
-    "apply_start": "2026-12-10",
-    "apply_end": "2026-12-28",
-    "status": "open",
-    "views": 6887,
-    "hashtags": [
-      "기술",
-      "경남",
-      "제조생산시스템개발",
-      "시스템시제작",
-      "실증보급",
-      "2026",
-      "자동화시스템",
-      "로봇보급"
-    ],
-    "attachments": [
-      {
-        "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782080&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMDgwIiwiZmlsZVNuIjoiMSJ9.CX0xs4eBbe9rMBU9uXg9iJiHZUQ4aO9dCrmSy-nlUGE",
-        "name": "1. 2026년도 뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업 5차 모집 수정 공고_최종.pdf"
-      }
-    ],
-    "updated_at": "2026-12-10T14:20:06+00:00",
-    "attachment_hash": "93ba65eb654fcd50c3ec1bb9b68aba90",
-    "attachment_summary": "신청 2026-12-10 ~ 2026-12-28 16:00 (경남TP 홈페이지 전산등록)\n대상 경남 뿌리업종 중소기업 — 수요기업+공급기업 컨소시엄\n지원 김해 지원금 최대 80,000천원, 사천 최대 90,000천원/건\n민간부담금 지원금의 20% 이상\n규모 2건(김해 1, 사천 1)",
-    "limit_text": "건당 최대 8,000만원(김해)·9,000만원(사천)",
-    "rate_text": "",
-    "exclusions": [
-      "로봇과 관련 없는 제품·서비스이거나, 그 제품으로 R&D 과제를 수행 중인 경우",
-      "부도, 국세·지방세 체납처분, 신용정보기관 채무불이행자 등록 기업",
-      "파산·회생·개인회생 절차 개시를 신청한 기업",
-      "사업개시 3년 이상이고 최근 2개 회계연도 부채비율 500% 이상이거나 유동비율 50% 이하인 기업(신용등급 BBB 이상 등은 예외)"
-    ],
-    "documents": [
-      "제출서류 자체확인목록 1부",
-      "로봇보급 지원신청서와 자체공정연구 결과보고서",
-      "신청자격 적정성 확인서",
-      "기지원과제 중복성 검토 확인서",
-      "수행기업 대표 참여의사 확약서",
-      "개인정보 이용 동의 및 청렴서약서",
-      "현금 출자 확약서",
-      "로봇 보급 단가 산출서",
-      "법인인감증명서",
-      "사업자등록증·공장등록증 사본",
-      "최근 2년 재무제표 사본",
-      "4대보험 사업장 가입자 명부"
-    ],
-    "pitfalls": [
-      "민간부담금이 지원금의 20%예요. 김해는 16,000천원, 사천은 18,000천원 이상을 현금으로 부담해야 해요.",
-      "전산등록이 12월 28일 16시에 마감되고 마감일에는 접속이 몰려요. 외부기관 발급 서류는 제출일 1개월 이내 것이어야 해요.",
-      "공고문에 사천시 지원 건수가 1건과 2건으로 다르게 적혀 있어요. 신청 전 경남TP(055-272-0817)에 확인하는 게 안전해요."
-    ],
-    "guide": {
-      "forms": [
-        {
-          "url": "https://www.bizinfo.go.kr/cmm/fms/getImageFile.do?atchFileId=FILE_000000000782080&fileSn=1&downloadToken=eyJhbGciOiJIUzI1NiJ9.eyJwdXJwb3NlIjoiZmlsZV9kb3dubG9hZCIsImlhdCI6MTc5NzM1MDQwNywiYXRjaEZpbGVJZCI6IkZJTEVfMDAwMDAwMDAwNzgyMDgwIiwiZmlsZVNuIjoiMSJ9.CX0xs4eBbe9rMBU9uXg9iJiHZUQ4aO9dCrmSy-nlUGE",
-          "name": "1. 2026년도 뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업 5차 모집 수정 공고_최종.pdf"
-        }
-      ],
-      "source": "attachment",
-      "missing": [
-        "금리"
-      ],
-      "quality": {
-        "ok": true,
-        "filled": 5,
-        "version": 1,
-        "problems": [],
-        "checked_at": "2026-12-15T23:17:34+00:00",
-        "attachment_chars": 5368
-      },
-      "targets": [
-        "경남에 있는 뿌리업종 중소기업(뿌리기업확인서 보유, 또는 공장등록증 앞 4~5자리가 일치하면 인정)",
-        "제조로봇으로 생산공정을 자동화하려는 수요기업",
-        "로봇·자동화 전문 공급기업과 컨소시엄을 꾸려 수요기업이 주관기업으로 신청"
-      ],
-      "version": 1,
-      "evidence": [
-        "- 김해시(1건 지원): 지원금 최대 80,000천원/건, 민간부담금 16,000천원 이상"
-      ],
-      "headline": "경남 뿌리기업 제조로봇 5차 — 김해 8,000만원·사천 9,000만원",
-      "pitfalls": [
-        "민간부담금이 지원금의 20%예요. 김해는 16,000천원, 사천은 18,000천원 이상을 현금으로 부담해야 해요.",
-        "전산등록이 12월 28일 16시에 마감되고 마감일에는 접속이 몰려요. 외부기관 발급 서류는 제출일 1개월 이내 것이어야 해요.",
-        "공고문에 사천시 지원 건수가 1건과 2건으로 다르게 적혀 있어요. 신청 전 경남TP(055-272-0817)에 확인하는 게 안전해요."
-      ],
-      "sections": [
-        {
-          "lines": [
-            "- 공정연구 지원 및 로봇보급 지원 수요 기업 기준 뿌리 업종 기업",
-            "* 뿌리기업확인서 보유 기업",
-            "* 공장등록증의 앞의 4자리 또는 5자리까지 일치(뿌리기업확인서가 없어도 가능)",
-            "* 국가뿌리산업진흥센터(KPIC) ‘정보안내’ → ‘뿌리산업의 범위’에 해당필요"
-          ],
-          "title": "신청 자격"
-        },
-        {
-          "lines": [
-            "- (수요기업) 경남지역소재 중소기업으로 제조로봇기술을 적용하여 생산공정을 자동화 하고자 희망하는 뿌리업종 기업",
-            "- (공급기업) 경남지역소재 중소기업으로 로봇 및 자동화 전문기업",
-            "* 수요기업이 주관기업으로 공급기업과 함께 실증보급지원 신청"
-          ],
-          "title": "신청 자격"
-        },
-        {
-          "lines": [
-            "- 김해시(1건 지원): 지원금 최대 80,000천원/건, 민간부담금 16,000천원 이상",
-            "- 사천시(1건 지원): 지원금 최대 90,000천원/건, 민간부담금 18,000천원 이상",
-            "※ 평가에 따라 지원기업 수 및 예산 조정될 수 있음",
-            "○ 지원절차 및 방법"
-          ],
-          "title": "지원 내용"
-        },
-        {
-          "lines": [
-            "○ 대상제품 및 서비스가 로봇과 관련이 없거나, 해당 제품으로 R&D과제를 수행 중인",
-            "과제",
-            "○ 과제신청자가 신청자격에 맞지 않거나, 신청과제의 내용이 사업의 기본목적, 특성, 공고내용에 적합하지 않은 경우",
-            "○ 아래 내용 중 하나에 해당하는 기업"
-          ],
-          "title": "제외 대상"
-        },
-        {
-          "lines": [
-            "○ 경남테크노파크 홈페이지에 전산등록",
-            "○ 전산등록: 2026년 12월 10일 ~ 12월 28일 16:00까지",
-            "- 등 록 처: 경남테크노파크 홈페이지(www.gntp.or.kr > 지원사업신청)",
-            "* 전산등록 전 회원가입 필요"
-          ],
-          "title": "문의처"
-        }
-      ],
-      "apply_end": "2026-12-28",
-      "documents": [
-        "제출서류 자체확인목록 1부",
-        "로봇보급 지원신청서와 자체공정연구 결과보고서",
-        "신청자격 적정성 확인서",
-        "기지원과제 중복성 검토 확인서",
-        "수행기업 대표 참여의사 확약서",
-        "개인정보 이용 동의 및 청렴서약서",
-        "현금 출자 확약서",
-        "로봇 보급 단가 산출서",
-        "법인인감증명서",
-        "사업자등록증·공장등록증 사본",
-        "최근 2년 재무제표 사본",
-        "4대보험 사업장 가입자 명부"
-      ],
-      "rate_text": "",
-      "apply_note": "",
-      "exclusions": [
-        "로봇과 관련 없는 제품·서비스이거나, 그 제품으로 R&D 과제를 수행 중인 경우",
-        "부도, 국세·지방세 체납처분, 신용정보기관 채무불이행자 등록 기업",
-        "파산·회생·개인회생 절차 개시를 신청한 기업",
-        "사업개시 3년 이상이고 최근 2개 회계연도 부채비율 500% 이상이거나 유동비율 50% 이하인 기업(신용등급 BBB 이상 등은 예외)"
-      ],
-      "limit_text": "건당 최대 8,000만원(김해)·9,000만원(사천)",
-      "refined_at": "2026-12-15T23:17:34+00:00",
-      "refined_by": "ai",
-      "apply_start": "2026-12-10",
-      "source_hash": "93ba65eb654fcd50c3ec1bb9b68aba90",
-      "apply_status": "",
-      "content_hash": "c9bf60219cb9f8bad330ecf32580323c",
-      "generated_at": "2026-12-15T16:02:32+00:00",
-      "attachment_hash": "93ba65eb654fcd50c3ec1bb9b68aba90",
-      "attachment_chars": 5368,
-      "attachment_files": [
-        "1. 2026년도 뿌리기업 맞춤형 제조로봇 공정연구 및 보급사업 5차 모집 수정 공고_최종.pdf"
-      ]
-    },
-    "content_hash": "c9bf60219cb9f8bad330ecf32580323c",
-    "extra": {
-      "category_code": "기술",
-      "registered_at": "2026-12-10 13:12:15"
     }
   },
   {
