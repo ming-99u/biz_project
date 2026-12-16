@@ -48,10 +48,35 @@ export function plainTextForLlms(s: string | null | undefined): string {
     .trim();
 }
 
-/** 메타 설명용 — 평문화 후 길이 제한 */
+/**
+ * 메타 설명용 — 평문화 후 길이 제한.
+ *
+ * 2026-12-16: 전에는 `max` 글자에서 그냥 잘라 `…` 를 붙였다. 그래서 검색 결과 스니펫이
+ * "…그 결과를 신규 군수품 채택 및 상용전환 결정 …" 처럼 **문장 중간에서** 끊겼다(128328·128368).
+ * 지금은 문장 끝(`. ! ? 。`)에서 먼저 자르고, 그 자리가 절반보다 뒤면 거기서 문장을 끝낸다(말줄임표 없음).
+ * 문장 끝이 없으면 마지막 띄어쓰기에서 자르고 `…` 를 붙인다 — 어절 중간에서 끊기지 않게.
+ */
 export function metaDescription(s: string | null | undefined, max = 150): string {
   const t = plainTextForLlms(s);
-  return t.length > max ? t.slice(0, max - 1) + "…" : t;
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  let cut = -1;
+  // 뒷쪽부터 문장 끝을 찾는다 — 소수점(1.5%p)의 마침표는 문장 끝이 아니다
+  for (let index = head.length - 1; index >= 0; index -= 1) {
+    const char = head[index];
+    if (char === "!" || char === "?" || char === "。") {
+      cut = index + 1;
+      break;
+    }
+    if (char === "." && !/[\d]/.test(head[index + 1] ?? "")) {
+      cut = index + 1;
+      break;
+    }
+  }
+  if (cut >= Math.floor(max / 2)) return head.slice(0, cut).trim();
+  const space = head.lastIndexOf(" ");
+  const body = space > 0 ? head.slice(0, space) : head.slice(0, Math.max(0, max - 1));
+  return `${body.trimEnd()}…`;
 }
 
 /** 방침·약관 시행일 — 내용을 바꾸면 함께 고친다 */

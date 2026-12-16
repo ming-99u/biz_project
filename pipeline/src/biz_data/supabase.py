@@ -192,7 +192,7 @@ class Supabase:
 
     # ── AI 2차 가공(ai_refine) ────────────────────────────
     STATE_SELECT = (
-        "id,status,views,apply_end,content_hash,attachment_hash,"
+        "id,status,views,apply_end,content_hash,attachment_hash,deleted_at,"
         "refined_by:guide->>refined_by,ai_content_hash:guide->>content_hash,ai_attachment_hash:guide->>attachment_hash,"
         # AI 가 읽은 전문의 지문 · 첨부가 있는 글인지(첫 첨부의 이름 — 큰 칸을 읽지 않고 안다)
         "ai_source_hash:guide->>source_hash,attachment:attachments->0->>name"

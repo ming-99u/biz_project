@@ -46,7 +46,8 @@ for (const rel of ["components/OpenHub.tsx", "components/ProgramsBrowser.tsx"]) 
   assert.ok(source.includes("needsCheck"), `${rel}: 확인 필요 값을 받는다`);
   assert.ok(source.includes("확인 필요"), `${rel}: 확인 필요 배지를 그린다`);
 }
-for (const rel of ["app/open/page.tsx", "app/programs/page.tsx"]) {
+// 2026-12-16: `/programs` 는 카드 목록을 lib/program-list.ts 에서 만든다(요청마다 DB 를 읽지 않게)
+for (const rel of ["app/open/page.tsx", "lib/program-list.ts"]) {
   assert.ok(read(rel).includes("needsCheck: needsNoticeCheck(program)"), `${rel}: 확인 필요를 실어 보낸다`);
 }
 

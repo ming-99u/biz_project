@@ -167,3 +167,43 @@ OpenNext 의 R2 ISR 캐시 키에는 buildId 가 들어가지만, 복지모아�
 
 되돌리려면 `wrangler.jsonc` 의 `main` 을 `.open-next/worker.js` 로 되돌리고 `worker.ts` 를 지운다
 (헤더만 남겨도 Cloudflare Cache Rule 을 켜면 콘텐츠는 캐시된다).
+
+## 2026-12-16 — 캐시가 빈 요청이 CPU 를 넘기지 않게 (목록 500 → 정상)
+
+12-16 아침 점검이 잡은 것: 배포 직후 `/programs` 가 **500**, `/api/programs`·`/llms.txt` 가 **503/500**,
+상세는 간헐 **503**. 배포 로그에는 `incremental-cache … put: …(10001)`(R2 쓰기 내부 오류, 재시도)과
+`A DurableObjectNamespace … no such Durable Object class is exported` 경고가 남아 있었다.
+그래서 R2 캐시가 빈 요청은 Worker 가 그 자리에서 다시 그리는데, **그 한 번이 10ms 를 크게 넘겼다.**
+
+무엇이 그렇게 무거웠나 (실측, node 22 · 같은 스냅샷 337행)
+
+| 하는 일 | 전 | 지금 |
+| --- | --- | --- |
+| `getPrograms()` — Supabase 조회 + 337행 다듬기(글꼴 깨짐·반복 문구) | **63ms** | 시작할 때 1회(약 40ms) |
+| 브라우저로 넘기는 카드 | 202장 · **306KB**(HTML 569KB) | 첫 20장 · **33KB**(HTML 97KB) |
+| 요청 때 하는 일 | 위 전부 | 자르기 + 날짜로 마감 세기 **0.2ms** |
+
+바꾼 것
+
+1. `web/lib/program-list.ts` — 목록·API·llms.txt 가 쓰는 카드 목록(`CARD_ITEMS`)을 **모듈이 처음 로드될 때
+   한 번** 만든다(스냅샷 `data/programs.json` 기준). 요청 때는 `firstPage()` 로 자르고 `listCounts()` 로
+   마감만 센다. 상세의 유사 공고도 같은 목록(`RELATED_POOL`)에서 고른다 — 상세가 그릴 때마다 63ms 를
+   쓰던 자리다.
+2. `/programs` — 서버는 **마감되지 않은 첫 20장**만 그리고(색인 링크 유지), 나머지는 화면이 붙은 뒤
+   `/api/programs` 에서 100건씩 받아 이어 붙인다(`ProgramsBrowser`). 첫 20장은 화면이 거르는 것과
+   같은 규칙으로 고른다 — 마감임박순 앞쪽은 이미 마감된 글이라, 그냥 앞에서 자르면 첫 화면이 빈다.
+3. `/api/programs` — `getPrograms()` 대신 미리 만든 목록에서 잘라 낸다(`apiItems`). `offset` 은 **응답에
+   들어가는 목록**(기본=신청 가능한 공고)의 순번이다. 응답에 화면이 카드로 그릴 값(`summary`·`blurb`·
+   `views`·`hashtags`·`hasDocuments`·`limitRaw`)을 더했다(기존 필드는 그대로).
+4. `/llms.txt` — 공고마다 붙이던 원문 요약 160자를 뺐다(124KB → **52KB**). 상위 30건에 이름·마감·한도·
+   지역·분야를, 나머지는 이름·기간만 적는다. 주소·구역 구조는 그대로다.
+5. `worker.ts` — **RSC·prefetch 요청은 캐시하지 않는다**(전에는 `?_rsc=` 프리페치가 캐시된 HTML 을 받아
+   콘솔 오류가 났다). 캐시 키는 `CF_VERSION_METADATA.id`(배포 판)로 잡고, `DOQueueHandler` 를
+   엔트리포인트에서 **직접** 내보낸다(복지모아 `edge-cache.mjs` 와 같은 모양).
+
+데이터 최신성: 목록 화면·API 는 이제 **저장소 스냅샷**을 읽는다. 스냅샷은 수집(`collect.yml`)과 AI 반영
+(`ai-apply.yml`) 뒤 `ai-snapshot` 이 DB 기준으로 맞추고, 반영이 있으면 곧바로 재배포하므로 배포 시점에는
+DB 와 같다. DB 만 손으로 고친 값은 다음 수집·반영 전까지 화면에 나가지 않는다(상세는 지금도 DB 를 읽는다).
+
+되돌리려면 `app/programs/page.tsx` 가 `getPrograms()` 를 다시 부르고 `ProgramsBrowser` 가 카드 전체를
+받게 하면 된다 — 다만 캐시가 빈 요청에서 63ms 를 다시 쓰므로 같은 500/503 이 돌아온다.

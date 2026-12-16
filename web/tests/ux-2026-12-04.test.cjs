@@ -60,6 +60,6 @@ assert.match(css, /\.mobile-nav a > svg/, "하단 메뉴 SVG 크기");
 // ── 5) 건수 ───────────────────────────────────────────────────
 const programsPage = read("app/programs/page.tsx");
 assert.match(programsPage, /마감된 \{expired\}건을 빼고 \{live\}건/, "전체·마감·표시 건수를 함께 적는다");
-assert.match(browser, /마감 \$\{expiredCount\}건 제외/, "목록에서도 왜 전체와 다른지 밝힌다");
+assert.match(browser, /마감 \$\{expired\}건 제외/, "목록에서도 왜 전체와 다른지 밝힌다");
 
 console.log("ux-2026-12-04: ok");

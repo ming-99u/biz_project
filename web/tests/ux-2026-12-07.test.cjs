@@ -53,7 +53,7 @@ const nextConfig = read("next.config.js");
 assert.match(nextConfig, /source: "\/latest"/, "/latest 리다이렉트");
 assert.match(nextConfig, /destination: "\/programs"/);
 assert.match(nextConfig, /statusCode: 301/, "301(영구 이동)");
-assert.match(detail, /metaDescription\(program\.summary/, "meta description 은 줄바꿈·마크다운을 걷어낸다");
+assert.match(detail, /metaDescription\(firstUsableText/, "meta description 은 줄바꿈·마크다운을 걷어낸다");
 
 const site = load("site");
 assert.ok(!site.metaDescription("첫 줄입니다.\n둘째 줄입니다.", 150).includes("\n"), "개행이 남지 않는다");

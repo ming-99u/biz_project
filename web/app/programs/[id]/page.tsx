@@ -15,6 +15,7 @@ import {
   kstDate,
 } from "@/lib/programs";
 import { formsOf, downloadPath, attachmentLabel } from "@/lib/forms";
+import { isExtendedNotice } from "@/lib/program-filter";
 import AdGate from "@/components/AdGate";
 import { DeadlineBadge, DeadlineFact, ExpiredNotice } from "@/components/Deadline";
 import RepayPreviewCard from "@/components/RepayPreviewCard";
@@ -37,6 +38,9 @@ import { amountFact, rateFact } from "@/lib/fact-labels";
 import { SITE_URL, metaDescription } from "@/lib/site";
 import { FUNDS_CHECKED } from "@/lib/site";
 import { SITE_NAME } from "@/lib/site";
+// 유사 공고 후보는 시작할 때 한 번 만든 목록에서 고른다 — 상세를 그릴 때마다 DB 337행을 다시
+// 읽고 다듬던 자리(실측 63ms)가 캐시가 빈 순간 503(1102) 이 되던 원인이었다(2026-12-16).
+import { RELATED_POOL } from "@/lib/program-list";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -87,9 +91,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { id } = await params;
   const program = await getProgram(decodeURIComponent(id));
   if (!program) return { title: "공고를 찾을 수 없습니다" };
-  // 줄바꿈·마크다운 기호를 걷어내고 150자에서 자른다 — 검색 결과에 `…사업입니다.\n구미시 내 본사` 처럼
-  // 개행이 섞여 나오던 자리(2026-12-07 4개 사이트 통합 점검)
-  const description = metaDescription(program.summary || program.target || program.name, 150);
+  /**
+   * 메타 설명 = 한 줄 해설(없으면 요약) + **한도·마감**.
+   *
+   * 2026-12-16: 전에는 원문 요약을 150자에서 그냥 잘라 `…`를 붙였다. 그래서 검색 결과 스니펫이
+   * "…그 결과를 신규 군수품 채택 및 상용전환 결정 …" 처럼 문장 중간에서 끊기고, 정작 사람이
+   * 찾는 **얼마까지·언제까지**가 잘려 나갔다(128328·128368). 지금은 한도·마감을 먼저 자리로 잡고
+   * 남는 글자만 해설로 채운다.
+   */
+  const guide = guideOf(program);
+  const amount = limitAmount(filled(guide?.limit_text, program.limit_text));
+  const facts = [
+    amount ? `지원 한도 ${amount.text}` : "",
+    program.apply_end ? `${program.apply_end} 마감` : "",
+  ].filter(Boolean).join(" · ");
+  const room = Math.max(60, 150 - facts.length - 3);
+  const lead = metaDescription(firstUsableText(guide?.headline, guide?.attachment_summary, program.summary, program.target), room);
+  const description = metaDescription([lead, facts].filter(Boolean).join(" · "), 150);
   return {
     title: program.name,
     description,
@@ -148,6 +166,16 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const applicationForms = formEntries.filter(({ form }) => attachmentLabel(form.name) === "서식");
   const noticeFiles = formEntries.filter(({ form }) => attachmentLabel(form.name) === "공고문");
   const primaryFile = applicationForms[0] ?? noticeFiles[0];
+  /**
+   * 공고문이 "별지 1~5호" 처럼 **서식을 본문에 붙여 둔** 공고인가 (2026-12-16).
+   *
+   * 128328(국방부)·128184(하동군)은 첨부된 공고문 PDF 안에 별지 서식이 들어 있는데,
+   * 서식 파일을 따로 첨부하지 않았다는 이유로 화면이 "서식이 따로 없는 공고예요"라고 단정했다.
+   * 사실과 다른 안내라, 첨부 본문·해설에 별지·붙임 서식 언급이 있으면 그 사실을 먼저 알린다.
+   */
+  const annexForms = /별지\s*제?\s*\d|별지\s*서식|붙임\s*\d*\s*(?:서식|양식)|서식\s*제?\s*\d\s*호/.test(
+    `${program.attachment_text ?? ""} ${guide?.guide_text ?? ""} ${guide?.attachment_summary ?? ""}`,
+  );
   /** 첨부 목록 중 서식 카드에 이미 나온 파일 — 같은 PDF 를 두 번 나열하지 않는다(모바일 중복) */
   const formUrls = new Set(forms.map((form) => form.url));
   const otherAttachments = list(program.attachments).filter((file) => !formUrls.has(file.url));
@@ -216,6 +244,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const keyHeading = summaryBased ? "공고에서 뽑은 핵심" : "공고문에서 뽑은 핵심";
   const keyNote = summaryBased ? "공고 요약으로 정리" : "첨부 공고문 자동 정리";
   const hasDocuments = list(guide?.documents).length > 0;
+  /** 기간을 연장한 공고 — 시작일이 몇 달 전으로 보이는 이유를 화면에서도 설명한다(2026-12-16) */
+  const extended = isExtendedNotice(program.name);
   // 첨부 목록의 링크도 전용 다운로드 페이지를 거치게 한다 — 기업마당 파일 주소로 바로 내보내지 않는다(2026-12-02)
   const formIndexOfUrl = new Map(forms.map((form, index) => [form.url, index]));
   const quotes = excerpt(program, 4);
@@ -248,7 +278,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   });
   const faqLd = faqJsonLd(faqItems);
   // 유사 공고 — 4개 사이트 공통 점수제(lib/related.ts): 같은 지역·분야·낱말, 마감임박 가점. 최소 3건 보장
-  const related = pickRelated(await getPrograms().catch(() => []), {
+  const related = pickRelated(RELATED_POOL, {
     category: program.category,
     region: program.region,
     keywords: [program.subcategory, program.category, ...list(program.hashtags)].filter(Boolean) as string[],
@@ -419,6 +449,12 @@ export default async function ProgramDetailPage({ params }: PageProps) {
                 이 공고는 지원 금액과 신청 기간을 첨부 공고문에서 확인해야 합니다. 아래 공고문 원문·서식에서 직접 확인하세요.
               </p>
             ) : null}
+            {extended ? (
+              // 기간 연장 공고 — 시작일이 몇 달 전인 이유를 적어 둔다(128377). 숫자는 공고문 그대로다
+              <p className="mt-2.5 rounded-[10px] bg-[var(--surface-subtle)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+                기간을 연장한 공고예요. 위 시작일은 원 공고의 신청 시작일이니 마감일만 다시 확인하세요.
+              </p>
+            ) : null}
             {(() => {
               // 금리 칸 — 값이 금리가 아니면 `지원 비율`·`지원 조건`으로 라벨을 바꾼다 (2026-12-11)
               const rate = rateFact(guide?.rate_text);
@@ -450,7 +486,9 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <p className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
                 {applicationForms.length > 0
                   ? "서식을 먼저 받아 두면 신청할 때 빠릅니다. 파일마다 안내를 먼저 보여 드려요."
-                  : "서식이 따로 없는 공고예요. 공고문에서 자격·기간·제출서류를 먼저 확인하세요."}
+                  : annexForms
+                    ? "공고문 안에 별지 서식이 붙어 있어요. 공고문에서 서식과 제출 방법을 함께 확인하세요."
+                    : "신청 서식 파일은 따로 첨부되어 있지 않아요. 공고문 본문에 별지 서식이 붙어 있을 수 있으니 원문에서 확인하세요."}
               </p>
               <a
                 href={downloadPath(program.id, primaryFile.index)}

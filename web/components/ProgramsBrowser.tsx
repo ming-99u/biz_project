@@ -4,20 +4,26 @@
  * 지원사업 목록(`/programs`) — **주소 조건(`?q=&region=&status=&category=`)으로 정해지는 부분**만 브라우저가 고른다.
  *
  * 왜: 이 화면이 `searchParams` 를 서버에서 읽으면 요청마다 서버가 목록 전체(수백 건)를 다시 그려
- * Workers 무료 플랜 CPU 10ms 를 넘겼다(503 error code 1102, docs/isr-cache.md). 이제 서버는 조건 없는
+ * Workers 무료 플랜 CPU 10ms 를 넘겼다(503 error code: 1102, docs/isr-cache.md). 이제 서버는 조건 없는
  * 목록 한 벌을 배포 때 한 번 그리고, 브라우저가 주소를 읽어 거른다 — 홈의 `?cat=`·`?q=` 와 같은 방식
  * (app/useUrlParams.ts: `useSearchParams` 는 정적 HTML 에서 이 트리를 클라이언트에서만 그려 목록이
  * 서버 HTML 에서 사라진다).
  *
  * D-day·접수 상태는 **그리는 시점** 날짜로 다시 센다(`lib/program-filter.ts`). 서버가 그린 HTML 은 배포
  * 시점 날짜라서, 브라우저가 붙으면 오늘 날짜로 한 번 더 그린다(조건이 그대로면 화면만 갱신된다).
+ *
+ * 2026-12-16 — 넘겨받는 카드는 **첫 20장뿐**이다. 나머지는 화면이 붙은 뒤 `/api/programs` 에서 조용히
+ * 받아 이어 붙인다(서버 HTML 이 569KB 였던 것을 40KB 아래로 줄인 이유는 lib/program-list.ts 참고).
+ * 그래서 처음 20장은 서버 HTML 에 그대로 있고(색인 링크 유지), 나머지는 받아 오는 대로 필터·검색·
+ * 정렬이 예전처럼 전체를 대상으로 동작한다.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useUrlParams } from "@/app/useUrlParams";
 import AdGate from "@/components/AdGate";
 import { LIST_AD_AFTER } from "@/lib/ad-policy";
+import { cardFromApiItem, type ApiProgramItem, type ProgramCardItem } from "@/lib/card-item";
 import {
   daysLeft,
   deadlineBadgeText,
@@ -30,31 +36,21 @@ import {
   statusOf,
   todayKst,
   SORT_OPTIONS,
-  type FilterableProgram,
   type ProgramSort,
 } from "@/lib/program-filter";
 import { limitBadge } from "@/lib/fact-labels";
 
+export type { ProgramCardItem } from "@/lib/card-item";
+
 /**
  * 한 번에 그리는 카드 수 — 146건을 한 화면에 다 늘어놓아 모바일 페이지가 32,000px 이 되던 문제(2026-12-04).
- * 처음 20건만 그리고 '더 보기'로 20건씩 이어 붙인다. 목록은 이미 브라우저가 거르는 화면이라(useSearchParams)
- * 서버 HTML 의 색인 링크에는 영향이 없고, 상세로 가는 링크는 '더 보기' 뒤에서도 그대로 남는다.
+ * 처음 20건만 그리고 '더 보기'로 20건씩 이어 붙인다. 서버가 그리는 첫 카드 수도 이 값과 같다
+ * (lib/program-list.ts 의 FIRST_PAGE).
  */
 const LIST_PAGE = 20;
 
-/** 목록 카드가 그리는 값 — 브라우저로 보내는 JSON 은 이만큼만 */
-export interface ProgramCardItem extends FilterableProgram {
-  id: string;
-  views: number;
-  /** 한도 문구(해설에서 뽑은 값 포함) — 없으면 빈 문자열 */
-  limit_text: string;
-  /** 카드 소개문 — 원문 요약을 다듬은 값(lib/blurb.ts). 없으면 summary 로 대신한다 */
-  blurb?: string;
-  /** 공고문을 정리해 뒀는지(첨부에서 뽑은 서류·조건) — 한도 문구가 없을 때 대신 보여 준다 */
-  hasDocuments: boolean;
-  /** 금액도 기간도 문서도 못 뽑은 공고 — '확인 필요' 배지 (2026-12-10) */
-  needsCheck?: boolean;
-}
+/** 나머지 카드를 받아 올 때 한 번에 요청하는 건수 — 목록 API 상한과 같다 */
+const FETCH_CHUNK = 100;
 
 function statusBadge(program: ProgramCardItem, today: string) {
   const status = statusOf(program, today);
@@ -64,11 +60,21 @@ function statusBadge(program: ProgramCardItem, today: string) {
 
 export default function ProgramsBrowser({
   items,
+  total,
+  liveCount,
+  expiredCount,
   categories,
   regions,
   today,
 }: {
+  /** 서버가 그린 첫 카드(첫 20장) */
   items: ProgramCardItem[];
+  /** 전체 공고 수(마감 포함) */
+  total: number;
+  /** 지금 신청 가능한 공고 수 — 서버가 센 값 */
+  liveCount: number;
+  /** 마감된 공고 수 — 서버가 센 값 */
+  expiredCount: number;
   categories: string[];
   regions: string[];
   /** 배포 때 서버가 그린 날짜 — 첫 하이드레이션이 HTML 과 같도록 시작값으로만 쓴다 */
@@ -89,17 +95,71 @@ export default function ProgramsBrowser({
     setDay(todayKst());
   }, []);
 
+  // ── 나머지 카드 받아 오기 ─────────────────────────────────────
+  // 서버는 20장만 주므로 목록 전체(필터·검색·정렬 대상)는 화면이 붙은 뒤에 채운다.
+  const [all, setAll] = useState<ProgramCardItem[]>(items);
+  const allRef = useRef<ProgramCardItem[]>(items);
+  const [loadingAll, setLoadingAll] = useState(items.length < total);
+  const pending = useRef<Promise<void> | null>(null);
+
+  const ensureAll = useCallback(async (): Promise<void> => {
+    if (allRef.current.length >= total) {
+      setLoadingAll(false);
+      return;
+    }
+    if (pending.current) return pending.current;
+    const run = (async () => {
+      setLoadingAll(true);
+      // 처음부터 100건씩 — 서버가 그린 첫 20장과 **같은 순서**의 앞부분이라 화면이 흔들리지 않는다
+      const collected: ProgramCardItem[] = [];
+      for (let offset = 0; offset < total; offset += FETCH_CHUNK) {
+        const response = await fetch(`/api/programs?limit=${FETCH_CHUNK}&offset=${offset}&include_closed=1`, {
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) break;
+        const data = (await response.json()) as { items?: ApiProgramItem[] };
+        const rows = Array.isArray(data.items) ? data.items : [];
+        if (!rows.length) break;
+        collected.push(...rows.map(cardFromApiItem));
+        allRef.current = collected;
+        setAll(collected);
+        if (rows.length < FETCH_CHUNK) break;
+      }
+    })();
+    pending.current = run
+      .catch(() => {
+        // 받지 못해도 첫 20장은 그대로 보여 준다 — '더 보기'를 누르면 다시 시도한다
+      })
+      .finally(() => {
+        pending.current = null;
+        setLoadingAll(allRef.current.length < total);
+      });
+    return pending.current;
+  }, [total]);
+
+  // 화면이 붙은 뒤 조용히 채운다 — 첫 그림·색인 링크는 서버 HTML 그대로
+  useEffect(() => {
+    if (items.length >= total) return;
+    const timer = setTimeout(() => void ensureAll(), 400);
+    return () => clearTimeout(timer);
+  }, [ensureAll, items.length, total]);
+
   const [search, setSearch] = useState(query);
   useEffect(() => {
     setSearch(query);
   }, [query]);
 
   const filtered = useMemo(
-    () => sortPrograms(filterPrograms(items, { category, region, status, q: query }, day), sort),
-    [items, category, region, status, query, day, sort],
+    () => sortPrograms(filterPrograms(all, { category, region, status, q: query }, day), sort),
+    [all, category, region, status, query, day, sort],
   );
   /** 마감돼서 기본 목록에서 빠진 건수 — 화면의 "건" 수가 왜 전체와 다른지 함께 적는다 */
-  const expiredCount = useMemo(() => items.filter((program) => isExpired(program, day)).length, [items, day]);
+  const expiredCountShown = useMemo(
+    () => all.filter((program) => isExpired(program, day)).length,
+    [all, day],
+  );
+  const expired = all.length >= total ? expiredCountShown : expiredCount;
+  const hasCondition = Boolean(category || region || status || query);
 
   // 조건이 바뀌면 처음 20건부터 다시 — 남은 건수를 보여 주고 '더 보기'로 이어 붙인다
   const [shown, setShown] = useState(LIST_PAGE);
@@ -108,6 +168,8 @@ export default function ProgramsBrowser({
   }, [category, region, status, query, sort]);
   const visible = filtered.slice(0, shown);
   const rest = filtered.length - visible.length;
+  /** 아직 나머지를 받는 중이고 조건이 없으면, 화면의 "건" 수는 서버가 센 값을 쓴다 */
+  const count = all.length >= total || hasCondition ? filtered.length : liveCount;
 
   // 휴대폰에서는 필터 4줄이 첫 화면을 다 차지해 정작 공고 카드가 화면 아래에서 시작했다 — 접어 둔다
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -136,6 +198,8 @@ export default function ProgramsBrowser({
     const qs = next.toString();
     setParams(qs);
     router.push(qs ? `/programs?${qs}` : "/programs", { scroll: false });
+    // 조건으로 거르려면 목록 전체가 있어야 한다 — 아직이면 받아 온다
+    void ensureAll();
   };
 
   /** 검색 버튼 — 링크를 누르지 않아도 같은 주소 규칙을 쓴다 */
@@ -190,6 +254,7 @@ export default function ProgramsBrowser({
               rel="nofollow"
               className={`chip ${category === item ? "is-on" : ""}`}
               aria-current={category === item ? "true" : undefined}
+              onClick={() => void ensureAll()}
             >
               {item}
             </Link>
@@ -205,6 +270,7 @@ export default function ProgramsBrowser({
               rel="nofollow"
               className={`chip ${region === item ? "is-on" : ""}`}
               aria-current={region === item ? "true" : undefined}
+              onClick={() => void ensureAll()}
             >
               {item}
             </Link>
@@ -218,7 +284,7 @@ export default function ProgramsBrowser({
             { value: "soon", label: "마감임박" },
             { value: "firstcome", label: "선착순" },
             { value: "always", label: "상시 접수" },
-            // 기간을 못 찾은 공고 — 선착순과 섞이지 않게 따로 고를 수 있다(2026-12-12)
+            // 기간을 못 찾은 공고 — 선착순과 섞이지 않게 따로 고를 수 있다(2026-12-13)
             { value: "unknown", label: "기간 확인" },
             { value: "closed", label: "마감" },
           ].map((item) => (
@@ -228,6 +294,7 @@ export default function ProgramsBrowser({
               rel="nofollow"
               className={`chip ${status === item.value ? "is-on" : ""}`}
               aria-current={status === item.value ? "true" : undefined}
+              onClick={() => void ensureAll()}
             >
               {item.label}
             </Link>
@@ -253,19 +320,28 @@ export default function ProgramsBrowser({
 
       <p className="mt-3 text-[13px] text-[var(--text-muted)]">
         {status === "closed" ? "마감된 공고 " : ""}
-        <strong className="figure-inline">{filtered.length}</strong>건
+        <strong className="figure-inline">{count}</strong>건
         {rest > 0 ? <span className="text-[var(--text-subtle)]"> 중 {visible.length}건 표시</span> : null}
         {query ? ` · “${query}” 검색` : ""}
         {sort === "deadline" ? " · 마감 가까운 순" : sort === "latest" ? " · 최신 등록순" : " · 조회 많은 순"}
-        {status !== "closed" && expiredCount > 0 ? ` · 마감 ${expiredCount}건 제외` : ""}
+        {status !== "closed" && expired > 0 ? ` · 마감 ${expired}건 제외` : ""}
+        {loadingAll ? <span className="text-[var(--text-subtle)]"> · 목록 불러오는 중…</span> : null}
       </p>
 
       {filtered.length === 0 ? (
-        <div className="card mt-3 border border-[var(--border)] p-8 text-center">
-          <p className="text-[14px] font-bold">조건에 맞는 공고가 없습니다.</p>
-          <p className="mt-1 text-[13px] text-[var(--text-muted)]">검색어를 줄이거나 분야·지역 필터를 풀어 보세요.</p>
-          <Link href="/programs" rel="nofollow" className="btn btn-ghost mt-4 h-9 text-[13px]">전체 보기</Link>
-        </div>
+        loadingAll ? (
+          // 아직 나머지 목록을 받는 중 — 조건에 맞는 공고가 없다고 단정하지 않는다
+          <div className="card mt-3 border border-[var(--border)] p-8 text-center">
+            <p className="text-[14px] font-bold">목록을 불러오고 있어요.</p>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">잠시 뒤 조건에 맞는 공고를 보여 드립니다.</p>
+          </div>
+        ) : (
+          <div className="card mt-3 border border-[var(--border)] p-8 text-center">
+            <p className="text-[14px] font-bold">조건에 맞는 공고가 없습니다.</p>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">검색어를 줄이거나 분야·지역 필터를 풀어 보세요.</p>
+            <Link href="/programs" rel="nofollow" className="btn btn-ghost mt-4 h-9 text-[13px]">전체 보기</Link>
+          </div>
+        )
       ) : (
         <ul className="mt-3 grid gap-2.5">
           {visible.map((program, index) => (
@@ -310,17 +386,25 @@ export default function ProgramsBrowser({
       )}
 
       {/* 더 보기 — 한 번에 20건씩. 남은 건수를 함께 적어 끝이 어디인지 보이게 한다 */}
-      {rest > 0 ? (
+      {rest > 0 || loadingAll || all.length < total ? (
         <div className="mt-3 flex flex-col items-center gap-1.5">
           <button
             type="button"
             className="btn btn-ghost h-11 w-full text-[14px] sm:w-auto sm:px-6"
-            onClick={() => setShown((value) => value + LIST_PAGE)}
+            disabled={loadingAll && rest === 0}
+            onClick={() => {
+              setShown((value) => value + LIST_PAGE);
+              void ensureAll();
+            }}
           >
-            공고 더 보기 ({rest}건 남음)
+            {loadingAll && rest === 0
+              ? "공고 불러오는 중…"
+              : rest > 0
+                ? `공고 더 보기 (${rest}건 남음)`
+                : "공고 더 보기"}
           </button>
           <p className="text-[12px] text-[var(--text-subtle)]">
-            {visible.length} / {filtered.length}건 · 조건을 바꾸면 처음부터 다시 보여 드립니다
+            {visible.length} / {count}건 · 조건을 바꾸면 처음부터 다시 보여 드립니다
           </p>
         </div>
       ) : null}
