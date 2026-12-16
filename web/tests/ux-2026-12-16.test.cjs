@@ -57,6 +57,17 @@ for (const key of ["id", "name", "category", "region", "provider", "summary", "b
 }
 assert.equal(sample.detailUrl, `https://mmooaa.com/programs/${encodeURIComponent(sample.id)}`.replace("https://mmooaa.com", sample.detailUrl.split("/programs/")[0]));
 
+// 브라우저가 API 로 받은 카드가 서버가 그린 카드와 **같은 값**이어야 한다 — 다르면 목록이 눈에 보이게 바뀔다
+const cardLib = load("card-item");
+const sameId = first[0].id;
+const apiRow = list.apiItems(0, list.CARD_ITEMS.length, true, "2026-12-16").find((row) => row.id === sameId);
+assert.ok(apiRow, "서버가 그린 첫 카드가 API 목록에도 있다");
+const fromApi = cardLib.cardFromApiItem(apiRow);
+for (const key of ["blurb", "summary", "limit_text", "region", "provider", "apply_start", "apply_end", "views", "hasDocuments"]) {
+  assert.deepEqual(fromApi[key], first[0][key], `${key} 가 서버 카드와 같다`);
+}
+assert.equal(Boolean(fromApi.needsCheck), Boolean(first[0].needsCheck));
+
 // ── 2) 화면·API 는 요청 때 DB 를 읽지 않는다 ──────────────────────
 const listPage = read("app/programs/page.tsx");
 assert.ok(!listPage.includes("getPrograms("), "목록 화면이 요청마다 DB 를 읽지 않는다");
