@@ -38,13 +38,15 @@ export interface DeadlineProps {
   today: string;
 }
 
-/** 상태 배지 — `오늘 마감` · `마감임박 D-3` · `접수중` … */
+/** 상태 배지 — `오늘 마감` · `마감임박 D-3` · `접수 예정 D-12` · `접수중` … */
 export function DeadlineBadge({ applyStart = null, applyEnd, status, today, className = "" }: DeadlineProps & { className?: string }) {
   const day = useToday(today);
   const program = { apply_start: applyStart, apply_end: applyEnd, status };
   const state = statusOf(program, day);
   const left = daysLeft(applyEnd, day);
-  return <span className={`badge ${statusBadgeClass(state)} ${className}`.trim()}>{deadlineBadgeText(state, left)}</span>;
+  // 접수 예정이면 시작까지 남은 날을 함께 적는다 — `접수 예정 D-12` (2026-12-17)
+  const startLeft = daysLeft(applyStart, day);
+  return <span className={`badge ${statusBadgeClass(state)} ${className}`.trim()}>{deadlineBadgeText(state, left, startLeft)}</span>;
 }
 
 /** 핵심 요약의 '신청 마감' 값 — 마감이 지났으면 `마감`, 오늘이면 `2026-12-07 (오늘 마감)` */

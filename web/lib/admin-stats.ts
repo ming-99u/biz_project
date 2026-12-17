@@ -36,6 +36,8 @@ export interface AdminProgramRow {
 export interface ProgramStats {
   total: number;
   open: number;
+  /** 시작일이 아직 오지 않은 공고 — 접수 중과 구분해 센다(2026-12-17) */
+  upcoming: number;
   soon: number;
   closed: number;
   /** 이름·본문에 '상시 모집'처럼 적힌 공고 — 날짜 없이 늘 접수 중 */
@@ -60,6 +62,7 @@ export function summarizePrograms(rows: AdminProgramRow[], today = todayKst()): 
   const stats: ProgramStats = {
     total: 0,
     open: 0,
+    upcoming: 0,
     soon: 0,
     closed: 0,
     always: 0,

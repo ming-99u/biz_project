@@ -45,6 +45,17 @@ export function statusOf(
   today = todayKst(),
 ): ProgramStatus {
   const left = daysLeft(program.apply_end, today);
+  if (left !== null && left < 0) return "closed";
+  /**
+   * 시작일이 오늘보다 뒤 — **접수 예정**이다 (2026-12-17).
+   *
+   * 128332 는 신청 기간이 `2027-01-04 ~ 2027-02-26` 인데도 화면이 `접수중` 이었다. 저장된 상태가
+   * `open`(그 전날 수집값)이었고, 이 함수가 `apply_start` 를 보지 않고 마감일만 봤기 때문이다.
+   * 기간이 지난 공고를 `마감` 으로 내리는 것과 같은 이치로, 기간이 오지 않은 공고는 `접수 예정` 으로 적는다.
+   * 2027-01-04 공고를 "지금 신청하세요"로 보여 주면 신청하러 간 사람이 빈손으로 돌아온다.
+   */
+  const untilStart = daysLeft(program.apply_start, today);
+  if (untilStart !== null && untilStart > 0) return "upcoming";
   if (left === null) {
     // 파이프라인이 공고문의 "자금 소진 시까지"를 읽어 status='always' 로 넣은 공고(2026-12-06).
     // 시작일만 있으면 '접수 중'이 되는데, 끝이 없는 상시 접수는 그렇게 부르는 편이 정확하다.
@@ -56,7 +67,6 @@ export function statusOf(
     if (isAlwaysOpen(program)) return "always";
     return isFirstCome(program) ? "firstcome" : "unknown";
   }
-  if (left < 0) return "closed";
   return left <= 7 ? "soon" : "open";
 }
 
@@ -90,11 +100,14 @@ export function statusBadgeClass(status: ProgramStatus): string {
   if (status === "soon") return "badge-danger";
   // 선착순 — 지금 접수 중이지만 "서둘러라"를 색으로도 알린다
   if (status === "firstcome") return "badge-warn";
+  // 접수 예정 — 아직 신청할 수 없다는 것을 색으로도 구분한다(접수 중과 같은 초록으로 두지 않는다)
+  if (status === "upcoming") return "badge-accent";
   return status === "open" || status === "always" ? "badge-ok" : "badge-muted";
 }
 
 export const STATUS_LABEL: Record<string, string> = {
   open: "접수중",
+  upcoming: "접수 예정",
   soon: "마감임박",
   always: "상시 접수",
   firstcome: "예산 소진 시까지(선착순)",
@@ -103,7 +116,7 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 /** 공고 상태 — 목록·상세·추천이 같은 값을 쓴다 */
-export type ProgramStatus = "open" | "soon" | "always" | "firstcome" | "closed" | "unknown";
+export type ProgramStatus = "open" | "upcoming" | "soon" | "always" | "firstcome" | "closed" | "unknown";
 
 // `상시 모집`·`상시 공고`·`상시 접수` 만 — `상시근로자`·`상시고용` 은 제외
 const ALWAYS_OPEN = /상시\s*(?:모집|공고|접수|신청|지원)/;
@@ -120,14 +133,18 @@ export function daysLeftLabel(left: number | null): string {
 }
 
 /**
- * 배지 문구 — `오늘 마감` · `마감임박 D-3` · `접수중` · `마감` (2026-12-07 통일)
+ * 배지 문구 — `오늘 마감` · `마감임박 D-3` · `접수 예정 D-12` · `접수중` · `마감` (2026-12-07 통일, 2026-12-17 접수 예정 추가)
  *
  * 마감일 당일을 `마감임박 D-0` 으로 쓰면 읽는 사람이 `D-0` 을 해석해야 한다. 다른 세 사이트처럼
  * 오늘 끝나는 공고는 **`오늘 마감`** 한 마디로 쓴다(4개 사이트 공통 표기 규칙).
  * 상세·목록·홈·허브가 모두 이 함수를 거친다 — 같은 공고가 화면마다 다르게 읽히지 않게.
+ *
+ * `startLeft`(시작까지 남은 날)를 넘기면 접수 예정 공고를 `접수 예정 D-12` 로 적는다. 넘기지 않는
+ * 화면에서는 `접수 예정` 만 나간다 — 문구가 틀리지는 않고, 덜 자세할 뿐이다.
  */
-export function deadlineBadgeText(status: ProgramStatus, left: number | null): string {
+export function deadlineBadgeText(status: ProgramStatus, left: number | null, startLeft: number | null = null): string {
   if (status === "soon" && left !== null) return left <= 0 ? "오늘 마감" : `마감임박 D-${left}`;
+  if (status === "upcoming") return startLeft !== null && startLeft > 0 ? `접수 예정 D-${startLeft}` : STATUS_LABEL.upcoming;
   return STATUS_LABEL[status] ?? "";
 }
 
@@ -201,6 +218,15 @@ const OUT_OF_SCOPE_WORDS = [
   "스마트팜",
   "농기계",
   "농작물",
+  // 2026-12-17 — 시군별 농업 단독 공고가 목록·API 에 남아 있었다(청년창업농 8건·원예특작 1건 등).
+  // 수집 필터(pipeline/src/biz_data/selection.py OUT_OF_SCOPE_KEYWORDS)와 같은 낱말을 쓴다.
+  "청년창업농",
+  "청년농업인",
+  "농업인",
+  "원예특작",
+  "시설원예",
+  "노지채소",
+  "과수",
   "AI데이터센터",
   "데이터센터",
 ];
@@ -209,11 +235,44 @@ const OUT_OF_SCOPE_WORDS = [
  *
  * 요약(summary)은 보지 않는다 — 중소기업·창업 공고의 사업개요에도 '농가'·'연구기관' 같은 말이
  * 흔히 나와 멀쩡한 공고를 지운다(2026-12-04 스냅샷 118건으로 확인).
+ *
+ * 판정은 제목·해시태그만 보므로 카드마다 결과가 바뀌지 않는다 — 객체에 붙은 WeakMap 에 한 번 만 담아,
+ * 목록을 거를 때마다 낱말 40여 개를 다시 찾지 않는다(2026-12-17). 카드 목록을 만들 때 이미 한 번 돌기
+ * 때문에(program-list.buildCards) 요청 때는 값을 꺼내기만 한다.
  */
+const SCOPE_CACHE = new WeakMap<object, boolean>();
+
 export function isOffTopic(program: Pick<FilterableProgram, "name" | "hashtags">): boolean {
+  const cached = SCOPE_CACHE.get(program);
+  if (cached !== undefined) return cached;
   const text = `${program.name} ${(program.hashtags ?? []).join(" ")}`;
-  if (SMALL_BIZ_HINTS.some((word) => text.includes(word))) return false;
-  return OUT_OF_SCOPE_WORDS.some((word) => text.includes(word));
+  const result = SMALL_BIZ_HINTS.some((word) => text.includes(word))
+    ? false
+    : OUT_OF_SCOPE_WORDS.some((word) => text.includes(word));
+  SCOPE_CACHE.set(program, result);
+  return result;
+}
+
+/** 검색어가 들어가는 칸을 소문자 한 줄로 만들어 둔다 — 카드마다 한 번만(2026-12-17)
+ *
+ * 예전에는 `?q=` 요청마다 카드 316장의 이름·요약·기관·해시태그·지역을 새로 이어 붙이고 소문자로
+ * 바꿨다(실측 2.1ms/회). Workers 무료 플랜 CPU 10ms 안에서 이 일이 작지 않고, 크롤러가 검색 주소를
+ * 거듭 부르면 그대로 쌓였다. 만들어 둔 줄은 카드 객체에 붙은 WeakMap 에 두므로 브라우저로 내려가는
+ * JSON 에는 늘지 않고, 카드 목록은 시작할 때(`lib/program-list.ts` 의 `primeSearchText`) 한 번 데운다.
+ */
+const SEARCH_TEXT = new WeakMap<object, string>();
+
+function searchTextOf(program: FilterableProgram): string {
+  const cached = SEARCH_TEXT.get(program);
+  if (cached !== undefined) return cached;
+  const text = `${program.name} ${program.summary} ${program.provider} ${program.agency} ${(program.hashtags ?? []).join(" ")} ${program.region}`.toLowerCase();
+  SEARCH_TEXT.set(program, text);
+  return text;
+}
+
+/** 카드 목록을 받은 자리에서 검색 줄을 미리 만들어 둔다 — 첫 검색 요청도 같은 값을 다시 만들지 않게 */
+export function primeSearchText(rows: FilterableProgram[]): void {
+  for (const row of rows) searchTextOf(row);
 }
 
 /** 목록 필터 — 분야·지역·검색어·상태
@@ -245,10 +304,7 @@ export function filterPrograms<T extends FilterableProgram>(
     } else if (isExpired(p, today)) {
       return false;
     }
-    if (q) {
-      const haystack = `${p.name} ${p.summary} ${p.provider} ${p.agency} ${p.hashtags.join(" ")} ${p.region}`.toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
+    if (q && !searchTextOf(p).includes(q)) return false;
     return true;
   });
 }

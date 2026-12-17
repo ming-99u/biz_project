@@ -317,10 +317,24 @@ def refine_items(items: Iterable[dict[str, Any]], *, generated_at: dt.datetime |
     return out
 
 
-def merge_rows(snapshot: Iterable[dict[str, Any]], refined: Iterable[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+def merge_rows(
+    snapshot: Iterable[dict[str, Any]],
+    refined: Iterable[dict[str, Any]],
+    *,
+    sync_state: bool = False,
+) -> tuple[list[dict[str, Any]], int]:
     """가공 결과를 스냅샷에 합친다 — 스냅샷 순서를 지키고, 없는 id 는 무시한다.
 
     반환: (합친 행 목록, 실제로 바뀐 행 수)
+
+    2026-12-17 — `sync_state=True` 면 **공고 상태·신청 기간도 최신 값으로 맞춘다**.
+    DB 를 기준으로 스냅샷을 짜는 `ai_refine.snapshot` 이 이 값을 넘긴다. 예전에는 해설·한도·서류만
+    옮겨서, DB 에서 마감(`closed`)이 된 글 5건(127583·128027·128172·128298·128346)이 스냅샷에서는
+    계속 `open`/`soon` 으로 남았다(2026-12-17 4개 사이트 점검).
+
+    기본값이 False 인 이유: 수집 대기열·규칙 가공 결과를 합칠 때는 그 행의 상태가 DB 보다 오래됐을 수 있다
+    (`merged-refined`). 그 경로에서 옛 `open` 으로 마감 글을 되살리지 않도록, 상태를 기준으로 삼는
+    호출자만 켜게 한다. 빈 값으로는 지우지 않는다 — 원문에 기간이 없을 때 스냅샷의 기간을 지우면 안 된다.
     """
     by_id = {str(row.get("id")): row for row in refined if row.get("id")}
     merged: list[dict[str, Any]] = []
@@ -334,6 +348,11 @@ def merge_rows(snapshot: Iterable[dict[str, Any]], refined: Iterable[dict[str, A
         for key in ("attachment_summary", "limit_text", "rate_text", "exclusions", "documents", "pitfalls", "guide"):
             if key in update:
                 new_row[key] = update[key]
+        if sync_state:
+            for key in ("status", "apply_start", "apply_end"):
+                value = update.get(key)
+                if value:
+                    new_row[key] = value
         if new_row != row:
             changed += 1
         merged.append(new_row)

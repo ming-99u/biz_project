@@ -573,6 +573,25 @@ class SnapshotTest(unittest.TestCase):
         self.assertIn("해설 본문", note)
         self.assertEqual(len(trimmed), 40)
 
+    def test_trim_snapshot_treats_upcoming_like_open(self):
+        """2026-12-17 — 접수 예정(upcoming) 공고의 해설도 접수 중인 글과 같이 지킨다.
+
+        128332(2027-01-04 시작)는 시작 전이라는 이유로 status=unknown 이 되어, 스냅샷을 줄일 때
+        마감 다음 차례로 밀려 해설이 통째로 지워졌다. 이제 상태는 upcoming 이고 무리는 open 과 같다.
+        """
+
+        def row(index: int, status: str, end: str) -> dict:
+            return {"id": f"s:{status}{index}", "name": "공고", "status": status, "apply_end": end,
+                    "guide": {"headline": "해설", "guide_text": "나" * 1500, "limit_text": "5,000만원"}}
+
+        rows = [row(i, "closed", "2026-01-01") for i in range(20)] + [row(i, "upcoming", "2099-12-31") for i in range(20)]
+        full = len(json.dumps(rows, ensure_ascii=False).encode("utf-8"))
+        trimmed, _note = ai_refine.trim_snapshot(rows, budget=full - 50_000)
+        upcoming_rows = [r for r in trimmed if r["status"] == "upcoming"]
+        self.assertTrue(all(r["guide"].get("guide_text") for r in upcoming_rows), "접수 예정인 글의 해설은 그대로")
+        self.assertTrue(any("guide_text" not in r["guide"] for r in trimmed if r["status"] == "closed"))
+        self.assertEqual(len(trimmed), 40)
+
     def test_collect_keeps_ai_guides_and_keeps_new_posts_out_of_snapshot(self):
         """수집(collect)은 스냅샷의 AI 해설을 규칙 해설로 덮지 않고, 새 글을 공개 스냅샷에 넣지 않는다."""
 

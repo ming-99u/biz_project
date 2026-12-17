@@ -55,7 +55,8 @@ const FETCH_CHUNK = 100;
 function statusBadge(program: ProgramCardItem, today: string) {
   const status = statusOf(program, today);
   const left = daysLeft(program.apply_end, today);
-  return <span className={`badge ${statusBadgeClass(status)}`}>{deadlineBadgeText(status, left)}</span>;
+  const startLeft = daysLeft(program.apply_start, today);
+  return <span className={`badge ${statusBadgeClass(status)}`}>{deadlineBadgeText(status, left, startLeft)}</span>;
 }
 
 export default function ProgramsBrowser({
@@ -295,6 +296,8 @@ export default function ProgramsBrowser({
           {[
             { value: undefined, label: "전체" },
             { value: "open", label: "접수중" },
+            // 시작일이 아직 오지 않은 공고 — 목록에서는 초록 `접수중`이 아니라 이 칸으로 모인다(2026-12-17)
+            { value: "upcoming", label: "접수 예정" },
             { value: "soon", label: "마감임박" },
             { value: "firstcome", label: "선착순" },
             { value: "always", label: "상시 접수" },
@@ -357,20 +360,22 @@ export default function ProgramsBrowser({
           </div>
         )
       ) : (
-        <ul className="mt-3 grid gap-2.5">
+        <ul className="mt-3 grid grid-cols-1 gap-2.5">
           {visible.map((program, index) => (
             <Fragment key={program.id}>
-            <li>
+            {/* min-w-0 — 카드 안의 긴 배지(한도 문구)가 그리드 칸을 밀어내지 않게(모바일 가로 넘침, 2026-12-17) */}
+            <li className="min-w-0">
               <Link
                 href={`/programs/${encodeURIComponent(program.id)}`}
-                className="card card-hover block border border-[var(--border)] p-4"
+                className="card card-hover block min-w-0 border border-[var(--border)] p-4"
               >
                 <div className="flex flex-wrap items-center gap-1.5">
                   {statusBadge(program, day)}
                   <span className="badge badge-muted">{program.category || "분야"}</span>
                   {limitBadge(program.limit_text) ? (
                     // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
-                    <span className="badge badge-muted">{limitBadge(program.limit_text)}</span>
+                    // 긴 한도 문구는 줄을 바꿔 들어간다 — 예전에는 nowrap 이라 390px 화면 밖으로 밀렸다(2026-12-17)
+                    <span className="badge badge-muted max-w-full whitespace-normal break-keep">{limitBadge(program.limit_text)}</span>
                   ) : program.hasDocuments ? (
                     <span className="badge badge-muted">한도 공고문 확인</span>
                   ) : program.needsCheck ? (

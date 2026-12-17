@@ -40,7 +40,7 @@ import { FUNDS_CHECKED } from "@/lib/site";
 import { SITE_NAME } from "@/lib/site";
 // 유사 공고 후보는 시작할 때 한 번 만든 목록에서 고른다 — 상세를 그릴 때마다 DB 337행을 다시
 // 읽고 다듬던 자리(실측 63ms)가 캐시가 빈 순간 503(1102) 이 되던 원인이었다(2026-12-16).
-import { RELATED_POOL } from "@/lib/program-list";
+import { KNOWN_IDS, RELATED_POOL } from "@/lib/program-pool";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -51,6 +51,25 @@ interface PageProps {
  * (빌드 시간은 페이지당 수십 ms 수준이다. 넘치면 그 글만 요청 때 그린다.)
  */
 const STATIC_PARAM_LIMIT = 1000;
+
+/**
+ * 공고 id 모양 — `bizinfo:PBLN_000000000128332` (원문 id·source_id 둘 다 이 모양이다).
+ * 상세 주소에 이 모양이 아닌 값이 오면 DB 를 보기 전에 404 로 끝낸다.
+ */
+const PROGRAM_ID_SHAPE = /^[a-z][a-z0-9_]{0,20}:[0-9A-Za-z_-]{2,80}$/;
+
+/**
+ * 없는 상세 주소를 **빨리 404** 로 돌려보낸다 (2026-12-17).
+ *
+ * 예전에는 봇이 임의의 주소(`/programs/bizinfo:PBLN_…9999`, `/programs/abc`)를 훑으면 매번 DB 를
+ * 두 번(id·source_id) 조회하고 화면을 끝까지 그리려 했다 — 배포 뒤 새 글이 아닌데도 wall 0.29~2.16s 가
+ * 걸렸고, 그 CPU 가 무료 플랜 10ms 를 넘기면 1102 가 된다. 지금은 모양이 틀리거나 스냅샷에 없는 id 면
+ * 여기서 끝낸다. 배포는 스냅샷을 DB 공개분과 맞춘 뒤(`ai-snapshot`) 일어나므로, 스냅샷에 없는 id 는
+ * 화면에 나가는 글도 아니다.
+ */
+function definitelyMissing(id: string): boolean {
+  return !PROGRAM_ID_SHAPE.test(id) || !KNOWN_IDS.has(id);
+}
 
 /** 배열이 아닌 값(옛 DB 행·문자열)이 와도 화면이 깨지지 않게 — 렌더 예외가 500 이 되던 자리를 막는다 */
 function list<T>(value: T[] | null | undefined): T[] {
@@ -89,7 +108,9 @@ export const revalidate = false;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const program = await getProgram(decodeURIComponent(id));
+  const programId = decodeURIComponent(id);
+  if (definitelyMissing(programId)) return { title: "공고를 찾을 수 없습니다" };
+  const program = await getProgram(programId);
   if (!program) return { title: "공고를 찾을 수 없습니다" };
   /**
    * 메타 설명 = 한 줄 해설(없으면 요약) + **한도·마감**.
@@ -140,7 +161,9 @@ function filled(...values: (string | null | undefined)[]): string {
 
 export default async function ProgramDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const program = await getProgram(decodeURIComponent(id));
+  const programId = decodeURIComponent(id);
+  if (definitelyMissing(programId)) notFound();
+  const program = await getProgram(programId);
   if (!program) notFound();
 
   const closed = isExpired(program);

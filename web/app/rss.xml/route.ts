@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
-import { getPrograms, isExpired, periodText, todayKst, kstDate } from "@/lib/programs";
+import { getPrograms, isExpired, periodText, sortPrograms, todayKst, kstDate } from "@/lib/programs";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, plainTextForLlms } from "@/lib/site";
 
 /**
  * /rss.xml — 네이버 서치어드바이저 등 수집·구독기용. 최근 접수 중 공고 30건.
  * (복지모아 `/rss.xml` 과 같은 자리 — 공고가 새로 올라오면 여기서도 바뀐다)
+ *
+ * 2026-12-17 — **최신 공개순**으로 30건을 고른다. 예전에는 목록 순서(마감임박순)라서,
+ * 오늘 새로 올라온 9건 중 마감이 먼 글은 30건 밖으로 밀렸다(128316·128334). 구독기는
+ * "새 공고"를 보려고 읽는 곳이므로 새 글부터 실린다.
  */
 // 배포 때 만든 XML 을 그대로 — 시간 갱신(ISR) 없음(docs/isr-cache.md)
 export const revalidate = false;
@@ -15,7 +19,7 @@ const esc = (s: string) =>
 export async function GET() {
   const programs = await getPrograms().catch(() => []);
   const today = todayKst();
-  const items = programs.filter((p) => !isExpired(p, today)).slice(0, 30);
+  const items = sortPrograms(programs.filter((p) => !isExpired(p, today)), "latest").slice(0, 30);
   const now = new Date().toUTCString();
   const body = items
     .map((p) => {

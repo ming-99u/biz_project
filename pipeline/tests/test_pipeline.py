@@ -352,6 +352,29 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(changed, 0)
         self.assertEqual([item["source_id"] for item in merged], ["A"])
 
+    def test_sync_state_makes_snapshot_follow_db(self):
+        """2026-12-17 — DB 기준으로 짜는 스냅샷은 상태·신청 기간도 DB 값으로 맞춘다.
+
+        DB 에서 마감된 글 5건(127583·128027·128172·128298·128346)이 스냅샷에서는 '접수중'으로 남아
+        목록·API·RSS 가 서로 다른 상태를 보였다. 기본값(False)은 예전과 같이 해설만 합친다 —
+        옛 대기열 행이 마감 글을 되살리지 않게.
+        """
+        snapshot = [row("A", status="open", apply_end="2026-12-31")]
+        refined = [{"id": "bizinfo:A", "status": "closed", "apply_start": "2026-11-01", "apply_end": "2026-12-10"}]
+        kept, changed = pipeline.merge_rows(snapshot, refined)
+        self.assertEqual(changed, 0)
+        self.assertEqual(kept[0]["status"], "open", "기본값은 상태를 건드리지 않는다")
+
+        synced, changed = pipeline.merge_rows(snapshot, refined, sync_state=True)
+        self.assertEqual(changed, 1)
+        self.assertEqual(synced[0]["status"], "closed")
+        self.assertEqual(synced[0]["apply_end"], "2026-12-10")
+        self.assertEqual(synced[0]["apply_start"], "2026-11-01")
+
+        # 빈 값으로는 지우지 않는다 — 스냅샷의 기간이 사라지면 화면에서 기간이 없어진다
+        kept2, _ = pipeline.merge_rows(snapshot, [{"id": "bizinfo:A", "status": ""}], sync_state=True)
+        self.assertEqual(kept2[0]["apply_end"], "2026-12-31")
+
     def test_idempotent_merge(self):
         snapshot = [row("A")]
         refined = pipeline.refine_items(snapshot)
