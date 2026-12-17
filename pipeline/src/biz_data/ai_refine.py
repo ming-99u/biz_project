@@ -692,7 +692,8 @@ def snapshot(
         have.add(str(row["id"]))
         added.append(row)
     written = db.programs_by_ids([str(row["id"]) for row in kept + from_db + added if pipeline.is_ai(state_of(row))])
-    merged, changed = pipeline.merge_rows(kept + from_db + added, written)
+    # 상태·신청 기간도 DB 값으로 맞춘다 — DB 에서 마감된 글이 스냅샷에 '접수중'으로 남지 않게(2026-12-17)
+    merged, changed = pipeline.merge_rows(kept + from_db + added, written, sync_state=True)
     counts = {
         "removed": len(public) - len(kept),
         "pruned": len(pruned),
@@ -790,7 +791,20 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     return current, "·".join(steps)
 
 
-_TRIM_GROUP = {"closed": 0, "unknown": 1, "": 1, "soon": 2, "always": 2, "firstcome": 3, "open": 3}
+# 스냅샷을 덜 때의 무리 — 작을수록 먼저 던진다.
+# `upcoming`(접수 예정)은 `open` 과 같은 무리다 — 아직 열리지 않은 공고의 해설은 접수 중인 글과
+# 똑같이 화면에 필요하다. 예전에는 `unknown` 과 같은 1 에 두어 `128332`(2027-01-04 시작)의
+# 해설이 먼저 지워졌다(2026-12-17).
+_TRIM_GROUP = {
+    "closed": 0,
+    "unknown": 1,
+    "": 1,
+    "soon": 2,
+    "always": 2,
+    "firstcome": 3,
+    "upcoming": 3,
+    "open": 3,
+}
 
 
 def _trim_priority(row: dict[str, Any]) -> tuple[int, str]:

@@ -152,6 +152,7 @@ export default async function AdminHome() {
             <Section title="공고 상태" note="날짜로 다시 계산한 값 (DB status 칸이 아니라)">
               <ul className="divide-y divide-[var(--border)]">
                 <Row label="접수 중" value={fmt(o.programs.open)} href="/programs?status=open" />
+                <Row label="접수 예정" hint="시작일이 아직 오지 않음" value={fmt(o.programs.upcoming)} href="/programs?status=upcoming" />
                 <Row label="마감임박" hint="7일 이내" value={fmt(o.programs.soon)} href="/programs?status=soon" />
                 <Row label="마감" value={fmt(o.programs.closed)} href="/programs?status=closed" />
                 <Row label="상시 접수" hint="이름·본문에 상시 모집" value={fmt(o.programs.always)} href="/programs?status=always" />

@@ -41,8 +41,10 @@ export interface ApiProgramItem {
   provider: string | null;
   agency: string | null;
   target: string | null;
-  /** 한도 문구 중 **금액으로 읽히는** 값(예: `1,000만원`) — 금액이 없으면 null */
+  /** 한도 문구 — 금액이면 `1,000만원`, 비율·조건이면 그 문구 그대로. 한도 칸이 비었으면 null */
   limitText: string | null;
+  /** `limitText` 의 생김새 — 금액/비율/기타 문구 (2026-12-17: 비율형 공고는 금액으로 읽히지 않아 null 이었다) */
+  limitKind?: "amount" | "rate" | "text" | null;
   /** 한도 칸의 원문 그대로 — 금액이 아닌 조건 문구도 카드가 그대로 보여 준다 */
   limitRaw?: string | null;
   rateText: string | null;

@@ -49,6 +49,21 @@ class SelectionTest(unittest.TestCase):
         self.assertFalse(selection.is_out_of_scope(program("2026년 공공연구기관 기술나눔", "중소기업")))
         self.assertFalse(selection.is_out_of_scope(program("2026년 K-푸드 콜드풀링 시범사업", "식품 제조업체")))
 
+    def test_farm_only_notices_dropped_2026_12_17(self) -> None:
+        # 2026-12-17 점검 — 시군별 농업 단독 공고가 목록에 남아 있었다(소상공인 언급 0)
+        for name in (
+            "[경남] 산청군 2027년 청년창업농 맞춤형 지원사업 신청 공고",
+            "[전남광주] 2027년 원예특작분야 사업신청ㆍ접수 공고",
+            "[경남] 함안군 2027년 과수 고품질 시설현대화사업 신청 공고",
+            "[경남] 진주시 농업기금 융자 특별지원 계획 공고",
+        ):
+            self.assertTrue(selection.is_out_of_scope(program(name, "농업인")), name)
+        # 점포·사업장이 대상이라는 말이 함께 있으면 그대로 둔다
+        self.assertFalse(
+            selection.is_out_of_scope(program("청년창업농 점포 개선 지원", "소상공인")),
+            "소상공인 언급이 있으면 남긴다",
+        )
+
     def test_split_returns_reason(self) -> None:
         kept, dropped = selection.split_by_scope(
             [program("유기질비료 지원"), program("소상공인 점포환경 개선")]

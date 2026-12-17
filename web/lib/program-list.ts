@@ -19,11 +19,11 @@
 import seed from "@/data/programs.json";
 import type { Program } from "./programs";
 import type { ApiProgramItem, ProgramCardItem } from "./card-item";
-import { DEFAULT_SORT, facets, isExpired, isOffTopic, sortPrograms, statusOf, todayKst } from "./program-filter";
+import { DEFAULT_SORT, facets, isExpired, isOffTopic, primeSearchText, sortPrograms, statusOf, todayKst } from "./program-filter";
 import { listBlurb } from "./blurb";
 import { cleanNoticeText } from "./text";
 import { limitAmount } from "./limit-amount";
-import { isLoanRate } from "./fact-labels";
+import { isLoanRate, isRateText } from "./fact-labels";
 import { updatedOn, needsNoticeCheck } from "./programs";
 import { SITE_URL } from "./site";
 
@@ -72,14 +72,19 @@ function buildCards(rows: Program[]): ProgramCardItem[] {
 /** 목록·API·llms.txt 가 함께 쓰는 카드 목록 (마감임박순, 마감된 공고 포함) */
 export const CARD_ITEMS: ProgramCardItem[] = buildCards(seed as Program[]);
 
+// 검색어가 들어가는 칸(이름·요약·기관·해시태그·지역)의 소문자 한 줄을 시작할 때 만들어 둔다 —
+// `?q=` 요청마다 316장을 다시 이어 붙이지 않게(lib/program-filter.ts `primeSearchText`).
+primeSearchText(CARD_ITEMS);
+
 /** 분야·지역 칩 — 실제 데이터에 있는 값만 */
 export const CARD_FACETS: { categories: string[]; regions: string[] } = facets(CARD_ITEMS);
 
 /**
- * 유사 공고 후보(lib/related.ts `pickRelated`) — 소상공인 무관 공고만 빼고 원본 행을 그대로 둔다.
- * 점수제가 다시 정렬하므로 정렬은 필요 없고, 상세·서식 화면이 그릴 때마다 DB 337행을 읽지 않게 한다.
+ * 유사 공고 후보·아는 id — 상세 화면만 쓰는 값이라 `lib/program-pool.ts` 에 따로 둔다(2026-12-17).
+ * 여기서 다시 내보내는 것은 예전 import 경로를 깨지 않기 위해서다. 상세 라우트는 program-pool 을 직접
+ * 불러 카드 목록을 만드는 비용을 내지 않는다.
  */
-export const RELATED_POOL: Program[] = (seed as Program[]).filter((program) => !isOffTopic(program));
+export { KNOWN_IDS, RELATED_POOL } from "./program-pool";
 
 /** 화면에 처음 그리는 카드 수 — 브라우저의 LIST_PAGE 와 같아야 첫 화면이 그대로 유지된다 */
 export const FIRST_PAGE = 20;
@@ -114,6 +119,11 @@ interface ApiRow extends Omit<ApiProgramItem, "status"> {
 
 function apiRowOf(program: Program, card: ProgramCardItem): ApiRow {
   const rate = (program.guide?.rate_text || program.rate_text || "").trim();
+  // 한도 칸 — 금액이면 금액 문구를, 지원 비율(`50~100%`·`60%`)이면 그 문구를 그대로 싣는다(2026-12-17).
+  // 예전에는 금액으로 읽히지 않으면 null 이라, 128308·128396·128332 같은 비율형 공고가 `limitText` 만 비었다.
+  const limit = limitAmount(card.limit_text);
+  const limitText = limit?.text ?? (card.limit_text ? card.limit_text : null);
+  const limitKind: ApiRow["limitKind"] = limitText ? (limit ? "amount" : isRateText(limitText) ? "rate" : "text") : null;
   return {
     id: program.id,
     name: program.name,
@@ -123,7 +133,8 @@ function apiRowOf(program: Program, card: ProgramCardItem): ApiRow {
     provider: program.provider ?? null,
     agency: program.agency ?? null,
     target: program.target ?? null,
-    limitText: limitAmount(card.limit_text)?.text ?? null,
+    limitText,
+    limitKind,
     limitRaw: card.limit_text,
     // 금리 칸에 지원 비율(이차보전·이자 지원)이 들어 있으면 금리로 부르지 않는다(2026-12-14)
     rateText: rate || null,

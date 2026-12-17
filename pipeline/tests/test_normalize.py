@@ -73,8 +73,13 @@ class PeriodTest(unittest.TestCase):
         self.assertEqual(n.recruit_status("2026-11-01", "2026-11-30", today), "soon")
         self.assertEqual(n.recruit_status("2026-10-01", "2026-11-26", today), "closed")
         self.assertEqual(n.recruit_status(None, None, today), "unknown")
-        # 시작 전이 먼 날이면 아직 상태를 모른다(마감 임박 아님)
-        self.assertEqual(n.recruit_status("2027-01-05", None, today), "unknown")
+        # 시작 전은 '기간 불명'이 아니라 '접수 예정'이다 (2026-12-17)
+        # 128332(2027-01-04 시작)가 unknown 이 되어 스냅샷을 줄일 때 해설이 지워졌다
+        self.assertEqual(n.recruit_status("2027-01-05", None, today), "upcoming")
+        self.assertEqual(n.recruit_status("2027-01-04", "2027-02-26", today), "upcoming")
+        # 7일 안에 시작해도 '마감임박(soon)'이 아니다 — soon 은 마감이 7일 안일 때만
+        self.assertEqual(n.recruit_status("2026-11-30", None, today), "upcoming")
+        self.assertEqual(n.recruit_status("2026-11-01", "2027-01-20", today), "open")
 
 
 class RegionTest(unittest.TestCase):

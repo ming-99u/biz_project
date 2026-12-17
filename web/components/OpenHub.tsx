@@ -44,18 +44,19 @@ function badgeClass(status: ReturnType<typeof statusOf>): string {
 function Card({ program, day }: { program: OpenHubItem; day: string }) {
   const status = statusOf(program, day);
   const left = daysLeft(program.apply_end, day);
+  const startLeft = daysLeft(program.apply_start, day);
   return (
-    <li>
+    <li className="min-w-0">
       <Link
         href={`/programs/${encodeURIComponent(program.id)}`}
-        className="card card-hover block border border-[var(--border)] p-4"
+        className="card card-hover block min-w-0 border border-[var(--border)] p-4"
       >
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`badge ${badgeClass(status)}`}>{deadlineBadgeText(status, left)}</span>
+          <span className={`badge ${badgeClass(status)}`}>{deadlineBadgeText(status, left, startLeft)}</span>
           <span className="badge badge-muted">{program.category || "분야"}</span>
           {limitBadge(program.limit_text) ? (
             // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
-            <span className="badge badge-muted">{limitBadge(program.limit_text)}</span>
+            <span className="badge badge-muted max-w-full whitespace-normal break-keep">{limitBadge(program.limit_text)}</span>
           ) : program.hasDocuments ? (
             <span className="badge badge-muted">한도 공고문 확인</span>
           ) : program.needsCheck ? (
@@ -119,7 +120,8 @@ function Group({
         ) : null}
       </div>
       <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--text-subtle)]">{hint}</p>
-      <ul className="mt-3 grid gap-2.5">
+      {/* grid-cols-1(minmax(0,1fr)) — 카드 안 긴 배지가 칸을 밀어내 390px 화면이 넘치지 않게(2026-12-17) */}
+      <ul className="mt-3 grid grid-cols-1 gap-2.5">
         {visible.map((program) => (
           <Card key={program.id} program={program} day={day} />
         ))}
@@ -148,12 +150,16 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
     const live = items.filter((program) => !isExpired(program, day));
     const soon = sortPrograms(live.filter((program) => statusOf(program, day) === "soon"), "deadline");
     const open = sortPrograms(live.filter((program) => statusOf(program, day) === "open"), "deadline");
+    // 접수 예정 — 시작일이 아직 오지 않아 **지금은 신청할 수 없는** 공고(2026-12-17).
+    // 예전에는 이 공고가 '접수 중'으로 분류돼 '지금 신청할 수 있는 공고'로 나갔다.
+    const upcoming = sortPrograms(live.filter((program) => statusOf(program, day) === "upcoming"), "deadline");
     // '상시 접수'(이름·본문에 상시 모집·상시 공고)와 '기간 확인'(기간 표기가 아예 없음)을 나눈다 (2026-12-05)
     const always = sortPrograms(live.filter((program) => statusOf(program, day) === "always"), "deadline");
     // 선착순·예산 소진 시까지 — 마감 압박을 배지로 먼저 보여 준다(2026-12-11)
     const firstcome = sortPrograms(live.filter((program) => statusOf(program, day) === "firstcome"), "deadline");
     const unknown = sortPrograms(live.filter((program) => statusOf(program, day) === "unknown"), "deadline");
-    return { soon, open, firstcome, always, unknown, total: live.length };
+    // 총계는 '지금 신청할 수 있는' 공고 — 접수 예정은 따로 센다(둘을 합쳐 헤더 숫자가 부풀지 않게)
+    return { soon, open, upcoming, firstcome, always, unknown, total: live.length - upcoming.length };
   }, [items, day]);
 
   return (
@@ -165,6 +171,11 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
         {" · "}선착순 <strong className="figure-inline">{groups.firstcome.length}</strong>건
         {" · "}상시 접수 <strong className="figure-inline">{groups.always.length}</strong>건
         {" · "}기간 확인 <strong className="figure-inline">{groups.unknown.length}</strong>건
+        {groups.upcoming.length ? (
+          <>
+            {" · "}접수 예정 <strong className="figure-inline">{groups.upcoming.length}</strong>건
+          </>
+        ) : null}
       </p>
 
       <Group
@@ -184,6 +195,15 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
         day={day}
         moreHref="/programs?status=open"
         moreLabel="접수 중 공고 전체 →"
+      />
+      <Group
+        id="open-upcoming"
+        title="접수 예정 — 아직 열리지 않았어요"
+        hint="시작일이 아직 오지 않은 공고입니다. 지금은 신청할 수 없고, 시작일부터 접수합니다 — 서류를 미리 준비해 두면 좋습니다."
+        rows={groups.upcoming}
+        day={day}
+        moreHref="/programs?status=upcoming"
+        moreLabel="접수 예정 공고 전체 →"
       />
       <Group
         id="open-firstcome"

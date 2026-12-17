@@ -74,7 +74,8 @@ AI 는 발췌가 아니라 **공고문 전문**(첨부에서 뽑은 글자 전�
 
 마감·삭제된 공고의 전문은 매일 마감 처리(`expire`) 때 같이 지운다(`biz_prune_program_sources`).
 
-- **상태**: `biz_programs.status` 는 원래 공고 상태(`open`·`soon`·`always`·`unknown`·`closed`)다. 새 글은 `pending`(AI 대기)으로
+- **상태**: `biz_programs.status` 는 원래 공고 상태(`open`·`upcoming`·`soon`·`always`·`unknown`·`closed`)다.
+  `upcoming` 은 시작일이 아직 오지 않은 공고다(2026-12-17 — 그 전에는 `unknown` 이라 스냅샷을 줄일 때 해설이 먼저 지워졌다). 새 글은 `pending`(AI 대기)으로
   들어가고, AI 가 쓴 해설이 통과하면 그 공고의 상태(`pipeline.publish_status` — 상시면 `always`, 아니면 기간으로 계산)로 바뀐다.
   AI 가 올리지 않기로 한 글은 `skipped`(원문이 바뀌면 다시 `pending`). 마감 정리(`expire`)는 이 두 값을 건드리지 않는다.
 - **화면이 읽는 두 곳 모두에 문이 있다.**

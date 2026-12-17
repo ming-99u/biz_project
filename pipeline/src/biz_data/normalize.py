@@ -303,10 +303,22 @@ def period_from_notice(text: str | None, *, max_chars: int = 160) -> tuple[str |
 
 
 def recruit_status(start: str | None, end: str | None, today: dt.date | None = None) -> str:
-    """open(접수중) · soon(7일 안 마감) · closed(마감) · unknown(기간 불명)."""
+    """open(접수중) · upcoming(접수 예정) · soon(7일 안 마감) · closed(마감) · unknown(기간 불명).
+
+    시작일이 오늘보다 뒤면 **`upcoming`** 이다 (2026-12-17).
+
+    예전에는 시작 전이면 7일 안이면 `soon`, 그보다 멀면 `unknown` 으로 적었다. 그래서
+    `128332`(2027-01-04 시작)가 "기간 불명"이 되어, 스냅샷을 줄일 때 덜어 내는 순서
+    (`ai_refine._TRIM_GROUP`)에서 마감 다음 차례인 무리로 밀렸고 **해설이 통째로 지워졌다**.
+    화면(`web/lib/program-filter.ts`)도 시작일을 보지 않아 같은 공고를 "접수중"으로 그렸다.
+    시작 전은 상태를 모르는 것이 아니라 **아직 열리지 않은 것**이므로 그대로 적어 둔다.
+
+    (7일 안에 시작하는 공고를 예전에 `soon` 으로 적은 것은 `마감임박`과 뜻이 겹쳐 오해를 낳았다 —
+    이제 `soon` 은 마감이 7일 안인 공고에만 쓴다.)
+    """
     today = today or dt.date.today()
     if start and today < dt.date.fromisoformat(start):
-        return "soon" if (dt.date.fromisoformat(start) - today).days <= 7 else "unknown"
+        return "upcoming"
     if end:
         end_date = dt.date.fromisoformat(end)
         if today > end_date:

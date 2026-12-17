@@ -173,6 +173,7 @@ export default async function HomePage() {
           {open.map((program, index) => {
             const status = statusOf(program);
             const left = daysLeft(program.apply_end);
+            const startLeft = daysLeft(program.apply_start);
             return (
               <Fragment key={program.id}>
               <li>
@@ -182,7 +183,7 @@ export default async function HomePage() {
                 >
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-1.5">
-                      <span className={`badge ${statusBadgeClass(status)}`}>{deadlineBadgeText(status, left)}</span>
+                      <span className={`badge ${statusBadgeClass(status)}`}>{deadlineBadgeText(status, left, startLeft)}</span>
                       <span className="badge badge-muted">{program.category || "분야"}</span>
                       <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
                     </p>
