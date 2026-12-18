@@ -23,12 +23,24 @@ const LOOSE_PAIR = new RegExp(`\\s[${MOJIBAKE_CHARS}]{2,}\\s`, "g");
  * 2~40자짜리 덩어리가 두 번 이상 그대로 이어지면 한 번만 남긴다.
  */
 const REPEATED_PHRASE = /(.{2,40}?)\1{1,}/g;
+/** 한글이 든 덩어리인가 — 되풀이를 접어도 되는지 가르는 기준(파이프라인과 같은 규칙) */
+const HANGUL = /[가-힣]/;
 
+/**
+ * 되풀이를 한 번만 남긴다 — **한글이 든 덩어리만** 접는다.
+ *
+ * 2026-12-18: 이 함수가 숫자·이메일까지 접어 값을 망가뜨렸다. `,000` 이 되풀이된 것을 보고
+ * `임의부담금 5,000,000원` → `5,000원`, `jwjwjw@kead.or.kr` → `jw@kead.or.kr`, `02-000-0000` → `02-00`,
+ * `2026.11.11` → `2026.11` 로 만들어 128033 화면에는 잘못된 신청 이메일이 나갔다.
+ * 수집 파이프라인(`pipeline/src/biz_data/normalize.py` 의 `collapse_repeats`)은 2026-12-10 에 같은 가드를
+ * 넣었는데 화면 쪽 함수만 그 수정을 못 받았다. 두 곳이 같은 값을 내도록 규칙을 똑같이 맞춘다 —
+ * 숫자·기호만 되풀이된 것은 값이므로 그대로 둔다.
+ */
 export function collapseRepeats(value: string | null | undefined): string {
   let text = String(value ?? "");
   // `((A)(A))(A)` 처럼 겹쳐 줄어든 결과가 또 되풀이될 수 있어 세 번까지 돌린다
   for (let pass = 0; pass < 3; pass += 1) {
-    const next = text.replace(REPEATED_PHRASE, "$1");
+    const next = text.replace(REPEATED_PHRASE, (match, chunk: string) => (HANGUL.test(chunk) ? chunk : match));
     if (next === text) break;
     text = next;
   }
