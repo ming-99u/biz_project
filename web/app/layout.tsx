@@ -7,6 +7,7 @@ import NavBar from "@/components/NavBar";
 import FloatingNav from "@/components/FloatingNav";
 import AdSenseScript from "@/components/AdSenseScript";
 import LeftRailAd from "@/components/LeftRailAd";
+import NotOfficialNotice from "@/components/NotOfficialNotice";
 import Analytics from "@/components/Analytics";
 import MoaSeries from "@/components/MoaSeries";
 import { yearHub, yearHubHref } from "@/lib/year-hub";
@@ -98,6 +99,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AstryxProviders>
           <SessionProvider>
           <NavBar />
+          {/* 본문 위 한 줄 고지 — 다른 모아 사이트와 같은 자리(2026-12-18). 푸터의 긴 고지와 함께 둔다 */}
+          <NotOfficialNotice />
           {/* 왼쪽 고정 사이드바 광고 (데스크탑, 실제 본문과 겹치지 않고 240px 스크롤한 뒤에만) */}
           <LeftRailAd />
           <main id="main-content">{children}</main>

@@ -41,6 +41,7 @@
   python -m biz_data collect … --sources-out /tmp/sources.json        # 이번에 읽은 전문을 커밋하지 않는 파일로
   python -m biz_data sources-apply --in /tmp/sources.json             # 그 파일을 DB 에 넣는다
   python -m biz_data source-refill --limit 10 --budget 240            # 전문이 안 채워진 글을 조금씩 다시 받는다(--dry-run)
+  python -m biz_data repair-collapsed --before 2026-12-10 --api-pages 14  # 2026-12-10 이전에 잘려 들어간 값(금액·이메일)을 원문에서 되살린다(--apply 로 쓰기)
 
   스냅샷에 바로 해설까지 넣기(웹이 읽는 파일):
   python -m biz_data refine --in ../web/data/programs.json --out ../web/data/programs.json --flat
@@ -72,6 +73,7 @@ from . import (
     pipeline,
     quality,
     refine,
+    repair,
     reviews,
     selection,
     tidy,
@@ -513,6 +515,57 @@ def _require_db() -> Supabase:
     return db
 
 
+def cmd_repair_collapsed(args: argparse.Namespace) -> int:
+    """2026-12-10 이전에 잘려 들어간 값(금액·이메일·날짜)을 원문에서 되살린다 — 증거가 있을 때만 덮어쓴다."""
+    db = Supabase.from_env()
+    if db is None:
+        print("SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY 가 필요합니다(글·전문을 읽고 고쳐야 합니다).", file=sys.stderr)
+        return 2
+    ids = [value.strip() for value in (args.ids or "").split(",") if value.strip()]
+    # `PBLN_000000000128033` 만 적어도 되게 — DB 의 id 는 `bizinfo:PBLN_…` 형식이다
+    ids = [value if ":" in value else f"bizinfo:{value}" for value in ids]
+    if not ids and not args.before:
+        ids = repair.known_damage_ids()
+
+    daily: list[dict] = []
+    if args.api_pages:
+        try:
+            from .sources.bizinfo import Bizinfo
+
+            source = Bizinfo()
+            for page in range(1, args.api_pages + 1):
+                items, total = source.fetch(page)
+                daily.extend(source.to_normalized(raw).to_dict() for raw in items)
+                if len(items) < source.page_size or page * source.page_size >= total:
+                    break
+            print(f"출처 목록 {len(daily)}건을 받아 요약·지원대상 대조에 씁니다")
+        except RuntimeError as error:
+            print(f"출처 목록을 받지 못했습니다({error}) — 요약·지원대상은 건너뜁니다", file=sys.stderr)
+
+    report = repair.repair(
+        db,
+        ids=ids,
+        before=args.before if not ids else None,
+        limit=args.limit,
+        dry_run=not args.apply,
+        api_pages=args.api_pages,
+        budget=args.budget,
+        cache_dir=args.cache_dir,
+        daily=daily or None,
+    )
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print(
+        f"복구 {'대상' if not args.apply else '완료'} {len(report['restored'])}건 · 칸 {report['fields']}개 · "
+        f"그대로 {len(report['unchanged'])}건 · 실패 {len(report['failed'])}건"
+    )
+    if not args.apply and report["restored"]:
+        print("미리보기입니다 — 실제로 쓰려면 --apply 를 붙이세요")
+    # 한 건이 실패해도(첨부 링크 만료·스캔본) 다음 단계(--apply)를 막지 않는다 — 모두 실패했을 때만 빨간불
+    if report["failed"] and not report["restored"] and not report["unchanged"]:
+        return 1
+    return 0
+
+
 def cmd_tidy_notices(args: argparse.Namespace) -> int:
     rows = pipeline.load_rows(args.input)
     tidied, changed = tidy.tidy_rows(rows)
@@ -816,6 +869,19 @@ def main(argv: list[str] | None = None) -> int:
     expire_cmd.add_argument("--today", default=None, help="이 날짜(KST, YYYY-MM-DD)로 판단 — 기본은 오늘")
     expire_cmd.add_argument("--dry-run", action="store_true", help="내리지 않고 몇 건인지만 본다")
     expire_cmd.set_defaults(func=cmd_expire)
+
+    repair_cmd = sub.add_parser(
+        "repair-collapsed",
+        help="2026-12-10 이전에 잘려 들어간 값(금액·이메일·날짜)을 원문에서 되살린다 — 기본은 미리보기",
+    )
+    repair_cmd.add_argument("--ids", default="", help="쉼표로 구분한 공고 번호(PBLN_… 또는 bizinfo:PBLN_…). 비우면 --before 로 고른다")
+    repair_cmd.add_argument("--before", default="2026-12-10", help="이 날(YYYY-MM-DD) 전에 처음 들어온 글을 대상으로")
+    repair_cmd.add_argument("--limit", type=int, default=50, help="한 번에 볼 글 수")
+    repair_cmd.add_argument("--api-pages", type=int, default=0, help="기업마당 목록 페이지 수 — 주면 요약·지원대상도 대조해 되살린다")
+    repair_cmd.add_argument("--budget", type=float, default=600, help="첨부 내려받기 시간 예산(초)")
+    repair_cmd.add_argument("--cache-dir", default="tmp/attachments", help="첨부 캐시 폴더")
+    repair_cmd.add_argument("--apply", action="store_true", help="실제로 DB 에 쓴다(기본은 무엇을 바꿀지 보기만)")
+    repair_cmd.set_defaults(func=cmd_repair_collapsed)
 
     tidy_cmd = sub.add_parser("tidy-notices", help="이미 모인 공고 요약·신청방법의 원문 기호와 상투 문구를 다듬는다")
     tidy_cmd.add_argument("--in", dest="input", default="../web/data/programs.json", help="공개 스냅샷(기본 ../web/data/programs.json)")

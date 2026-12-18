@@ -84,6 +84,17 @@ export function isAllowed(pathname: string, surface: AdSurface): boolean {
 }
 
 /**
+ * 본문 위에 '공식 정부 사이트 아님' 고지를 보일지 — 광고 지면이 하나라도 있는 경로(2026-12-18).
+ *
+ * 복지모아·교원모아·공공임대모아는 이 줄을 본문 위에 두는데 비즈모아만 푸터 고지뿐이었다
+ * (`_chk1218/report-2026-12-18.md` ②). 광고가 없는 화면(약관·소개·입력·운영자)은 안내할 상업 지면도
+ * 없으므로 두지 않는다.
+ */
+export function showsNotOfficialNotice(pathname: string): boolean {
+  return allowedSurfaces(pathname).length > 0;
+}
+
+/**
  * 애드센스 스크립트 자체를 넣을지 — 광고 지면이 없는 경로에는 스크립트도 싣지 않는다.
  * 대시보드에서 자동 광고를 켜더라도 그 화면엔 나올 수 없게.
  */

@@ -1,0 +1,72 @@
+name: 잘린 값 복구 (2026-12-18)
+
+# 2026-12-10 이전에 수집돼 DB 에 잘려 들어간 값(금액·이메일·날짜)을 원문에서 되살린다.
+# 화면 함수는 PR #57 에서 고쳤지만, 이미 잘린 값은 공고문 첨부를 다시 받아야만 돌아온다.
+# 기본은 **미리보기**(apply=false) — 무엇을 바꿀지 먼저 보고 true 로 한 번 더 돌린다.
+# 자세한 배경·안전장치: docs/repair-collapsed-2026-12-18.md
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: "이 날(YYYY-MM-DD) 전에 처음 들어온 글"
+        required: false
+        default: "2026-12-10"
+      limit:
+        description: "한 번에 볼 글 수"
+        required: false
+        default: "50"
+      api_pages:
+        description: "기업마당 목록 페이지 수(0이면 요약·대상 생략)"
+        required: false
+        default: "14"
+      apply:
+        description: "실제로 DB 에 쓸지 (true/false)"
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 의존성
+        run: pip install "pypdf>=6.0" "olefile>=0.46"
+
+      - name: 대상 미리보기 (무엇을 바꿀지)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BIZINFO_API_KEY: ${{ secrets.BIZINFO_API_KEY }}
+          PYTHONPATH: src
+        run: |
+          python -m biz_data repair-collapsed \
+            --before "${{ inputs.before }}" \
+            --limit "${{ inputs.limit }}" \
+            --api-pages "${{ inputs.api_pages }}"
+
+      - name: 복구 (apply=true 일 때만)
+        if: ${{ inputs.apply == 'true' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || 'https://qrxqfntxfclczibcwgli.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BIZINFO_API_KEY: ${{ secrets.BIZINFO_API_KEY }}
+          PYTHONPATH: src
+        run: |
+          python -m biz_data repair-collapsed \
+            --before "${{ inputs.before }}" \
+            --limit "${{ inputs.limit }}" \
+            --api-pages "${{ inputs.api_pages }}" \
+            --apply
