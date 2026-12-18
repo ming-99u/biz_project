@@ -268,6 +268,25 @@ class Supabase:
         result = self._request("PATCH", f"biz_programs?{query}", fields, prefer="return=representation")
         return bool(isinstance(result, list) and result)
 
+    def programs_before(self, day: str, *, cap: int = 200) -> list[dict[str, Any]]:
+        """그 날(YYYY-MM-DD) 전에 처음 들어온 글의 표시만 — 2026-12-18 값 복구(repair)의 대상 목록.
+
+        `created_at` 은 행이 처음 들어온 시각이다. 화면 함수가 값을 깎던 시기(2026-12-10 이전)에
+        수집된 글을 고르는 데 쓴다. 건너뜀(skipped)·지운 글은 뺀다 — 화면에 안 나가는 값은 고칠 이유가 없다.
+        """
+        query = urllib.parse.urlencode(
+            {
+                "select": "id,source_id,content_hash,updated_at,status,attachment_hash",
+                "created_at": f"lt.{day}",
+                "status": "not.in.(skipped)",
+                "deleted_at": "is.null",
+                "order": "created_at.asc,id.asc",
+                "limit": str(max(1, cap)),
+            }
+        )
+        rows = self._request("GET", f"biz_programs?{query}")
+        return [row for row in rows or [] if isinstance(row, dict)]
+
     # ── 공고문 전문 (biz_program_sources — 007_biz_program_sources.sql) ──
     def _sources(self, query: str) -> list[dict[str, Any]]:
         try:
