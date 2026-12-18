@@ -388,6 +388,19 @@ export function updatedOn(
 }
 
 /**
+ * 글이 **공개된** 날(YYYY-MM-DD) — AI 해설을 써서 공개한 시각, 없으면 원문 수정일.
+ *
+ * 2026-12-18: RSS 는 "새 공고"를 보여 주는 곳인데 `updated_at`(기업마당 **원문 수정일**)으로 정렬해
+ * 오늘 공개한 글(128330 12-10 · 128312 12-09 · 128065 11-23 · 127812 11-18)이 탑30 밖으로 밀렸다.
+ * 구독기에서 "새 글"은 우리가 공개한 시점이다 — `updatedOn`(둘 중 최신)과 달리 생성일을 먼저 본다.
+ */
+export function publishedOn(
+  program: Pick<Program, "updated_at"> & { guide?: ProgramGuide | null },
+): string | null {
+  return kstDate(program.guide?.generated_at) ?? kstDate(program.updated_at);
+}
+
+/**
  * 공고문을 직접 봐야 하는 공고인가 — 금액도 기간도 못 뽑은 글 (2026-12-10).
  *
  * 라이브 사례(127845·127749): 첨부가 0바이트로 내려와 `지원 금액`이 문자 그대로 '공고 확인',

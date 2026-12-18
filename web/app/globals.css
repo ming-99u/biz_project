@@ -253,6 +253,14 @@ button, [role="button"] { cursor: pointer; }
 .ad-wrap:has(ins[data-ad-status="unfilled"]) { display: none; }
 .ad-placeholder { min-height: 120px; border-radius: var(--r-md); background: var(--surface-subtle); }
 
+/* 본문 위 한 줄 고지 — 복지모아·교원모아·공공임대모아와 같은 자리·같은 모양(2026-12-18).
+   주소(biz.mmooaa.com)와 이름 때문에 공공기관 사이트로 오인하지 않도록 광고보다 먼저 보이게 둔다.
+   좁은 화면(390px)에서 문장이 어색하게 끊기지 않도록 text-wrap: pretty (모르는 브라우저는 무시) */
+.not-official-notice { background: var(--surface-subtle); border-bottom: 1px solid var(--border); }
+.not-official-notice p { max-width: 1080px; margin: 0 auto; padding: 7px 20px; font-size: 13px; line-height: 1.5; color: var(--text-muted); word-break: keep-all; text-wrap: pretty; }
+.not-official-notice strong { color: var(--text); font-weight: 600; }
+.not-official-notice a { padding: 14px 2px; margin: 0; color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+
 /* 왼쪽 고정 사이드바 광고 — 자리(left)와 폭은 components/LeftRailAd.tsx 가 실제 본문 좌표로 정한다.
    폭이 안 들어가면 아예 렌더링하지 않으므로 여기서는 붙는 규칙만 둔다. */
 .left-rail-ad { position: fixed; top: 112px; z-index: 10; }
