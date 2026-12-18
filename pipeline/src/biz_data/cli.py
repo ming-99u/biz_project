@@ -560,7 +560,10 @@ def cmd_repair_collapsed(args: argparse.Namespace) -> int:
     )
     if not args.apply and report["restored"]:
         print("미리보기입니다 — 실제로 쓰려면 --apply 를 붙이세요")
-    return 0 if not report["failed"] else 1
+    # 한 건이 실패해도(첨부 링크 만료·스캔본) 다음 단계(--apply)를 막지 않는다 — 모두 실패했을 때만 빨간불
+    if report["failed"] and not report["restored"] and not report["unchanged"]:
+        return 1
+    return 0
 
 
 def cmd_tidy_notices(args: argparse.Namespace) -> int:
