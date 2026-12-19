@@ -150,20 +150,23 @@ jobs:
           set -u
           base="${BASE_URL%/}"
           total=0; ok=0
-          warm() { # $1=path, $2=extra curl args
+          warm() { # $1=경로, 나머지 인자는 curl 에 그대로 넘긴다(헤더 등)
+            local path="$1"; shift
             total=$((total+1))
-            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 ${2:-} "$base$1" 2>/dev/null || echo 000)
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "$@" "$base$path" 2>/dev/null || echo 000)
             [ "$code" = "200" ] && ok=$((ok+1))
-            printf '  %s %s\n' "$code" "$1"
+            printf '  %s %s\n' "$code" "$path"
             sleep 0.5
           }
           # RSC 프리페치 헤더 — 방문자가 링크에 마우스를 올리거나 화면을 넘길 때 나가는 요청과 같은 모양
+          # 배열은 "${rsc[*]}" 로 넘기면 한 문자열이 되어 '1'·'text/x-component' 가 URL 로 취급된다 —
+          # "${rsc[@]}" 로 각 인자를 그대로 넘겨 curl 이 -H 헤더로 인식하게 한다(2026-12-19 수정).
           rsc=(-H 'RSC: 1' -H 'Next-Router-Prefetch: 1' -H 'Accept: text/x-component')
           echo "엣지 캐시 워밍: $base"
           paths=(/ /programs /open /funds /compare /prepare/2026 /about)
           for p in "${paths[@]}"; do
             warm "$p"
-            warm "$p?_rsc=warm" "${rsc[*]}"
+            warm "$p?_rsc=warm" "${rsc[@]}"
           done
           # 지금 신청 가능한 공고 — 상세와 서식 다운로드(실패가 가장 많이 나던 화면)까지
           ids=$(curl -sS --max-time 25 "$base/api/programs?limit=30&offset=0" 2>/dev/null \
@@ -173,7 +176,7 @@ jobs:
             n=$((n+1))
             enc=$(jq -rn --arg s "$id" '$s|@uri')
             warm "/programs/$enc"
-            warm "/programs/$enc?_rsc=warm" "${rsc[*]}"
+            warm "/programs/$enc?_rsc=warm" "${rsc[@]}"
             warm "/programs/$enc/download"
           done
           echo "워밍 완료: ${ok}/${total} 200 (공고 ${n}건)"

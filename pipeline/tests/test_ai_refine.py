@@ -629,6 +629,64 @@ class SnapshotTest(unittest.TestCase):
         self.assertTrue(all(r["guide"].get("guide_text") for r in open_rows), f"접수 중 글의 해설 본문이 지워졌다: {note}")
         self.assertIn("마감", note)
 
+    def test_trim_snapshot_drops_duplicate_extras_before_open_guide_text(self):
+        """2026-12-19 후속 — 활성 글에서 guide 와 똑같은 최상위 칸(문서·함정·제외)을 해설 본문보다 먼저 던다.
+
+        guide 를 그대로 두고 최상위에 같은 값을 한 번 더 싣고 있었다(실데이터 365행에서 활성 글만 약 130KB).
+        이 중복을 먼저 던지면 상한을 조금 넘겨도 접수 중 글의 guide_text 가 살아남는다.
+        """
+        docs = ["사업자등록증명", "국세·지방세 완납 증빙", "사업계획서"] * 20
+        pitfalls = ["선정 뒤 기한 안에 서류를 내지 않으면 취소돼요."] * 20
+        exclusions = ["휴·폐업 중인 기업", "국세 체납 기업"] * 20
+        rows = [
+            {
+                "id": f"s:open{index}",
+                "name": "공고",
+                "status": "open",
+                "apply_end": "2099-12-31",
+                "documents": docs,
+                "pitfalls": pitfalls,
+                "exclusions": exclusions,
+                "hashtags": ["소상공인", "자금"],
+                "guide": {
+                    "headline": "해설",
+                    "guide_text": "나" * 800,
+                    "documents": docs,
+                    "pitfalls": pitfalls,
+                    "exclusions": exclusions,
+                },
+            }
+            for index in range(10)
+        ]
+        full = ai_refine.snapshot_bytes(rows)
+        trimmed, note = ai_refine.trim_snapshot(rows, budget=full - 5_000)
+        self.assertLessEqual(ai_refine.snapshot_bytes(trimmed), full - 5_000)
+        self.assertTrue(all(r["guide"].get("guide_text") for r in trimmed), f"접수 중 글의 해설 본문이 지워졌다: {note}")
+        self.assertTrue(any("documents" not in r for r in trimmed), "guide 와 겹치는 최상위 칸을 먼저 덜어낸다")
+        self.assertTrue(all(r["guide"].get("documents") for r in trimmed), "guide 안의 문서 목록은 남긴다")
+        self.assertTrue(all("hashtags" in r for r in trimmed), "guide 에 없는 해시태그는 남긴다")
+        self.assertIn("중복 부가 칸", note)
+        self.assertNotIn("해설 본문", note)
+
+    def test_trim_snapshot_default_budget_keeps_guide_text_at_365_row_scale(self):
+        """상한 2,250,000B — 실데이터 규모(약 2.0MB)에서 해설 본문을 하나도 덜지 않는다."""
+        rows = [
+            {
+                "id": f"s:{index}",
+                "name": "공고",
+                "status": "open",
+                "summary": "가" * 2400,
+                "guide": {"headline": "해설", "guide_text": "나" * 250, "limit_text": "5,000만원"},
+            }
+            for index in range(250)
+        ]
+        size = ai_refine.snapshot_bytes(rows)
+        self.assertGreater(size, 1_900_000, "옛 상한 규모는 넘고")
+        self.assertLess(size, ai_refine.SNAPSHOT_BUDGET_BYTES, "새 상한 안에는 들어간다")
+        trimmed, note = ai_refine.trim_snapshot(rows)
+        self.assertEqual(note, "그대로")
+        self.assertTrue(all(r["guide"].get("guide_text") for r in trimmed), "해설 본문이 모두 남는다")
+
     def test_collect_keeps_ai_guides_and_keeps_new_posts_out_of_snapshot(self):
         """수집(collect)은 스냅샷의 AI 해설을 규칙 해설로 덮지 않고, 새 글을 공개 스냅샷에 넣지 않는다."""
 

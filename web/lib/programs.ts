@@ -280,6 +280,10 @@ function cleanProgramText(program: Program): Program {
   const guide = program.guide;
   return {
     ...program,
+    // 2026-12-19: 스냅샷을 덜 때 마감 글의 부가 칸(hashtags·attachments)을 버리므로 없을 수 있다 —
+    // 화면·테스트가 늘 배열을 기대하도록 빈 배열로 채운다(값을 지어 내지 않고 "없음"을 표현).
+    hashtags: Array.isArray(program.hashtags) ? program.hashtags : [],
+    attachments: Array.isArray(program.attachments) ? program.attachments : [],
     summary: cleanNoticeText(program.summary),
     target: cleanNoticeText(program.target),
     limit_text: program.limit_text ? cleanNoticeText(program.limit_text) : program.limit_text,

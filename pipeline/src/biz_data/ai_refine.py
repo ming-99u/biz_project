@@ -724,7 +724,12 @@ def _db_public_rows(db: Any) -> list[dict[str, Any]]:
 # 파일은 `indent=2` 로 저장해, 실제 파일이 상한을 13% 넘는 2.15MB 였고 그 상태에서 상한에 "딱 맞춰"
 # 365행 전부의 guide_text 가 지워졌다(공개 스냅샷 365행 · guide_text 0건). 이제 저장도 잰 것과 같은
 # 압축 JSON(구분자 공백 없음)으로 하고, `snapshot_bytes()` 가 그 파일의 실제 바이트 수를 돌려준다.
-SNAPSHOT_BUDGET_BYTES = 1_900_000
+#
+# 2026-12-19 후속 — 압축 JSON 실측 1,898,192B(guide_text 없이)가 옛 상한 1,900,000B 에 거의 맞아
+# guide_text(글당 약 700B)가 한 건도 들어가지 못했다. 365행 + AI 해설 본문을 모두 담으면 2.3MB 안팎이고
+# gzip 으로는 520KB 안팎이라 Worker 번들 상한에 여유가 있다. 상한을 2,250,000B 로 올려 해설 본문이
+# 우선 살아남게 한다(그래도 넘칠 때는 아래 `trim_snapshot` 이 중복 칸부터 덜어 낸다).
+SNAPSHOT_BUDGET_BYTES = 2_250_000
 
 # 저장 형식 — web/data/programs.json 은 사람이 읽는 파일이 아니라 번들에 들어가는 데이터다.
 # 들여쓰기(2칸)를 빼면 같은 내용이 약 13% 작아진다(2026-12-19 실측 2,148,436 → 1,851,186바이트).
@@ -743,6 +748,9 @@ def snapshot_bytes(rows: list[dict[str, Any]]) -> int:
 
 # 스냅샷을 덜 때 무리 밖에서 한 번에 덜어 내는 칸 — 마감 글에서 먼저 뺀다(카드·목록은 이 칸을 안 쓴다).
 _TRIM_EXTRAS = ("attachments", "documents", "pitfalls", "exclusions", "hashtags", "attachment_summary")
+# `guide` 가 이미 똑같이 갖고 있는 최상위 칸 — 활성 글에서도 해설 본문(guide_text)보다 먼저 덜어 낸다.
+# attachments·hashtags 는 guide 에 없고 목록·검색이 쓰므로 여기 넣지 않는다.
+_TRIM_DUPLICATE_EXTRAS = ("documents", "pitfalls", "exclusions", "attachment_summary")
 
 
 
@@ -761,6 +769,8 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     2026-12-19: 재는 단위를 저장 단위(압축 JSON·실제 바이트)로 바꾸고(위 상한 설명), **마감 글에서 먼저**
     해설 본문을 덜어 접수 중 글의 해설 본문이 살아남게 순서를 명시했다. 해설 본문은 "무엇을 받는지"를
     말하는 AI 인용의 핵심이라, 마감된 공고의 본문보다 접수 중 공고의 본문이 훨씬 값지다.
+    같은 날 후속: 활성 글의 `guide` 와 똑같은 최상위 부가 칸(문서·함정·제외·첨부 요약)을
+    해설 본문보다 먼저 덜어 내는 단계를 넣었다(상한도 2,250,000B 로 올림).
     """
 
     def size_of(row: dict[str, Any]) -> int:
@@ -809,12 +819,31 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
                 changed = True
         return changed
 
+    def drop_duplicate_extras(row: dict[str, Any]) -> bool:
+        """guide 와 똑같은 최상위 칸만 덜어 낸다 — 활성 글에서도 해설 본문(guide_text)보다 먼저.
+
+        2026-12-19: 365행에서 `documents`·`pitfalls`·`exclusions`(와 AI 글의 `attachment_summary`)가
+        guide 안의 같은 값과 겹쳐 활성 글만 약 130KB 를 차지했다. 이 중복을 먼저 덜면 접수 중 글의
+        해설 본문을 지키면서 상한을 맞출 수 있다.
+        """
+        guide = row.get("guide")
+        if not isinstance(guide, dict):
+            return False
+        changed = False
+        for key in _TRIM_DUPLICATE_EXTRAS:
+            if key in row and key in guide and row[key] == guide[key]:
+                row.pop(key, None)
+                changed = True
+        return changed
+
     steps: list[str] = []
-    # 단계 순서 — 마감 글의 해설 본문 → 마감 글의 카드 밖 칸 → 나머지 글의 해설 본문 → 해설 전체.
+    # 단계 순서 — 마감 글의 해설 본문 → 마감 글의 카드 밖 칸 → 중복 부가 칸 → 나머지 글의 해설 본문 → 해설 전체.
+    # 중복 부가 칸은 guide 가 이미 가진 값이라 활성 글의 guide_text 보다 먼저 덜어도 잃는 것이 없다.
     # 여기까지 와도 모자라면 마지막 단계가 접수 중 글의 해설까지 던진다(모든 단계는 우선순위 순).
     stages: list[tuple[str, set[int] | None, object]] = [
         ("마감 글 해설 본문", closed, drop_guide_text),
         ("마감 글 부가 칸", closed, drop_extras),
+        ("중복 부가 칸", None, drop_duplicate_extras),
         ("해설 본문", None, drop_guide_text),
         ("해설", None, drop_guide),
     ]
