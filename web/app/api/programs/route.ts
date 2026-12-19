@@ -24,7 +24,7 @@
  *  수집·AI 반영 뒤 재배포에서 갱신된다(docs/isr-cache.md).
  */
 import { NextRequest, NextResponse } from "next/server";
-import { filterPrograms, todayKst } from "@/lib/program-filter";
+import { filterPrograms, statusOf, todayKst } from "@/lib/program-filter";
 import { CARD_ITEMS, apiItems, apiTotal } from "@/lib/program-list";
 import { SITE_URL } from "@/lib/site";
 import { corsHeaders, guardRequestBurst } from "@/lib/api-guard";
@@ -53,8 +53,11 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // ── ① 검색(게시판 글쓰기) — 2글자부터, 최대 20건
+  // ── ① 검색(게시판 글쓰기·AI 에이전트) — 2글자부터, 최대 20건
   if (q.length >= 2) {
+    const today = todayKst();
+    // 2026-12-19: 검색 응답이 6칸뿐이라 에이전트가 "얼마·언제까지"를 한 번에 읽지 못했다.
+    // 목록 응답과 같은 이름으로 한도·상태·마감일·서류 여부를 더한다(기존 칸은 그대로).
     const items = filterPrograms(CARD_ITEMS, { q })
       .slice(0, pageSize)
       .map((program) => ({
@@ -66,6 +69,11 @@ export async function GET(req: NextRequest) {
         // 2026-12-17 — 기계(에이전트)가 검색 결과로 링크를 만들 수 있게 상세 주소를 함께 싣는다.
         // 다른 세 사이트의 검색 응답과 모양을 맞춘다(복지모아 `/api/post/{slug}`).
         detailUrl: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
+        limitText: program.limit_text || null,
+        applyStart: program.apply_start || null,
+        applyEnd: program.apply_end || null,
+        status: statusOf(program, today),
+        hasDocuments: Boolean(program.hasDocuments),
       }));
     return NextResponse.json(
       { items },

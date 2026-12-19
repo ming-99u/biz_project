@@ -128,7 +128,11 @@ export default async function AdminHome() {
         <>
           {/* ── 공고 요약 ───────────────────────────────────── */}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="공고 전체" value={fmt(o.programs.total)} sub="삭제 제외 · DB 기준" />
+            <Stat
+              label="공고 전체"
+              value={fmt(o.programs.total)}
+              sub={o.programs.offTopic ? `삭제 제외 · 소상공인 무관 ${fmt(o.programs.offTopic)}건 뺌` : "삭제 제외 · DB 기준"}
+            />
             <Stat
               label="접수 중"
               value={fmt(o.programs.open)}
@@ -161,6 +165,9 @@ export default async function AdminHome() {
                 <Row label="첨부 있음" value={fmt(o.programs.withAttachment)} />
                 <Row label="첨부 본문 파싱" value={fmt(o.attachmentText)} />
                 <Row label="해설(2차 가공) 반영" value={fmt(o.programs.withGuide)} />
+                {/* 목록(/programs)이 거르는 소상공인 무관 공고 — 2026-12-19 전에는 이 수가 '공고 전체'에 섞여
+                    366 vs 목록 322 처럼 숫자가 어긋났다 */}
+                <Row label="소상공인 무관 (목록에서 뺌)" hint="농림·어업·데이터센터 등" value={fmt(o.programs.offTopic)} />
               </ul>
               <p className="mt-2 text-[12.5px] leading-relaxed text-[var(--text-subtle)]">
                 첨부 본문을 못 뽑은 공고는 해설이 &ldquo;공고 확인&rdquo;으로 남습니다. 첨부가 스캔 이미지면 파서가 글자를 읽지 못해요.
@@ -271,7 +278,7 @@ export default async function AdminHome() {
           </Section>
 
           {/* ── 계산기 기준값 ──────────────────────────────── */}
-          <Section title="계산기 기준값 · 금리표" note="biz_calc_rules · biz_funds">
+          <Section title="계산기 기준값 · 금리표" note="biz_calc_rules (금리표는 funds 행 · /funds 화면과 같은 값)">
             <ul className="divide-y divide-[var(--border)]">
               {o.calcRules.map((r) => (
                 <li key={r.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">

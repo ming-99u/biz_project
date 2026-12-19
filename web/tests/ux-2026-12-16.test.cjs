@@ -6,7 +6,8 @@
 //  2) 브라우저로 넘기는 카드는 **첫 20장**뿐이고(HTML 569KB → 97KB), 나머지는 화면이 `/api/programs` 에서
 //     받아 이어 붙인다. 첫 화면·색인 링크는 그대로다.
 //  3) 첫 20장은 **마감되지 않은 공고**다 — 마감임박순 앞쪽이 이미 마감된 글이면 화면이 비어 버린다.
-//  4) 엣지 캐시 worker 는 RSC·prefetch 요청을 캐시하지 않고, Durable Object 클래스를 직접 내보낸다.
+//  4) 엣지 캐시 worker 는 캐시 판단을 edge-cache-rules.mjs 에 맡기고, Durable Object 클래스를 직접 내보낸다.
+//     (2026-12-19: 공개 RSC(프리페치)는 캐시한다 — 판단 규칙과 이유는 tests/cpu-1219.test.cjs)
 //  5) 메타 설명은 문장 중간에서 끊기지 않고, 한도·마감이 스니펫에 남는다.
 //  6) 첨부에 서식 파일이 없다고 "서식이 따로 없는 공고"라고 단정하지 않는다(별지 서식이 본문에 있다).
 //  7) 기간 연장 공고는 숫자를 바꾸지 않고 "(기간 연장)"으로 표시한다.
@@ -88,8 +89,8 @@ assert.match(browser, /allRef/, "받는 중에도 첫 카드는 그대로 둔다
 const worker = read("worker.ts");
 assert.match(worker, /export \{ DOQueueHandler \} from "\.\/\.open-next\/worker\.js"/, "DO 클래스를 직접 내보낸다");
 assert.ok(!/export \* from/.test(worker), "export * 로는 wrangler 가 DO 클래스를 찾지 못한다(2026-12-16 배포 경고)");
-assert.match(worker, /request\.headers\.get\("RSC"\)/, "RSC 요청은 캐시하지 않는다");
-assert.match(worker, /Next-Router-Prefetch/, "prefetch 도 캐시하지 않는다");
+assert.match(worker, /from "\.\/edge-cache-rules\.mjs"/, "캐시 판단은 테스트 가능한 규칙 모듈이 한다(2026-12-19)");
+assert.match(worker, /cacheRule\(/, "worker 는 규칙에 물어 캐시한다");
 assert.match(worker, /CF_VERSION_METADATA/, "캐시 키에 배포 판을 쓴다");
 const wrangler = read("wrangler.jsonc");
 assert.match(wrangler, /"version_metadata": \{ "binding": "CF_VERSION_METADATA" \}/);

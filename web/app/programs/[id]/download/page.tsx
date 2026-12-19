@@ -37,15 +37,21 @@ export const revalidate = false;
 
 /**
  * 배포 때 서식이 있는 공고의 다운로드 화면을 미리 그려 둔다 — 첫 방문 요청에서 렌더하지 않게.
- * (서식 번호 `?i=` 는 이제 서버가 읽지 않으므로 한 벌만 그리면 된다. 목록에 없는 새 공고는 요청 때 만든다)
+ * (서식 번호 `?i=` 는 서버가 읽지 않으므로 공고 하나에 한 벌만 그리면 된다)
+ *
+ * 2026-12-19: 상한을 120 → 500 으로 올렸다. Cloudflare 24시간(12-18~12-19) 실패 상위 URL 이 전부
+ * `/programs/…/download` 였고(옛 공고 127988·127233·126686…), 그 화면들은 정적 생성 상한 밖이라
+ * 요청 때마다 그려지며 Workers 무료 CPU 10ms 를 넘겼다(`Worker exceeded CPU time limit` 503). 공고
+ * 300여 건 중 서식이 있는 글은 그보다 적으므로, 500 이면 사실상 전부 배포 때 만들어진다.
+ * 목록에 없는 새 공고는 예전처럼 요청 때 만들어진다(그때는 엣지 캐시가 받아 둔다 — worker.ts).
  */
 export async function generateStaticParams() {
   const programs = await getPrograms().catch(() => []);
   const withForms = programs.filter((program) => formsOf(guideOf(program), program.attachments ?? []).length > 0);
-  // 지금 신청 가능한 서식부터 미리 만든다(마감 글은 요청 때 한 번 그린다)
+  // 지금 신청 가능한 서식부터 미리 만든다(마감 글은 뒤에 붙는다)
   const live = withForms.filter((program) => !isExpired(program));
   const closed = withForms.filter((program) => isExpired(program));
-  return [...live, ...closed].slice(0, 120).map((program) => ({ id: program.id }));
+  return [...live, ...closed].slice(0, 500).map((program) => ({ id: program.id }));
 }
 
 /**

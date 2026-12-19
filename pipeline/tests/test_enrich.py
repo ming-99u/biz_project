@@ -43,6 +43,30 @@ class EnrichTest(unittest.TestCase):
         self.assertEqual(stats.ok, 1)
         self.assertEqual(stats.failed, 0)
 
+
+    def test_garbled_pdf_is_retried_with_the_hwp_of_the_same_document(self):
+        """2026-12-19 — 글꼴 깨진 PDF 발췌를 그대로 싣지 않고 같은 문서의 HWP 를 더 읽는다."""
+        item = program("G1", files=0)
+        item.attachments = [
+            {"name": "공고문.pdf", "url": "https://example.test/g1.pdf"},
+            {"name": "공고문.hwp", "url": "https://example.test/g1.hwp"},
+        ]
+        good = "소상공인 정책자금 융자사업 공고\n○ 신청기간 2026.12.1~12.20\n○ 지원한도 5,000만원, 금리 연 2.5%"
+        calls: list[str] = []
+
+        def fake_extract(name, data, **_kwargs):
+            calls.append(name)
+            if name.endswith(".pdf"):
+                return attachments.Extraction(text="일본 치바 ¶çﬂb‡¶ç‡/˜b·", method="pdf", garbled=True)
+            return attachments.Extraction(text=good, method="hwp5")
+
+        with mock.patch("biz_data.attachments.extract_text", side_effect=fake_extract):
+            enrich.enrich([item], config=enrich.AttachConfig(budget_seconds=5))
+        self.assertEqual(calls, ["공고문.pdf", "공고문.hwp"], "깨진 pdf 뒤에 같은 문서 hwp 를 읽는다")
+        self.assertIn("지원한도", item.attachment_text)
+        meta = {row["name"]: row for row in item.attachment_meta}
+        self.assertTrue(meta["공고문.pdf"].get("garbled"), "깨진 파일은 meta 에 표시를 남긴다")
+
     def test_sets_program_fields(self):
         item = program("A")
         with mock.patch("biz_data.attachments.extract_text") as extract:
