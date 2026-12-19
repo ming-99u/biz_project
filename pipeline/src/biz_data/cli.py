@@ -85,9 +85,20 @@ from .supabase import Supabase, SupabaseError
 DEFAULT_STORE_CHARS = 1_500
 
 
-def _write(path: Path, payload: object) -> None:
+def _write(path: Path, payload: object, *, compact: bool = False) -> None:
+    """JSON 파일 쓰기 — `compact` 면 들여쓰기 없이(번들에 들어가는 데이터 파일용).
+
+    2026-12-19: 공개 스냅샷은 웹 번들에 들어간다. `indent=2` 로 저장해 실제 파일이 상한보다 13% 컸고,
+    그 파일이 그대로 번들에 들어갔다. 데이터 파일은 압축해 쓰고, 크기를 잴 때도 같은 형식을 쓴다
+    (`biz_data.ai_refine.snapshot_bytes`).
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    body = (
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        if compact
+        else json.dumps(payload, ensure_ascii=False, indent=2)
+    )
+    path.write_text(body + "\n", encoding="utf-8")
 
 
 def _previous_rows(path: str | None) -> list[dict]:
@@ -98,6 +109,46 @@ def _previous_rows(path: str | None) -> list[dict]:
         return pipeline.load_rows(path)
     except (OSError, ValueError):
         return []
+
+
+def _log_run(
+    db: object | None,
+    source: str,
+    *,
+    started: dt.datetime | None = None,
+    fetched: int = 0,
+    inserted: int = 0,
+    updated: int = 0,
+    skipped: int = 0,
+    ok: bool = True,
+    message: str = "",
+) -> None:
+    """실행 한 번을 `biz_collect_runs` 에 남긴다 — /admin '최근 수집'이 이 표를 읽는다(2026-12-19).
+
+    예전에는 `supabase.log_run()` 이 정의만 있고 **아무도 부르지 않아**, 운영자 화면의 '최근 수집'이
+    늘 "수집 기록이 아직 없어요" 였다. 수집(collect)과 적재(apply-refined)가 끝날 때 한 줄씩 남긴다.
+    기록 실패는 수집·적재를 막지 않는다(log_run 이 SupabaseError 를 삼킨다).
+    """
+    log = getattr(db, "log_run", None)
+    if not callable(log):
+        return
+    now = dt.datetime.now(dt.UTC)
+    try:
+        log(
+            {
+                "source": source,
+                "started_at": (started or now).isoformat(),
+                "finished_at": now.isoformat(),
+                "fetched": int(fetched),
+                "inserted": int(inserted),
+                "updated": int(updated),
+                "skipped": int(skipped),
+                "ok": bool(ok),
+                "message": (message or "")[:500],
+            }
+        )
+    except Exception:  # noqa: BLE001, S110 - 실행 기록은 없어도 수집을 막지 않는다
+        pass
 
 
 def _progress(program, meta) -> None:
@@ -136,6 +187,7 @@ def _attach_config(args: argparse.Namespace) -> enrich.AttachConfig:
 
 # ── 수집 ────────────────────────────────────────────────────
 def cmd_collect(args: argparse.Namespace) -> int:
+    started_at = dt.datetime.now(dt.UTC)
     today = dt.date.fromisoformat(args.today) if getattr(args, "today", None) else pipeline.today_kst()
     # 하루 한 번만 수집한다 — 오늘(KST) 이미 정상 수집한 출처는 API 를 다시 두드리지 않는다.
     # (수동 실행 뒤 예약 크론이 또 돌아 기업마당 하루 한도를 두 번 쓰던 일, 2026-12-06)
@@ -245,13 +297,16 @@ def cmd_collect(args: argparse.Namespace) -> int:
         rows, previous, previously_public=pipeline.public_ids(previous_public), today=today
     )
     if args.out:
-        _write(Path(args.out), public)
+        # 웹 번들에 들어가는 공개 스냅샷 — 압축해 쓴다(크기는 ai_refine.snapshot_bytes 와 같은 형식)
+        _write(Path(args.out), public, compact=True)
         print(f"{len(public)}건 공개 → {args.out}", flush=True)
     else:
         print(json.dumps(public, ensure_ascii=False, indent=2))
+    queue_count = 0
     if args.queue_out:
         queue_rows = rows + carried
-        _write(Path(args.queue_out), queue_rows)
+        queue_count = len(queue_rows)
+        _write(Path(args.queue_out), queue_rows, compact=True)
         print(
             f"대기열 {len(queue_rows)}건(오늘 {len(rows)} · 이어 받은 이월 {len(carried)}) → {args.queue_out}",
             flush=True,
@@ -266,6 +321,16 @@ def cmd_collect(args: argparse.Namespace) -> int:
     print(f"공개분 첨부 본문: {with_text}/{len(public)}건 · 보류 {len(pending)}건")
     # 오늘 수집을 마쳤다고 남긴다 — 같은 날 두 번째 실행은 --force 없이 건너뛴다
     collect_guard.save(state_file, collect_guard.mark(state, args.source, ok=True, count=len(rows)))
+    # 운영자 화면(/admin)의 '최근 수집' — 이 한 줄이 없어 그 칸이 늘 비어 있었다(2026-12-19)
+    _log_run(
+        _optional_db(),
+        args.source,
+        started=started_at,
+        fetched=len(rows),
+        skipped=len(pending),
+        ok=True,
+        message=f"공개 {len(public)}건 · 대기열 {queue_count}건 · 보류 {len(pending)}건",
+    )
     return 0
 
 
@@ -363,6 +428,7 @@ def cmd_expire(args: argparse.Namespace) -> int:
 
 
 def cmd_apply_refined(args: argparse.Namespace) -> int:
+    started_at = dt.datetime.now(dt.UTC)
     rows = [row for row in pipeline.load_rows(args.input) if row.get("id")]
     db = Supabase.from_env()
     if db is None and not args.dry_run:
@@ -383,6 +449,22 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
         print(f"오류: {error}", file=sys.stderr)
         return 3
     mode = "드라이런" if args.dry_run else "반영"
+    if not args.dry_run:
+        # 운영자 화면 '최근 수집' — 실제로 DB 에 들어간 결과를 남긴다(2026-12-19)
+        _log_run(
+            db,
+            "apply-refined",
+            started=started_at,
+            fetched=len(rows),
+            inserted=counts["inserted"],
+            updated=max(0, counts["uploaded"] - counts["inserted"]),
+            skipped=counts["rejected"] + counts.get("deferred", 0),
+            ok=counts["errors"] == 0,
+            message=(
+                f"적재 {counts['uploaded']} · 해설 {counts['refined']} · 오류 {counts['errors']}"
+                f" · 검증 미달 {counts['rejected']} · 마감 내림 {expired}"
+            ),
+        )
     if expired:
         print(f"마감 지난 공고 {expired}건 내림(status=closed)")
     print(
@@ -489,9 +571,10 @@ def cmd_ai_snapshot(args: argparse.Namespace) -> int:
     rows, counts = ai_refine.snapshot(_require_db(), public, _previous_rows(args.queue))
     # 파일은 웹 번들에 들어간다 — 넘치면 본문·해설을 덜어 상한 안으로 줄인다(2026-12-09)
     rows, trimmed = ai_refine.trim_snapshot(rows)
-    size = len(json.dumps(rows, ensure_ascii=False).encode("utf-8"))
+    # 크기는 **저장하는 그 형식**으로 잰다 — 재는 값과 쓰는 값이 다르면 상한을 넘긴 파일이 나간다(2026-12-19)
+    size = ai_refine.snapshot_bytes(rows)
     if rows != public and not args.dry_run:
-        _write(Path(args.snapshot), rows)
+        _write(Path(args.snapshot), rows, compact=True)
     mode = "드라이런 — " if args.dry_run else ""
     print(
         f"{mode}공개 스냅샷 {len(rows)}건 — DB 공개분에서 채움 · 새 글 {counts['added']}건 · "
@@ -506,6 +589,14 @@ def cmd_mcp(args: argparse.Namespace) -> int:
 
     mcp_server.main()
     return 0
+
+
+def _optional_db() -> Supabase | None:
+    """DB 가 없어도 되는 자리(수집 기록)용 — 환경이 없으면 None(그냥 건너뛴다)."""
+    try:
+        return Supabase.from_env()
+    except Exception:  # noqa: BLE001 - 기록은 부가 기능이다
+        return None
 
 
 def _require_db() -> Supabase:

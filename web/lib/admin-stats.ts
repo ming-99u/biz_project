@@ -10,6 +10,7 @@
  * 2026-12-12 이 값을 넘기지 않아 /admin 선착순이 늘 0 이었다.
  */
 import { statusOf, todayKst, type Program } from "./programs";
+import { isOffTopic } from "./program-filter";
 
 /** 공고 한 줄 — 무거운 칸(attachment_text·guide·extra)은 빼고 운영자 화면에 필요한 것만 */
 export interface AdminProgramRow {
@@ -25,6 +26,8 @@ export interface AdminProgramRow {
    * 2026-12-12: 이 값을 넘기지 않아 저장된 `firstcome` 분기를 탈 수 없었고, /admin 선착순이 늘 0 이었다.
    */
   status?: string | null;
+  /** 소상공인 무관 판정에 쓰는 해시태그 — 목록(lib/program-list.ts)과 같은 기준으로 거르려고 넘긴다(2026-12-19) */
+  hashtags?: string[] | null;
   views: number | null;
   attachments: { name?: string; url?: string }[] | null;
   attachment_summary: string | null;
@@ -35,6 +38,8 @@ export interface AdminProgramRow {
 
 export interface ProgramStats {
   total: number;
+  /** 소상공인과 무관해 목록에서 빠지는 공고 — total 에는 들어가지 않는다(/admin 이 "공개 N / 범위 외 M"으로 보여 준다) */
+  offTopic: number;
   open: number;
   /** 시작일이 아직 오지 않은 공고 — 접수 중과 구분해 센다(2026-12-17) */
   upcoming: number;
@@ -61,6 +66,7 @@ export const UNCATEGORIZED = "(미분류)";
 export function summarizePrograms(rows: AdminProgramRow[], today = todayKst()): ProgramStats {
   const stats: ProgramStats = {
     total: 0,
+    offTopic: 0,
     open: 0,
     upcoming: 0,
     soon: 0,
@@ -74,6 +80,12 @@ export function summarizePrograms(rows: AdminProgramRow[], today = todayKst()): 
     byCategory: {},
   };
   for (const row of rows) {
+    // 2026-12-19: 목록(/programs)은 소상공인 무관 공고(농림·어업·데이터센터…)를 빼는데 /admin 은 전부 세어,
+    // 366 vs 목록 322 처럼 숫자가 어긋났다. 같은 기준(isOffTopic)으로 거르고, 빠진 수는 따로 센다.
+    if (isOffTopic({ name: row.name ?? "", hashtags: row.hashtags ?? [] })) {
+      stats.offTopic += 1;
+      continue;
+    }
     stats.total += 1;
     const state = statusOf(
       {

@@ -564,9 +564,10 @@ class SnapshotTest(unittest.TestCase):
                     "guide": {"headline": "해설", "guide_text": "나" * 1500, "limit_text": "5,000만원"}}
 
         rows = [row(i, "closed", "2026-01-01") for i in range(20)] + [row(i, "open", "2099-12-31") for i in range(20)]
-        full = len(json.dumps(rows, ensure_ascii=False).encode("utf-8"))
+        # 2026-12-19: 재는 단위 = 저장하는 단위(압축 JSON + 끝줄바꿈). 테스트도 같은 저울을 쓴다
+        full = ai_refine.snapshot_bytes(rows)
         trimmed, note = ai_refine.trim_snapshot(rows, budget=full - 50_000)
-        self.assertLessEqual(len(json.dumps(trimmed, ensure_ascii=False).encode("utf-8")), full - 50_000)
+        self.assertLessEqual(ai_refine.snapshot_bytes(trimmed), full - 50_000)
         open_rows = [r for r in trimmed if r["status"] == "open"]
         self.assertTrue(all(r["guide"].get("guide_text") for r in open_rows), "접수 중인 글의 해설은 그대로")
         self.assertTrue(any("guide_text" not in r["guide"] for r in trimmed if r["status"] == "closed"))
@@ -585,12 +586,48 @@ class SnapshotTest(unittest.TestCase):
                     "guide": {"headline": "해설", "guide_text": "나" * 1500, "limit_text": "5,000만원"}}
 
         rows = [row(i, "closed", "2026-01-01") for i in range(20)] + [row(i, "upcoming", "2099-12-31") for i in range(20)]
-        full = len(json.dumps(rows, ensure_ascii=False).encode("utf-8"))
+        full = ai_refine.snapshot_bytes(rows)
         trimmed, _note = ai_refine.trim_snapshot(rows, budget=full - 50_000)
         upcoming_rows = [r for r in trimmed if r["status"] == "upcoming"]
         self.assertTrue(all(r["guide"].get("guide_text") for r in upcoming_rows), "접수 예정인 글의 해설은 그대로")
         self.assertTrue(any("guide_text" not in r["guide"] for r in trimmed if r["status"] == "closed"))
         self.assertEqual(len(trimmed), 40)
+
+    def test_snapshot_bytes_matches_the_file_that_gets_written(self):
+        """2026-12-19 — 재는 값과 저장하는 값이 같아야 한다(indent 실수로 13% 큰 파일이 번들에 들어갔다)."""
+        import pathlib, tempfile
+        rows = [{"id": f"s:{i}", "name": "공고", "summary": "가" * 50, "status": "open"} for i in range(20)]
+        measured = ai_refine.snapshot_bytes(rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "programs.json"
+            cli._write(path, rows, compact=True)
+            self.assertEqual(path.stat().st_size, measured, "잰 바이트 수 = 실제 파일 크기")
+        # 압축 저장은 같은 내용에서 들여쓰기 저장보다 작다 — 번들 크기가 그만큼 줄어든다
+        pretty = len(json.dumps(rows, ensure_ascii=False, indent=2).encode("utf-8")) + 1
+        self.assertLess(measured, pretty)
+
+    def test_trim_snapshot_keeps_open_guide_text_when_closed_rows_can_pay(self):
+        """마감 글이 상한을 넘기게 하면, 마감 글의 해설·부가 칸을 먼저 덜고 접수 중 글의 해설 본문은 지킨다."""
+        def row(index: int, status: str, end: str) -> dict:
+            return {
+                "id": f"s:{status}{index}",
+                "name": "공고",
+                "status": status,
+                "apply_end": end,
+                "summary": "요약",
+                "attachments": [{"name": "공고문.hwp", "url": "https://example.test/a.hwp"}],
+                "hashtags": ["소상공인", "자금"],
+                "guide": {"headline": "해설", "guide_text": "나" * 3000, "limit_text": "5,000만원", "faq": ["질문"] * 5},
+            }
+
+        rows = [row(i, "closed", "2026-01-01") for i in range(30)] + [row(i, "open", "2099-12-31") for i in range(10)]
+        full = ai_refine.snapshot_bytes(rows)
+        trimmed, note = ai_refine.trim_snapshot(rows, budget=full - 40_000)
+        self.assertLessEqual(ai_refine.snapshot_bytes(trimmed), full - 40_000)
+        open_rows = [r for r in trimmed if r["status"] == "open"]
+        self.assertTrue(open_rows)
+        self.assertTrue(all(r["guide"].get("guide_text") for r in open_rows), f"접수 중 글의 해설 본문이 지워졌다: {note}")
+        self.assertIn("마감", note)
 
     def test_collect_keeps_ai_guides_and_keeps_new_posts_out_of_snapshot(self):
         """수집(collect)은 스냅샷의 AI 해설을 규칙 해설로 덮지 않고, 새 글을 공개 스냅샷에 넣지 않는다."""

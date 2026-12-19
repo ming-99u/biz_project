@@ -719,7 +719,31 @@ def _db_public_rows(db: Any) -> list[dict[str, Any]]:
 # 공개 건수가 늘어도 번들이 무한정 커지지 않도록, 넘치면 본문·해설을 단계적으로 덜어 낸다.
 # 참고 측정(2026-12-09, 공개 198건 규모로 재현): 전부 담으면 2.89MB(gzip 551KB),
 # 첨부 본문을 빼면 1.85MB(gzip 380KB) — 상한을 이 아래로 두어 첨부 본문부터 덜어 낸다.
+#
+# 2026-12-19 — **재는 값과 저장하는 값이 달랐다.** 상한은 `json.dumps(rows)`(구분자 기본값)로 쟀는데
+# 파일은 `indent=2` 로 저장해, 실제 파일이 상한을 13% 넘는 2.15MB 였고 그 상태에서 상한에 "딱 맞춰"
+# 365행 전부의 guide_text 가 지워졌다(공개 스냅샷 365행 · guide_text 0건). 이제 저장도 잰 것과 같은
+# 압축 JSON(구분자 공백 없음)으로 하고, `snapshot_bytes()` 가 그 파일의 실제 바이트 수를 돌려준다.
 SNAPSHOT_BUDGET_BYTES = 1_900_000
+
+# 저장 형식 — web/data/programs.json 은 사람이 읽는 파일이 아니라 번들에 들어가는 데이터다.
+# 들여쓰기(2칸)를 빼면 같은 내용이 약 13% 작아진다(2026-12-19 실측 2,148,436 → 1,851,186바이트).
+SNAPSHOT_SEPARATORS = (",", ":")
+
+
+def snapshot_bytes(rows: list[dict[str, Any]]) -> int:
+    """스냅아 파일에 실제로 들어가는 바이트 수 — 저장(`cli._write(..., compact=True)`)과 같은 형식.
+
+    끝줄바꿈(`_write` 가 붙이는 `\\n`)까지 센다. 상한을 재는 값과 파일에 쓰는 값이 다르면,
+    2026-12-19 처럼 상한을 넘긴 파일이 번들에 들어가거나 필요한 본문을 미리 지우게 된다.
+    """
+    body = json.dumps(rows, ensure_ascii=False, separators=SNAPSHOT_SEPARATORS)
+    return len(body.encode("utf-8")) + 1
+
+
+# 스냅샷을 덜 때 무리 밖에서 한 번에 덜어 내는 칸 — 마감 글에서 먼저 뺀다(카드·목록은 이 칸을 안 쓴다).
+_TRIM_EXTRAS = ("attachments", "documents", "pitfalls", "exclusions", "hashtags", "attachment_summary")
+
 
 
 def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_BYTES) -> tuple[list[dict[str, Any]], str]:
@@ -727,23 +751,25 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
 
     화면은 이 파일을 **DB 를 못 읽을 때만** 쓴다. 그래서 순서는 "목록에 필요한 칸은 끝까지 지킨다" 이다.
       1) 첨부 본문(attachment_text)·추출 정보 — 모든 글에서 (상세 발췌만 사라진다)
-      2) 해설 본문(guide_text·attachment_summary) → 해설 전체 — **글 하나씩**, 덜 중요한 글부터:
-         마감(closed·마감일 지남) → 상태 모름 → 접수 예정·상시 → 접수 중 순, 같은 무리에서는 마감일이 이른 글부터.
-         상한 안에 들어오는 순간 멈춘다.
+      2) 마감·기간 미상 글의 해설 본문(guide_text) → 해설 전체 → 카드에 안 쓰는 칸(서류·함정·해시태그…)
+      3) 그래도 넘치면 남은 글(접수 예정·상시·마감임박·접수 중)도 같은 순서로 — 마지막이 접수 중 글
 
     2026-12-12: 예전에는 2)·3) 단계를 **모든 글에 한꺼번에** 적용해서, 마감 글 103건 때문에 상한을 조금만 넘어도
     접수 중인 글의 해설까지 0건이 됐다(스냅샷이 해설 213건 ↔ 0건을 오갔다). 그 뒤 apply-refined 가 해설 없는
     스냅샷 행을 다시 읽어 200건 중 193건을 "검증 미달"로 떨궜다.
+
+    2026-12-19: 재는 단위를 저장 단위(압축 JSON·실제 바이트)로 바꾸고(위 상한 설명), **마감 글에서 먼저**
+    해설 본문을 덜어 접수 중 글의 해설 본문이 살아남게 순서를 명시했다. 해설 본문은 "무엇을 받는지"를
+    말하는 AI 인용의 핵심이라, 마감된 공고의 본문보다 접수 중 공고의 본문이 훨씬 값지다.
     """
-    import json as _json
 
     def size_of(row: dict[str, Any]) -> int:
-        return len(_json.dumps(row, ensure_ascii=False).encode("utf-8"))
+        return len(json.dumps(row, ensure_ascii=False, separators=SNAPSHOT_SEPARATORS).encode("utf-8"))
 
     current = [dict(row) for row in rows]
     sizes = [size_of(row) for row in current]
-    # json.dumps(list) = "[" + ", ".join(...) + "]"
-    total = sum(sizes) + max(0, len(sizes) - 1) * 2 + 2
+    # json.dumps(list, separators=(",", ":")) = "[" + ",".join(rows) + "]" + "\\n"
+    total = sum(sizes) + max(0, len(sizes) - 1) + 3
     if total <= budget:
         return current, "그대로"
 
@@ -760,35 +786,57 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
         return current, steps[0]
 
     order = sorted(range(len(current)), key=lambda index: _trim_priority(current[index]))
-    text_trimmed = guide_dropped = 0
-    # 해설 본문을 먼저 덜고(구조화된 한도·서류·함정은 남는다), 그래도 넘치면 해설 전체를 같은 순서로 던다.
-    for stage in ("text", "guide"):
+    closed = {index for index in order if _trim_priority(current[index])[0] == 0}
+
+    def drop_guide_text(row: dict[str, Any]) -> bool:
+        guide = row.get("guide")
+        if not isinstance(guide, dict) or ("guide_text" not in guide and "attachment_summary" not in guide):
+            return False
+        guide = dict(guide)
+        guide.pop("guide_text", None)
+        guide.pop("attachment_summary", None)
+        row["guide"] = guide
+        return True
+
+    def drop_guide(row: dict[str, Any]) -> bool:
+        return row.pop("guide", None) is not None
+
+    def drop_extras(row: dict[str, Any]) -> bool:
+        changed = False
+        for key in _TRIM_EXTRAS:
+            if key in row:
+                row.pop(key, None)
+                changed = True
+        return changed
+
+    steps: list[str] = []
+    # 단계 순서 — 마감 글의 해설 본문 → 마감 글의 카드 밖 칸 → 나머지 글의 해설 본문 → 해설 전체.
+    # 여기까지 와도 모자라면 마지막 단계가 접수 중 글의 해설까지 던진다(모든 단계는 우선순위 순).
+    stages: list[tuple[str, set[int] | None, object]] = [
+        ("마감 글 해설 본문", closed, drop_guide_text),
+        ("마감 글 부가 칸", closed, drop_extras),
+        ("해설 본문", None, drop_guide_text),
+        ("해설", None, drop_guide),
+    ]
+    counts_by_stage: dict[str, int] = {}
+    for label, only, drop in stages:
+        # 한 단계가 끝날 때마다 총량을 저장 형식으로 다시잰다(누적 오차 방지)
         for index in order:
             if total <= budget:
                 break
-            row = current[index]
-            guide = row.get("guide")
-            if not isinstance(guide, dict):
+            if only is not None and index not in only:
                 continue
-            if stage == "text":
-                if "guide_text" not in guide and "attachment_summary" not in guide:
-                    continue
-                guide = dict(guide)
-                guide.pop("guide_text", None)
-                guide.pop("attachment_summary", None)
-                row["guide"] = guide
-                text_trimmed += 1
-            else:
-                row.pop("guide", None)
-                guide_dropped += 1
-            new_size = size_of(row)
-            total -= sizes[index] - new_size
-            sizes[index] = new_size
-    if text_trimmed:
-        steps.append(f"해설 본문 {text_trimmed}건 뺌")
-    if guide_dropped:
-        steps.append(f"해설 {guide_dropped}건 뺌")
-    return current, "·".join(steps)
+            changed = drop(current[index])
+            if not changed:
+                continue
+            after = size_of(current[index])
+            total -= sizes[index] - after
+            sizes[index] = after
+            counts_by_stage[label] = counts_by_stage.get(label, 0) + 1
+    for label, _only, _drop in stages:
+        if counts_by_stage.get(label):
+            steps.append(f"{label} {counts_by_stage[label]}건 뺌")
+    return current, "·".join(steps) or "그대로"
 
 
 # 스냅샷을 덜 때의 무리 — 작을수록 먼저 던진다.

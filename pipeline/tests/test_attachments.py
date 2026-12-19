@@ -166,5 +166,42 @@ class UnknownTest(unittest.TestCase):
         self.assertTrue(result.warnings)
 
 
+class GarbledTextTest(unittest.TestCase):
+    """2026-12-19 — 글꼴 인코딩이 깨진 PDF(128394)가 '읽었다' 로 통과해 쓰레기 발췌가 화면에 실렸다."""
+
+    def test_broken_font_pdf_is_flagged(self):
+        garbled = "일본 치바 현 모집 안내 ¶çﬂb‡¶ç‡/˜b· ¶ç‡/˜b·"
+        self.assertTrue(attachments.looks_garbled(garbled))
+        result = attachments.extract_text("download.do", _hwpml_with(garbled))
+        self.assertTrue(result.garbled, "깨진 글자는 garbled 로 표시한다")
+        self.assertTrue(any("깨" in warning for warning in result.warnings), result.warnings)
+        self.assertEqual(result.to_meta().get("garbled"), True)
+
+    def test_readable_notice_is_not_flagged(self):
+        notice = (
+            "2026년 소상공인 정책자금 융자사업 공고\n"
+            "○ 신청기간: 2026. 12. 1. ~ 12. 20.\n"
+            "○ 지원한도: 업체당 5,000만원, 금리 연 2.5% 고정\n"
+            "※ 예산 소진 시 조기 마감될 수 있습니다.\n"
+            "□ 제출서류: 사업자등록증명원, 시설개선 견적서"
+        )
+        self.assertFalse(attachments.looks_garbled(notice))
+        result = attachments.extract_text("download.do", _hwpml_with(notice))
+        self.assertFalse(result.garbled)
+        self.assertEqual(result.to_meta().get("garbled"), None)
+
+    def test_short_title_only_text_is_not_mistaken(self):
+        # 열두 자 미만은 판정하지 않는다 — 제목 한 줄짜리 정상 문서를 깨졌다고 하지 않게
+        self.assertFalse(attachments.looks_garbled("공고 안내"))
+
+
+def _hwpml_with(text: str) -> bytes:
+    """HWPML(옛 한글 XML) 한 쪽짜리 문서 — 글자를 그대로 담아 extract_text 경로를 시험한다."""
+    body = "".join(f"<P><TEXT><CHAR>{line}</CHAR></TEXT></P>" for line in text.splitlines())
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<HWPML Version="2.1"><BODY><SECTION>' + body + "</SECTION></BODY></HWPML>"
+    ).encode("utf-8")
+
 if __name__ == "__main__":
     unittest.main()

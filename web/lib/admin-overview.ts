@@ -47,7 +47,7 @@ export interface AdminOverview {
 }
 
 const PROGRAM_COLUMNS =
-  "id,name,category,apply_start,apply_end,status,views,attachments,attachment_summary,limit_text,refined_at,updated_at";
+  "id,name,category,apply_start,apply_end,status,views,attachments,attachment_summary,limit_text,refined_at,updated_at,hashtags";
 
 /** 오류 메시지 짧게 — 화면 아래 경고 줄에 쓴다 */
 function shortError(err: unknown): string {
@@ -76,7 +76,6 @@ export async function getAdminOverview(): Promise<AdminOverview | null> {
     hidden,
     comments,
     calcRules,
-    funds,
   ] = await Promise.all([
     d.from("biz_programs").select(PROGRAM_COLUMNS).is("deleted_at", null).limit(5000),
     d.from("biz_programs").select("id", { count: "exact", head: true }).is("deleted_at", null).neq("attachment_text", ""),
@@ -98,8 +97,9 @@ export async function getAdminOverview(): Promise<AdminOverview | null> {
     d.from("biz_community_posts").select("id", { count: "exact", head: true }).eq("is_hidden", false).eq("category", "suggestion"),
     d.from("biz_community_posts").select("id", { count: "exact", head: true }).eq("is_hidden", true),
     d.from("biz_community_comments").select("id", { count: "exact", head: true }).eq("is_hidden", false),
-    d.from("biz_calc_rules").select("slug,effective_from,verified_at,updated_at,note").order("slug", { ascending: true }),
-    d.from("biz_funds").select("quarter,updated_at").limit(500),
+    // 금리표도 biz_calc_rules 의 `funds` 행이 정본이다 — biz_funds 는 만들기만 하고 아무도 채우지 않아
+    // /admin 이 늘 "금리표: DB 없음" 이었다(2026-12-19). /funds 화면과 같은 출처를 본다.
+    d.from("biz_calc_rules").select("slug,effective_from,verified_at,updated_at,note,payload").order("slug", { ascending: true }),
   ]);
 
   // 공고 표를 못 읽으면 운영자 화면의 핵심 숫자가 전부 빈다 — 이때는 null 로 돌려 안내만 보여 준다
@@ -109,7 +109,6 @@ export async function getAdminOverview(): Promise<AdminOverview | null> {
   if (attachmentText.error) warnings.push(`첨부 본문 수를 세지 못했어요: ${shortError(attachmentText.error.message)}`);
   if (collect.error) warnings.push(`수집 기록을 읽지 못했어요: ${shortError(collect.error.message)}`);
   if (calcRules.error) warnings.push(`계산기 기준값 표(biz_calc_rules)를 읽지 못했어요: ${shortError(calcRules.error.message)}`);
-  if (funds.error) warnings.push(`금리표(biz_funds)를 읽지 못했어요: ${shortError(funds.error.message)}`);
   // 003 SQL(source_type 칸) 전 DB 에서는 웹 후기 수를 셀 수 없다 — 0 이 정상이다
   if (webReviews.error) warnings.push(`웹 후기 수를 세지 못했어요(003 SQL 전이면 0이 정상): ${shortError(webReviews.error.message)}`);
 
@@ -119,18 +118,20 @@ export async function getAdminOverview(): Promise<AdminOverview | null> {
     .slice(0, 6)
     .map((r) => ({ id: r.id, name: r.name, refined_at: r.refined_at, limit_text: r.limit_text }));
 
-  const fundRows = (funds.data ?? []) as { quarter: string | null; updated_at: string | null }[];
-  const quarterCount = new Map<string, number>();
-  for (const f of fundRows) {
-    const q = (f.quarter ?? "").trim();
-    if (q) quarterCount.set(q, (quarterCount.get(q) ?? 0) + 1);
-  }
-  // 가장 최근 분기(문자열 비교 — "2026Q4" 모양)의 상품 수
-  const quarter = [...quarterCount.keys()].sort().reverse()[0] ?? null;
-  const updatedAt = fundRows.reduce<string | null>((latest, f) => {
-    if (!f.updated_at) return latest;
-    return !latest || f.updated_at > latest ? f.updated_at : latest;
-  }, null);
+  // 금리표 — biz_calc_rules 의 `funds` 행(payload)에서 분기 라벨·상품 수를 읽는다(화면 /funds 와 같은 값)
+  const ruleRows = (calcRules.error ? [] : (calcRules.data ?? [])) as unknown as (CalcRuleRow & { payload?: unknown })[];
+  const fundsRule = ruleRows.find((rule) => rule.slug === "funds");
+  const fundsPayload = (fundsRule?.payload ?? {}) as {
+    quarterLabel?: string;
+    quarter?: number;
+    year?: number;
+    products?: unknown[];
+  };
+  const quarter =
+    fundsPayload.quarterLabel?.trim() ||
+    (fundsPayload.year && fundsPayload.quarter ? `${fundsPayload.year}년 ${fundsPayload.quarter}분기` : null);
+  const fundsCount = Array.isArray(fundsPayload.products) ? fundsPayload.products.length : 0;
+  const updatedAt = fundsRule?.updated_at ?? null;
 
   return {
     fetchedAt: now.toISOString(),
@@ -151,8 +152,15 @@ export async function getAdminOverview(): Promise<AdminOverview | null> {
       comments: comments.count ?? 0,
       hidden: hidden.count ?? 0,
     },
-    calcRules: calcRules.error ? [] : ((calcRules.data ?? []) as unknown as CalcRuleRow[]),
-    funds: { quarter, count: quarter ? (quarterCount.get(quarter) ?? 0) : 0, updatedAt },
+    // 화면은 slug·적용일·확인일만 쓴다 — payload(상품표)는 응답에 싣지 않는다
+    calcRules: ruleRows.map((rule) => ({
+      slug: rule.slug,
+      effective_from: rule.effective_from,
+      verified_at: rule.verified_at,
+      updated_at: rule.updated_at,
+      note: rule.note,
+    })),
+    funds: { quarter, count: quarter ? fundsCount : 0, updatedAt },
     warnings,
   };
 }

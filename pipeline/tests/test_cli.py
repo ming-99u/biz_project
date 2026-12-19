@@ -605,3 +605,55 @@ class CliRoundTripTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class CollectRunLogTest(unittest.TestCase):
+    """수집·적재가 끝나면 biz_collect_runs 에 한 줄 남긴다 — /admin '최근 수집' (2026-12-19).
+
+    예전에는 supabase.log_run() 이 정의만 있고 아무도 부르지 않아, 운영자 화면의 그 칸이 늘
+    "수집 기록이 아직 없어요" 였다.
+    """
+
+    class FakeDb:
+        def __init__(self):
+            self.rows: list[dict] = []
+
+        def log_run(self, row):
+            self.rows.append(row)
+
+    def test_collect_records_a_run_row(self):
+        db = self.FakeDb()
+
+        class Source:
+            def collect(self, **kwargs):
+                program = NormalizedProvider()
+                program.source_id = "RUN1"
+                program.apply_end = (pipeline.today_kst() + dt.timedelta(days=30)).isoformat()
+                return [program]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            with mock.patch("biz_data.cli.adapter", return_value=Source()), \
+                 mock.patch("biz_data.cli.Supabase.from_env", return_value=db), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                code = cli.main([
+                    "collect", "--force", "--source", "bizinfo",
+                    "--out", str(base / "programs.json"), "--queue-out", str(base / "queue.json"),
+                    "--state", str(base / "state.json"),
+                ])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(db.rows), 1, "수집 한 번에 기록 한 줄")
+        row = db.rows[0]
+        self.assertEqual(row["source"], "bizinfo")
+        self.assertEqual(row["fetched"], 1)
+        self.assertTrue(row["ok"])
+        self.assertIn("공개", row["message"])
+        self.assertIn("T", row["started_at"], "ISO 시각으로 남긴다")
+
+    def test_run_log_failure_does_not_break_the_run(self):
+        class Broken:
+            def log_run(self, row):
+                raise RuntimeError("DB 없음")
+
+        cli._log_run(Broken(), "bizinfo", fetched=1)  # 예외가 새지 않는다
+        cli._log_run(None, "bizinfo", fetched=1)  # DB 가 없어도 조용히 넘어간다
+

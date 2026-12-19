@@ -71,6 +71,8 @@ def _weak(meta: dict, text: str) -> bool:
     """이 추출을 믿기 어려운가 — 읽히긴 했지만 부실하면 같은 문서의 다른 형식을 더 읽어 본다."""
     if not meta.get("ok") or not (text or "").strip():
         return True
+    if meta.get("garbled"):
+        return True  # 글꼴이 깨진 PDF 등 — 같은 문서의 HWP/HWPX 를 더 읽어 본다(2026-12-19)
     if any(_GARBLED_WARNING.search(str(warning)) for warning in meta.get("warnings") or []):
         return True
     # 큰 파일에서 몇백 자밖에 안 나왔다 — 표·본문 대부분이 안 풀린 것으로 본다
@@ -257,6 +259,9 @@ def _one(program: NormalizedProgram, attachment: dict[str, str], config: AttachC
         meta["warnings"] = extraction.warnings[:4]
     if extraction.truncated:
         meta["truncated"] = True
+    if extraction.garbled:
+        # 화면·해설이 '원문에서 확인' 안내를 달 수 있게 표시를 남긴다
+        meta["garbled"] = True
     if extraction.ok:
         meta["ok"] = True
         # 본문은 attachment_text 로 모으고 meta 에는 남기지 않는다. NUL 은 뺀다 — Postgres text 가 담지 못해 저장이 통째로 실패한다

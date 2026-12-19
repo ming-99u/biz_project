@@ -41,13 +41,17 @@ class Extraction:
     warnings: list[str] = field(default_factory=list)
     tables: int = 0
     truncated: bool = False  # max_chars 상한에 걸려 잘렸다
+    garbled: bool = False  # 글꼴 인코딩이 깨져 읽을 수 없는 글자가 많다(2026-12-19)
 
     @property
     def ok(self) -> bool:
         return bool(self.text.strip())
 
     def to_meta(self) -> dict[str, str | int | bool]:
-        return {"method": self.method, "chars": len(self.text), "ok": self.ok}
+        meta: dict[str, str | int | bool] = {"method": self.method, "chars": len(self.text), "ok": self.ok}
+        if self.garbled:
+            meta["garbled"] = True
+        return meta
 
 
 class AttachmentError(RuntimeError):
@@ -89,6 +93,38 @@ def drop_nul(text: str) -> str:
     return text.replace("\x00", "")
 
 
+# ── 글자 깨짐 판정 ────────────────────────────────────────────
+# 2026-12-19 점검: 128394 공고문 PDF 가 「일본 치바 … 모집 안내」 제목 두 줄 뒤로 `¶çﬂb‡¶ç‡/˜b·` 같은
+# 글자만 뱉었다(폰트 인코딩이 깨진 PDF). 글자 수는 채워지니 "읽었다" 로 통과해 발췌·해설이 쓰레기를
+# 물고 갔고, 화면에는 읽을 수 없는 발췌가 실렸다.
+#   · 읽을 만한 글자 = 한글·영숫자·CJK·흔한 문장부호·공백
+#   · 그 밖의 글자 비율이 높으면 깨진 것으로 본다(제목 두 줄만 남은 경우도 여기서 걸린다)
+_READABLE = re.compile(
+    r"[가-힣ㄱ-ㅎㅏ-ㅣ0-9A-Za-z\u3040-\u30ff\u4e00-\u9fff"
+    r"\s.,:;!?()\[\]{}<>\/\\\"'’‘“”·•ㆍ…\-~%‰℃@#&*+=|₩$"
+    r"○●◎◇◆□■△▲▽▼※★☆▶▷◀◁①②③④⑤⑥⑦⑧⑨⑩→←↑↓↔]"
+)
+GARBLE_RATIO = 0.12  # 이 비율을 넘으면 깨진 글자로 본다
+GARBLE_SAMPLE = 4000
+
+
+def garble_ratio(text: str) -> float:
+    """읽을 만한 글자가 아닌 비율(0~1) — 앞 4,000자만 본다."""
+    sample = (text or "")[:GARBLE_SAMPLE]
+    if not sample:
+        return 0.0
+    readable = len(_READABLE.findall(sample))
+    return 1 - readable / len(sample)
+
+
+def looks_garbled(text: str) -> bool:
+    """글자가 깨져 읽을 수 없이 보이는가 — 짧은 글(제목 두 줄)에서도 판정한다."""
+    sample = (text or "").strip()
+    if len(sample) < 12:
+        return False
+    return garble_ratio(sample) > GARBLE_RATIO
+
+
 def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS) -> Extraction:
     kind = kind_of(filename, data)
     if kind == "hwpx":
@@ -104,6 +140,11 @@ def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS)
     else:
         return Extraction(warnings=[f"지원하지 않는 형식입니다: {filename or '(이름 없음)'}"])
     result.text = drop_nul(result.text)
+    # 글자가 깨진 공고문은 '읽었다' 로 넘기지 않는다 — 경고를 남겨 같은 문서의 HWP/HWPX 를 먼저 보게 하고
+    # (enrich._weak), 화면·해설에는 '원문에서 확인' 안내가 붙는다.
+    if result.text.strip() and looks_garbled(result.text):
+        result.garbled = True
+        result.warnings.append("공고문 글자가 깨져 보입니다(글꼴 인코딩) — 원문에서 확인해 주세요.")
     if len(result.text) > max_chars:
         result.text = result.text[:max_chars].rstrip() + "…"
         result.truncated = True
