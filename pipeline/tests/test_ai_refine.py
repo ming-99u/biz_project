@@ -530,6 +530,50 @@ class SnapshotTest(unittest.TestCase):
         rows, _counts = ai_refine.snapshot(db, [{"id": "s:live"}, {"id": "s:deleted"}], [], today=TODAY)
         self.assertEqual([row["id"] for row in rows], ["s:live"])
 
+    def test_snapshot_restores_missing_hashtags_from_db_and_trim_keeps_them(self):
+        """2026-12-20 — 이전 트림에서 마감 글 162건의 hashtags 가 빠졌고, 재생성해도 복원되지 않았다.
+
+        DB 에는 마감 162건 모두 hashtags 가 있는데 merge_rows 가 상태·기간만 복사해, 목록의 소상공인
+        무관 판정(isOffTopic, 제목+해시태그)이 3건 어긋났다(목록·통계 331/135 vs 운영자 328/132).
+        스냅샷 행에 해시태그가 비어 있으면 DB 값으로 복원되고, trim_snapshot 이후에도 유지돼야 한다.
+        """
+        ai_guide = {"headline": "AI 가 쓴 해설", "refined_by": "ai", "content_hash": "h1", "attachment_hash": "a1",
+                    "guide_text": "가" * 2000}
+        db = FakeDb([
+            {**_row("s:closed", status="closed", guide=ai_guide), "apply_end": "2026-12-01",
+             "hashtags": ["유기농업자재", "농가"]},
+            {**_row("s:closed-empty-db", status="closed", guide=ai_guide), "apply_end": "2026-12-02",
+             "hashtags": []},
+            # AI 가 쓰지 않은 규칙 시절 글 — written 에 들어오지 않는다
+            {**_row("s:closed-rule", status="closed", guide={"headline": "규칙 해설"}), "apply_end": "2026-12-03",
+             "hashtags": ["수산물", "수산가공식품"]},
+        ])
+        public = [
+            {"id": "s:closed", "name": "마감 공고", "status": "closed", "apply_end": "2026-12-01",
+             "attachments": [{"name": "공고문.hwp", "url": "https://example.test/a.hwp"}],
+             "hashtags": [], "guide": {"headline": "AI 가 쓴 해설", "guide_text": "나" * 2000}},
+            {"id": "s:closed-empty-db", "name": "해시태그 보존 공고", "status": "closed", "apply_end": "2026-12-02",
+             "hashtags": ["원래값"], "guide": {"headline": "AI 가 쓴 해설", "guide_text": "다" * 2000}},
+            {"id": "s:closed-rule", "name": "규칙 시절 마감 공고", "status": "closed", "apply_end": "2026-12-03",
+             "guide": {"headline": "규칙 해설", "guide_text": "라" * 2000}},
+        ]
+
+        rows, counts = ai_refine.snapshot(db, public, [], today=TODAY)
+        by_id = {row["id"]: row for row in rows}
+        self.assertEqual(by_id["s:closed"]["hashtags"], ["유기농업자재", "농가"], "비어 있던 해시태그를 DB 값으로 복원")
+        self.assertEqual(by_id["s:closed-empty-db"]["hashtags"], ["원래값"], "DB 해시태그가 비면 기존 값을 지우지 않는다")
+        self.assertEqual(by_id["s:closed-rule"]["hashtags"], ["수산물", "수산가공식품"], "AI 가 쓰지 않은 글도 DB 해시태그로 복원")
+        self.assertEqual(by_id["s:closed-rule"]["guide"]["headline"], "규칙 해설", "규칙 글의 해설은 건드리지 않는다")
+        self.assertEqual(counts["updated"], 3)
+
+        full = ai_refine.snapshot_bytes(rows)
+        trimmed, note = ai_refine.trim_snapshot(rows, budget=full - 1_000)
+        self.assertLessEqual(ai_refine.snapshot_bytes(trimmed), full - 1_000)
+        trimmed_by_id = {row["id"]: row for row in trimmed}
+        self.assertEqual(trimmed_by_id["s:closed"]["hashtags"], ["유기농업자재", "농가"], f"덜어도 해시태그가 남는다: {note}")
+        self.assertEqual(trimmed_by_id["s:closed-empty-db"]["hashtags"], ["원래값"])
+        self.assertEqual(trimmed_by_id["s:closed-rule"]["hashtags"], ["수산물", "수산가공식품"])
+
     def test_snapshot_keeps_rows_when_db_cannot_be_read(self):
         """DB 를 못 읽었을 때(상태 0건)는 아무것도 지우지 않는다 — 스냅샷이 통째로 비면 사이트가 빈 목록이 된다."""
         rows, counts = ai_refine.snapshot(FakeDb([]), [{"id": "s:1"}, {"id": "s:2"}], [], today=TODAY)

@@ -375,6 +375,32 @@ class MergeTest(unittest.TestCase):
         kept2, _ = pipeline.merge_rows(snapshot, [{"id": "bizinfo:A", "status": ""}], sync_state=True)
         self.assertEqual(kept2[0]["apply_end"], "2026-12-31")
 
+    def test_sync_state_restores_hashtags_from_db(self):
+        """2026-12-20 — 스냅샷 트림에서 마감 글의 hashtags 가 빠진 뒤 재생성해도 복원되지 않아
+        목록·통계(331/135)가 운영자 화면(328/132)과 3건 어긋났다. DB(hashtags)를 기준으로 맞춘다.
+        """
+        bare = {key: value for key, value in row("A", status="closed").items() if key != "hashtags"}
+        refined = [{"id": "bizinfo:A", "status": "closed", "hashtags": ["유기농업자재", "농가"]}]
+
+        kept, changed = pipeline.merge_rows([bare], refined)
+        self.assertEqual(changed, 0)
+        self.assertNotIn("hashtags", kept[0], "기본값은 해시태그를 건드리지 않는다")
+
+        synced, changed = pipeline.merge_rows([bare], refined, sync_state=True)
+        self.assertEqual(changed, 1)
+        self.assertEqual(synced[0]["hashtags"], ["유기농업자재", "농가"])
+        self.assertNotIn("hashtags", bare, "입력 행을 바꾸지 않는다")
+
+        # 빈 해시태그로는 지우지 않는다 — DB 값이 비어 있으면 스냅샷의 해시태그를 그대로 둔다
+        emptied, _ = pipeline.merge_rows(
+            [row("A", hashtags=["기존"])], [{"id": "bizinfo:A", "hashtags": []}], sync_state=True
+        )
+        self.assertEqual(emptied[0]["hashtags"], ["기존"])
+        missing, _ = pipeline.merge_rows(
+            [row("A", hashtags=["기존"])], [{"id": "bizinfo:A", "hashtags": None}], sync_state=True
+        )
+        self.assertEqual(missing[0]["hashtags"], ["기존"])
+
     def test_idempotent_merge(self):
         snapshot = [row("A")]
         refined = pipeline.refine_items(snapshot)
