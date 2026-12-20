@@ -335,6 +335,12 @@ def merge_rows(
     기본값이 False 인 이유: 수집 대기열·규칙 가공 결과를 합칠 때는 그 행의 상태가 DB 보다 오래됐을 수 있다
     (`merged-refined`). 그 경로에서 옛 `open` 으로 마감 글을 되살리지 않도록, 상태를 기준으로 삼는
     호출자만 켜게 한다. 빈 값으로는 지우지 않는다 — 원문에 기간이 없을 때 스냅샷의 기간을 지우면 안 된다.
+
+    2026-12-20 — `sync_state=True` 면 **해시태그(`hashtags`)도 DB 값으로 맞춘다**.
+    이전 스냅샷 트림에서 마감 글 162건의 `hashtags` 가 빠졌는데, `merge_rows` 가 상태·기간만 복사하고
+    `hashtags` 는 복사하지 않아 스냅샷을 다시 만들어도 복원되지 않았다. 목록의 소상공인 무관 판정
+    (`isOffTopic`)이 제목+해시태그를 보므로, 마감 글 해시태그가 비면 무관 공고 3건이 목록에 되살아나
+    목록·통계(331/135)가 운영자 화면(328/132)과 어긋났다. DB 값이 비어 있으면 스냅샷 값을 지우지 않는다.
     """
     by_id = {str(row.get("id")): row for row in refined if row.get("id")}
     merged: list[dict[str, Any]] = []
@@ -353,6 +359,9 @@ def merge_rows(
                 value = update.get(key)
                 if value:
                     new_row[key] = value
+            tags = update.get("hashtags")
+            if isinstance(tags, (list, tuple)) and tags:
+                new_row["hashtags"] = [str(tag) for tag in tags]
         if new_row != row:
             changed += 1
         merged.append(new_row)

@@ -674,8 +674,9 @@ def snapshot(
     have = pipeline.public_ids(kept)
 
     # DB 의 공개 글 — 지난 스냅샷 순서를 지키고, 빠져 있던 글을 뒤에 붙인다.
+    db_public = _db_public_rows(db)
     from_db: list[dict[str, Any]] = []
-    for row in _db_public_rows(db):
+    for row in db_public:
         program_id = str(row.get("id") or "")
         if not program_id or program_id in have:
             continue
@@ -694,8 +695,19 @@ def snapshot(
         have.add(str(row["id"]))
         added.append(row)
     written = db.programs_by_ids([str(row["id"]) for row in kept + from_db + added if pipeline.is_ai(state_of(row))])
-    # 상태·신청 기간도 DB 값으로 맞춘다 — DB 에서 마감된 글이 스냅샷에 '접수중'으로 남지 않게(2026-12-17)
+    # 상태·신청 기간·해시태그도 DB 값으로 맞춘다 — DB 에서 마감된 글이 스냅샷에 '접수중'으로 남지 않게(2026-12-17),
+    # 이전 트림에서 빠진 해시태그가 다시 만들어도 복원되지 않게(2026-12-20)
     merged, changed = pipeline.merge_rows(kept + from_db + added, written, sync_state=True)
+    # AI 가 쓰지 않은 공개 글(규칙 시절 글)은 `written` 에 없어 해시태그가 복원되지 않는다(마감 162건 중
+    # 84건 — 스냅샷 기준). public_programs 로 읽어 둔 DB 공개 행의 hashtags 만 따로 맞춘다 — 빈 값으로는 지우지 않는다.
+    tag_updates = [
+        {"id": row.get("id"), "hashtags": row.get("hashtags")}
+        for row in db_public
+        if row.get("id") and row.get("hashtags")
+    ]
+    if tag_updates:
+        merged, tag_changed = pipeline.merge_rows(merged, tag_updates, sync_state=True)
+        changed += tag_changed
     counts = {
         "removed": len(public) - len(kept),
         "pruned": len(pruned),
@@ -767,7 +779,8 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
 
     화면은 이 파일을 **DB 를 못 읽을 때만** 쓴다. 그래서 순서는 "목록에 필요한 칸은 끝까지 지킨다" 이다.
       1) 첨부 본문(attachment_text)·추출 정보 — 모든 글에서 (상세 발췌만 사라진다)
-      2) 마감·기간 미상 글의 해설 본문(guide_text) → 해설 전체 → 카드에 안 쓰는 칸(서류·함정·해시태그…)
+      2) 마감·기간 미상 글의 해설 본문(guide_text) → 해설 전체 → 카드에 안 쓰는 칸(서류·함정·제외·첨부 요약…)
+         해시태그(`hashtags`)는 목록의 무관 공고 판정이 쓰므로 이 단계에서도 지우지 않는다.
       3) 그래도 넘치면 남은 글(접수 예정·상시·마감임박·접수 중)도 같은 순서로 — 마지막이 접수 중 글
 
     2026-12-12: 예전에는 2)·3) 단계를 **모든 글에 한꺼번에** 적용해서, 마감 글 103건 때문에 상한을 조금만 넘어도
