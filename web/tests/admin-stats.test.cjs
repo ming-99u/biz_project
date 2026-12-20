@@ -7,6 +7,7 @@ const { summarizePrograms, categoryHref, UNCATEGORIZED } = load('admin-stats');
 const row = (over) => ({
   id: over.id ?? 'bizinfo:PBLN_1',
   name: over.name ?? '공고',
+  summary: over.summary ?? null,
   category: over.category ?? '금융',
   apply_start: over.apply_start ?? null,
   apply_end: over.apply_end ?? null,
@@ -68,6 +69,20 @@ assert.equal(stored.firstcome, 1, '저장된 firstcome 을 넘겨야 선착순�
 assert.equal(stored.always, 1, '상시 접수');
 assert.equal(stored.soon, 1, '마감일이 있으면 날짜로 센다');
 assert.equal(stored.unknown, 1, '기간을 알 수 없는 공고');
+
+// 2026-12-20: summary 의 '소진 시까지'·'상시 모집'을 읽어야 목록과 같은 선착순·기간확인이 된다
+// (admin-overview 가 PROGRAM_COLUMNS 에서 summary 를 빼먹어 선착순 19↔21·기간확인 56↔53 이 어긋났다)
+const withSummary = summarizePrograms(
+  [
+    row({ id: 'm', status: 'unknown', summary: '예산 소진 시까지 충원 시 마감' }),
+    row({ id: 'n', status: 'unknown', summary: '상시 모집합니다' }),
+    row({ id: 'o', status: 'unknown', summary: '기간 안내 없음' }),
+  ],
+  today,
+);
+assert.equal(withSummary.firstcome, 1, '요약의 "소진 시까지"를 선착순으로 센다');
+assert.equal(withSummary.always, 1, '요약의 "상시 모집"을 상시로 센다');
+assert.equal(withSummary.unknown, 1, '해당 없는 글은 기간 확인');
 
 // 분야 링크 — (미분류)는 필터 링크가 없다
 assert.equal(categoryHref('금융'), '/programs?category=%EA%B8%88%EC%9C%B5');

@@ -46,8 +46,10 @@ export interface AdminOverview {
   warnings: string[];
 }
 
+// 2026-12-20: summary 를 더한다 — statusOf 가 본문의 '상시 모집'·'소진 시까지'를 읽는데 빠져 있어
+// 선착순 19↔21·기간확인 56↔53 어긋났다. 목록 스냅샷과 같은 공개 상태(비공개 pending·skipped 제외)만 센다.
 const PROGRAM_COLUMNS =
-  "id,name,category,apply_start,apply_end,status,views,attachments,attachment_summary,limit_text,refined_at,updated_at,hashtags";
+  "id,name,category,apply_start,apply_end,status,views,attachments,attachment_summary,limit_text,refined_at,updated_at,hashtags,summary";
 
 /** 오류 메시지 짧게 — 화면 아래 경고 줄에 쓴다 */
 function shortError(err: unknown): string {
@@ -77,7 +79,7 @@ export async function getAdminOverview(): Promise<AdminOverview | null> {
     comments,
     calcRules,
   ] = await Promise.all([
-    d.from("biz_programs").select(PROGRAM_COLUMNS).is("deleted_at", null).limit(5000),
+    d.from("biz_programs").select(PROGRAM_COLUMNS).is("deleted_at", null).not("status", "in", "(pending,skipped)").limit(5000),
     d.from("biz_programs").select("id", { count: "exact", head: true }).is("deleted_at", null).neq("attachment_text", ""),
     d
       .from("biz_collect_runs")

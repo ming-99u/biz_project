@@ -35,6 +35,8 @@ export interface OpenHubItem extends FilterableProgram {
   blurb?: string;
   /** 금액도 기간도 문서도 못 뽑은 공고 — 카드에 '확인 필요' 배지를 단다 (2026-12-10) */
   needsCheck?: boolean;
+  /** 금액이 없는 지정·포상 공고 — '지정·포상(금액 없음)' 배지 (2026-12-20) */
+  awardOnly?: boolean;
 }
 
 function badgeClass(status: ReturnType<typeof statusOf>): string {
@@ -57,6 +59,9 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
           {limitBadge(program.limit_text) ? (
             // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
             <span className="badge badge-muted max-w-full whitespace-normal break-keep">{limitBadge(program.limit_text)}</span>
+          ) : program.awardOnly ? (
+            // 금액이 없는 지정·포상 공고 — '한도 공고문 확인' 대신 뜻을 바로 적는다 (2026-12-20)
+            <span className="badge badge-muted">지정·포상(금액 없음)</span>
           ) : program.hasDocuments ? (
             <span className="badge badge-muted">한도 공고문 확인</span>
           ) : program.needsCheck ? (
@@ -81,8 +86,10 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
   );
 }
 
-/** 한 묶음에서 처음 그리는 카드 수 — /open 이 21,000px 까지 길어지던 문제(2026-12-04) */
-const GROUP_PAGE = 15;
+/** 한 묶음에서 처음 그리는 카드 수 — /open 이 21,000px 까지 길어지던 문제(2026-12-04)
+ * 2026-12-20: 15 → 6 장. 서버 HTML 에 묶음마다 15장씩 그려 78장·459KB 였다 — 첫 화면은 6장씩만
+ * 그리고 나머지는 '더 보기'로 이어 붙인다(5개 묶음 6장 + 예정 3장 = 33장). */
+const GROUP_PAGE = 6;
 
 function Group({
   id,

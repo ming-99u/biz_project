@@ -178,7 +178,7 @@ export default function CommunityProgramReviews({ programId, programName, initia
         {!data.ready ? (
           <Card padding={6} className="mt-4">
             <Text as="p" display="block" justify="center" size="sm" color="secondary">
-              회원 후기 게시판을 준비하고 있어요. 곧 이 자리에서 실제 후기를 볼 수 있어요.
+              회원 후기 게시판을 준비하고 있어요. 게시판이 열리면 이 사업을 신청해 본 분의 후기를 여기에서 볼 수 있어요 — 그동안은 위 공고문 발췌·해설로 내용을 확인해 주세요.
             </Text>
           </Card>
         ) : items.length === 0 ? (

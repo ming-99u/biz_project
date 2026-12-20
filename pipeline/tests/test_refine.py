@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import pathlib
 import sys
 import unittest
@@ -504,6 +505,59 @@ class ApplyPeriodTest(unittest.TestCase):
         columns = refine.columns_from_guide(guide)
         self.assertEqual(columns["apply_start"], "2026-10-21")
         self.assertEqual(columns["status"], "always")
+
+    def test_equal_start_end_with_budget_until_exhausted_becomes_firstcome(self):
+        """2026-12-20 — 128390: API 가 2027-01-04~2027-01-04 로 와도 공고문이 '소진 시까지'면 firstcome + 종료일 없음."""
+        guide = refine.build_guide(
+            program(
+                apply_start="2027-01-04",
+                apply_end="2027-01-04",
+                attachment_text="[공고문.hwp]\n□ 접수기간: 2027. 1. 4.(월) ∼ 지원금 소진시까지\n○ 장비 활용 지원\n",
+            )
+        )
+        self.assertEqual(guide["apply_start"], "2027-01-04")
+        self.assertEqual(guide["apply_end"], "")
+        self.assertEqual(guide["apply_status"], "firstcome")
+        self.assertIn("소진", guide["apply_note"])
+        columns = refine.columns_from_guide(guide)
+        self.assertEqual(columns["status"], "firstcome")
+        self.assertTrue(columns.get("clear_apply_end"), "DB 에서 종료일을 지우도록 표시한다")
+
+    def test_equal_start_end_without_budget_phrase_is_kept(self):
+        guide = refine.build_guide(
+            program(
+                apply_start="2026-12-21",
+                apply_end="2026-12-21",
+                attachment_text="[공고문.hwp]\n□ 접수기간: 2026. 12. 21.(월) 하루\n",
+            )
+        )
+        self.assertEqual(guide["apply_end"], "2026-12-21")
+        self.assertEqual(guide["apply_status"], "")
+        self.assertFalse(refine.columns_from_guide(guide).get("clear_apply_end"))
+
+    def test_monthly_schedule_reads_earliest_upcoming_window(self):
+        """2026-12-20 — 128463: 라벨 줄 없이 `온라인신청 | 01.04.~ 01.08. | …` 월별 일정 표만 있어도 기간을 읽는다."""
+        today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+        year = today.year + 1
+        notice = (
+            f"2 | | {year}년 벤처나라 상품 지정 신청 일정\n"
+            f"지정 회차 | {year}년\n"
+            "온라인신청 | | 03.02.~ 03.08. | | | 01.04.~ 01.08. | | | 02.01.~ 02.05.\n"
+            "※ 온라인신청은 신청 종료일 18시에 마감합니다.\n"
+        )
+        guide = refine.build_guide(
+            {
+                "id": "bizinfo:PBLN_SCHEDULE",
+                "name": f"{year}년 벤처나라제품 지정 신청 공고",
+                "apply_start": "",
+                "apply_end": "",
+                "status": "unknown",
+                "attachment_text": f"[공고문.hwpx]\n{notice}",
+            }
+        )
+        self.assertEqual(guide["apply_start"], f"{year}-01-04", "가장 이른 회차를 고른다")
+        self.assertEqual(guide["apply_end"], f"{year}-01-08")
+
 
 
 class LabelAndDocumentNoiseTest(unittest.TestCase):

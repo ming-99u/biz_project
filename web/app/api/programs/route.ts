@@ -1,7 +1,7 @@
 /**
  * 지원사업 검색·목록 API — ① 게시판 글쓰기의 `지원사업` 고르기 ② 에이전트가 읽는 기계용 목록.
  *
- * ① GET /api/programs?q=운전자금&pageSize=8 → { items: [{ id, name, category, region, provider, detailUrl }] }
+ * ① GET /api/programs?q=운전자금&pageSize=8 → { items: [{ id, name, category, region, provider, detailUrl, limitText, applyStart, applyEnd, status, hasDocuments }] }
  *    공개 정보만 내려간다(공고 이름·분야·지역·기관·상세 주소). 2글자 미만은 빈 목록 —
  *    타이핑마다 전체를 훑지 않게 하고, 게시판 작성 화면도 2글자부터 부른다.
  *

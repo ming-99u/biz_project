@@ -10,6 +10,7 @@ import {
   guideOf,
   excerpt,
   reviewsOf,
+  partialExtraction,
   todayKst,
   updatedOn,
   kstDate,
@@ -174,6 +175,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const status = statusOf(program, today);
   const guide = guideOf(program);
   const reviews = reviewsOf(guide);
+  // 2026-12-20: PDF 추출이 크게 깨진 공고(128438) — 상세에 '일부 내용만 확인됨' 배지를 단다
+  const partialExtract = partialExtraction(program);
   const limit = limitAmount(filled(guide?.limit_text, program.limit_text));
   // 금액·기간을 못 뽑은 공고 — 빈 칸에 '공고 확인'을 써 넣는 대신 '공고문 확인 필요'로 안내한다 (2026-12-10)
   const hasAmount = Boolean(filled(guide?.limit_text, program.limit_text));
@@ -422,6 +425,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           <DeadlineBadge applyStart={program.apply_start} applyEnd={program.apply_end} status={program.status} today={today} />
           <span className="badge badge-muted">{program.category || "분야"}</span>
           {program.subcategory ? <span className="badge badge-muted">{program.subcategory}</span> : null}
+          {partialExtract ? <span className="badge badge-warn">일부 내용만 확인됨</span> : null}
           <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
         </div>
         <h1 className="mt-2 max-w-3xl text-[clamp(1.5rem,3.2vw,2rem)] font-extrabold leading-snug tracking-[-0.035em]">{program.name}</h1>
@@ -470,6 +474,12 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               // 금액·기간을 공고문에서 못 뽑은 글 — '공고 확인'만 남기지 말고 무엇을 봐야 하는지 알려 준다
               <p className="mt-2.5 rounded-[10px] bg-[var(--surface-subtle)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
                 이 공고는 지원 금액과 신청 기간을 첨부 공고문에서 확인해야 합니다. 아래 공고문 원문·서식에서 직접 확인하세요.
+              </p>
+            ) : null}
+            {partialExtract ? (
+              // PDF 글자 추출이 크게 깨진 공고 — 자동 정리가 일부만 됐다고 알린다 (2026-12-20, 128438)
+              <p className="mt-2.5 rounded-[10px] bg-[var(--surface-subtle)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+                첨부 공고문 글자가 일부 깨져 자동 정리가 덜 된 공고예요(일부 내용만 확인됨). 금액·기간·자격은 아래 공고문 원문·첨부 파일에서 확인하세요.
               </p>
             ) : null}
             {extended ? (

@@ -264,6 +264,8 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         guide["review_errors"] = review_errors
     # 공개 여부 판정 — 수집 직후 바로 공개하지 않고 이 검증을 통과한 것만 사이트에 올린다
     # 검사 시각도 generated_at 으로 맞춘다 — 같은 원문으로 두 번 만들면 같은 결과가 나와야 한다(테스트가 고정 비교)
+    # 2026-12-20: 시작일=종료일인데 본문·해설이 "소진 시까지" 면 firstcome 으로 보정(128390)
+    normalize_period(guide, text=f"{program.get('summary') or ''}\n{text}")
     return quality.annotate(guide, attachment_chars=len(text), attachment_text=text, checked_at=generated_at)
 
 
@@ -314,6 +316,10 @@ def columns_from_guide(guide: dict[str, Any]) -> dict[str, Any]:
     for key in ("apply_start", "apply_end"):
         if guide.get(key):
             columns[key] = guide[key]
+    # 2026-12-20: normalize_period 가 종료일을 비운 경우(소진 시까지 보정) — DB 에도 종료일을 지우도록 표시한다
+    if guide.get("apply_status") == "firstcome" and not guide.get("apply_end"):
+        columns["apply_end"] = ""
+        columns["clear_apply_end"] = True
     if guide.get("apply_status"):
         columns["status"] = guide["apply_status"]
     return columns
@@ -667,10 +673,11 @@ def _pick_period(program: dict[str, Any], lines: list[str], evidence: list[str])
         score = (2 if parsed.get("start") else 0) + (2 if parsed.get("end") else 0) + (1 if parsed.get("always") else 0)
         found.append((score, parsed, line))
     if not found:
-        return {}
+        # 2026-12-20: 라벨 줄 없이 월별 일정 표만 있는 공고(128463 벤처나라 — `온라인신청 | 01.04.~ 01.08. | …`)
+        return _pick_monthly_schedule(lines, evidence, program) or {}
     best = max(found, key=lambda item: (item[0], -len(item[2])))
     if not (best[1].get("start") or best[1].get("end")):
-        return {}
+        return _pick_monthly_schedule(lines, evidence, program) or {}
     evidence.append(_clip(best[2], 120))
     return dict(best[1])
 
@@ -736,6 +743,103 @@ def _parse_period(body: str) -> dict[str, Any]:
         elif "수시" in text or "연중" in text:
             result["note"] = "연중 수시"
     return result
+
+
+# 월별 일정 표의 한 회차 — `01.04.~ 01.08.` (苹은 `01.04 ~ 01.08`)
+_MONTHLY_RANGE = re.compile(
+    r"(?<!\d)(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*[~∼〜]\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?(?!\d)"
+)
+_YEAR_IN_LINE = re.compile(r"(20\d{2})\s*년")
+
+
+def _pick_monthly_schedule(lines: list[str], evidence: list[str], program: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """월별 지정·접수 일정 표에서 **오늘 이후 가장 이른 회차**를 골라 신청기간으로 돌려준다 (2026-12-20).
+
+    128463 벤처나라: `온라인신청 | | 01.04.~ 01.08. | | | 02.01.~ 02.05. | …` 줄이 월별 회차를 담고 있는데
+    `신청기간:` 같은 라벨 줄이 없어 기간을 못 잎었다. 연도는 같은 줄·앞 줄의 `2027년` 에서 읽고,
+    연도가 없으면 공고명의 연도·올해를 쓰며(이미 지났으면 내년), 이미 끝난 회차는 건너뛴다.
+    """
+    today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+    title_year = None
+    title = str((program or {}).get("name") or "")
+    m = _YEAR_IN_LINE.search(title)
+    if m:
+        title_year = int(m.group(1))
+    for index, line in enumerate(lines):
+        if not _MONTHLY_RANGE.search(line):
+            continue
+        # 일정 표의 줄만 — 신청·접수·심사 같은 일정 낱말이 있는 줄(예: `온라인신청 | 01.04.~ 01.08.`)
+        if not re.search(r"신청|접수|모집|심사|일정", line):
+            continue
+        year = None
+        for back in (index, index - 1, index - 2, index - 3, index - 4):
+            if back < 0:
+                break
+            m = _YEAR_IN_LINE.search(lines[back])
+            if m:
+                year = int(m.group(1))
+                break
+        if year is None:
+            year = title_year or today.year
+        windows: list[tuple[dt.date, dt.date]] = []
+        for match in _MONTHLY_RANGE.finditer(line):
+            m1, d1, m2, d2 = (int(part) for part in match.groups())
+            try:
+                start = dt.date(year, m1, d1)
+                end = dt.date(year, m2, d2)
+            except ValueError:
+                continue
+            if end < start:
+                try:
+                    end = end.replace(year=year + 1)
+                except ValueError:
+                    continue
+            windows.append((start, end))
+        # 해가 안 적힌 내년 일정(예: 12월에 보는 1월 공고) — 모두 지났으면 내년으로 한 번 더 본다
+        if windows and all(end < today for _, end in windows) and year == today.year and title_year is None:
+            later: list[tuple[dt.date, dt.date]] = []
+            for match in _MONTHLY_RANGE.finditer(line):
+                m1, d1, m2, d2 = (int(part) for part in match.groups())
+                try:
+                    start = dt.date(year + 1, m1, d1)
+                    end = dt.date(year + 1, m2, d2)
+                except ValueError:
+                    continue
+                if end < start:
+                    try:
+                        end = end.replace(year=year + 2)
+                    except ValueError:
+                        continue
+                later.append((start, end))
+            windows = later
+        upcoming = sorted((start, end) for start, end in windows if end >= today)
+        if not upcoming:
+            continue
+        start, end = upcoming[0]
+        evidence.append(_clip(line, 120))
+        return {"start": start.isoformat(), "end": end.isoformat()}
+    return None
+
+
+def normalize_period(guide: dict[str, Any], *, text: str = "") -> dict[str, Any]:
+    """시작일과 종료일이 같은 날 하나로 잡힌 공고를 본문·해설의 `소진 시까지` 로 바로잡는다 (2026-12-20).
+
+    128390 식품진흥원: API 가 2027-01-04~2027-01-04 로 와 카드·FAQ 가 "2027년 1월 4일부터 1월 4일까지"라고
+    읽혔다 — 공고문·해설은 `지원금 소진 시까지`. 종료일을 비우고 firstcome(예산 소진 시까지)으로 바꿔 덮는다.
+    """
+    start = str(guide.get("apply_start") or "").strip()[:10]
+    end = str(guide.get("apply_end") or "").strip()[:10]
+    if not start or start != end:
+        return guide
+    haystack = "\n".join(
+        [str(guide.get("guide_text") or ""), str(guide.get("attachment_summary") or ""), str(text or "")]
+    )
+    if not re.search(r"소진\s*시\s*까지", haystack):
+        return guide
+    guide["apply_end"] = ""
+    guide["apply_status"] = "firstcome"
+    guide["apply_note"] = "예산 소진 시까지(선착순)"
+    return guide
 
 
 def _pick_targets(sections, lines: list[str]) -> list[str]:

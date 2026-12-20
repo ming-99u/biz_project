@@ -195,6 +195,33 @@ class GarbledTextTest(unittest.TestCase):
         self.assertFalse(attachments.looks_garbled("공고 안내"))
 
 
+class FragmentedTextTest(unittest.TestCase):
+    """2026-12-20 — 128438 인천 피지컬 AI PDF: 글자는 읽히는데 줄이 토막나 `❍`만 있는 줄이 14개였다."""
+
+    def test_fragmented_pdf_text_is_flagged_partial(self):
+        lines = ["인천 피지컬 실증센터AI 「 」", "년 인천 피지컬 모사 가상환경 실증 지원사업 2026 AI ·", "참여기업 모집 공고"]
+        lines += ["1 사업개요"] + [" ❍ "] * 8 + ["중복지원 가능※"] + ["가상환경 실증 지원"]
+        lines += [f"기업 맞춤형 가상 실증환경 구축 {i} ❍" for i in range(4)]
+        lines += ["지원절차", "사업공고 지원기업 모집 공고 지원 내용", "신청접수", "(12/16 ~ 12/31)", "지원신청서 등", "온라인 접수", "사전검토", "발표평가", "지원사항 협의"]
+        text = "\n".join(lines)
+        self.assertTrue(attachments.looks_fragmented(text), "토막난 PDF 텍스트를 표시한다")
+        result = attachments.extract_text("download.do", _hwpml_with(text))
+        self.assertTrue(result.partial, "partial 플래그를 단다")
+        self.assertEqual(result.to_meta().get("partial"), True)
+        self.assertTrue(any("토막" in warning for warning in result.warnings), result.warnings)
+
+    def test_normal_hwpx_not_mistaken(self):
+        notice = "\n".join(
+            ["2026년 소상공인 정책자금 융자사업 공고", "사업개요", "○ 신청기간: 2026. 12. 1. ~ 12. 20."]
+            + [f"○ 지원내용 문장 {i}번째 줄입니다 — 업체당 5,000만원, 금리 연 2.5% 고정" for i in range(25)]
+            + ["□ 제출서류: 사업자등록증명원, 시설개선 견적서"]
+        )
+        self.assertFalse(attachments.looks_fragmented(notice))
+        result = attachments.extract_text("download.do", _hwpml_with(notice))
+        self.assertFalse(result.partial)
+        self.assertEqual(result.to_meta().get("partial"), None)
+
+
 def _hwpml_with(text: str) -> bytes:
     """HWPML(옛 한글 XML) 한 쪽짜리 문서 — 글자를 그대로 담아 extract_text 경로를 시험한다."""
     body = "".join(f"<P><TEXT><CHAR>{line}</CHAR></TEXT></P>" for line in text.splitlines())

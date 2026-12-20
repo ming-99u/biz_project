@@ -53,7 +53,7 @@ const workflowCode = workflow
 // ── 정적 검사: 인자를 배열 그대로 넘긴다 ─────────────────────────
 {
   assert.match(workflowCode, /warm\(\)\s*\{[^}]*local path="\$1"; shift/s, "warm 은 경로를 받고 나머지를 curl 인자로 넘긴다");
-  assert.match(workflowCode, /curl [^\n]*--max-time 25 "\$@" "\$base\$path"/, "curl 에 \"$@\" 로 헤더 인자를 넘긴다");
+  assert.match(workflowCode, /curl [^\n]*--max-time 25 [^\n]*"\$@" [^\n]*"\$base\$path"/, "curl 에 \"$@\" 로 헤더 인자를 넘긴다");
   assert.doesNotMatch(workflowCode, /--max-time 25 \$\{2:-\}/, "따옴표 없이 ${2:-} 를 확장하지 않는다");
   assert.match(workflowCode, /warm "\$p\?_rsc=warm" "\$\{rsc\[@\]\}"/, "RSC 요청에 배열을 \"${rsc[@]}\" 로 넘긴다");
   assert.match(workflowCode, /warm "\/programs\/\$enc\?_rsc=warm" "\$\{rsc\[@\]\}"/, "공고 상세 RSC 에도 배열로 넘긴다");
@@ -123,7 +123,8 @@ ${script}
     if (last.endsWith("?_rsc=warm")) {
       assert.deepEqual(headers, RSC_HEADERS, `RSC 요청에 프리페치 헤더 3개가 그대로 붙는다: ${last}`);
     } else {
-      assert.deepEqual(headers, [], `HTML 요청에는 헤더를 붙이지 않는다: ${last}`);
+      // 2026-12-20: HTML 요청에는 Accept: text/html 을 보장한다
+      assert.deepEqual(headers, ["Accept: text/html"], `HTML 요청에 Accept: text/html 이 붙는다: ${last}`);
     }
   }
 
@@ -136,6 +137,73 @@ ${script}
     assert.ok(urls.includes(`/programs/${ENC}${suffix}`), `공고 상세(${suffix || "HTML"})를 데운다`);
   }
   assert.equal(urls.length, 7 * 2 + 3, "주요 화면 7곳 × (HTML+RSC) + 공고 1건 × 3요청");
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+// ── 2026-12-20: RSC 307 은 Location 을 한 번 따라가 캐시를 채우고 200 HIT 까지 확인한다 ──
+{
+  const script = warmScript(workflow);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "biz-warm-307-"));
+  const logFile = path.join(tmp, "curl.log");
+  const onceFile = path.join(tmp, "once");
+  const stub = `
+curl() {
+  printf '%s\\n' '---' >> "$CURL_LOG"
+  printf '%s\\n' "$@" >> "$CURL_LOG"
+  case "$*" in
+    *"/api/programs"*) printf '%s' "$API_JSON"; return ;;
+  esac
+  local prev="" arg hdr=""
+  for arg in "$@"; do [ "$prev" = "-D" ] && hdr="$arg"; prev="$arg"; done
+  local url=""
+  for arg in "$@"; do url="$arg"; done
+  if [ -n "$hdr" ] && [[ "$url" == *"?_rsc=warm" ]] && [ ! -f "$ONCE_FILE" ]; then
+    : > "$ONCE_FILE"
+    local path="\${url#"\${BASE_URL%/}"}"
+    path="\${path%%\\?*}"
+    printf 'HTTP/2 307\\r\\nlocation: %s?_rsc=TOKEN\\r\\n' "$path" > "$hdr"
+    printf '%s' '307'
+    return
+  fi
+  printf '%s' '200'
+}
+sleep() { :; }
+jq() {
+  case "$*" in
+    *"@uri"*) printf '%s' "$URI_VALUE" ;;
+    *) printf '%s' "$ID_VALUE" ;;
+  esac
+}
+${script}
+`;
+  const result = spawnSync("bash", ["-c", stub], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      BASE_URL: BASE,
+      CURL_LOG: logFile,
+      ONCE_FILE: onceFile,
+      API_JSON: JSON.stringify({ items: [{ id: ID }] }),
+      URI_VALUE: ENC,
+      ID_VALUE: ID,
+    },
+  });
+  assert.equal(result.status, 0, `307 추적 워밍이 bash 에서 정상 종료한다: ${result.stderr}`);
+  const urls = fs
+    .readFileSync(logFile, "utf8")
+    .split("---\n")
+    .filter(Boolean)
+    .map((block) => block.replace(/\n$/, "").split("\n"))
+    .map((args) => args[args.length - 1])
+    .filter((url) => url.startsWith(BASE) && !url.includes("/api/programs"));
+  const tokenIdx = urls.findIndex((url) => url.endsWith("?_rsc=TOKEN"));
+  assert.ok(tokenIdx >= 0, "307 Location 을 한 번 따라간다");
+  assert.equal(
+    urls[tokenIdx + 1],
+    urls[tokenIdx].replace("?_rsc=TOKEN", "?_rsc=warm"),
+    "Location 뒤 원래 주소를 다시 불러 200 HIT 를 확인한다"
+  );
+  assert.match(result.stdout, /워밍 완료: 17\/17 200/, `307 이었던 요청도 200 으로 센다: ${result.stdout}`);
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 

@@ -76,3 +76,23 @@ function clip(text: string, max: number): string {
   const value = text.replace(/\s+/g, " ").trim();
   return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value;
 }
+
+/**
+ * 금액이 없는 **지정·포상** 공고인가 — 한도 문구가 빈 카드에 `한도 공고문 확인` 대신
+ * `지정·포상(금액 없음)` 배지를 달아 헛클릭·오해를 줄인다 (2026-12-20: 128463 벤처나라 지정·128454 BI 지정·127806 포상).
+ * 제목·해시태그·해설 한 줄에 `포상`·`지정`(지정학적 같은 진입어 제외)이 있거나,
+ * 요약이 `(지정)`·`지정 신청·공고·모집·계획·심사·제도`를 말할 때만이다 — 첨부 서류·다른 사업 문구의 `지정받은` 은 뺀다.
+ */
+const AWARD_HEAD = /포상|지정(?!학)/;
+const AWARD_SUMMARY = /\(지정\)|지정\s*(?:신청|공고|모집|계획|심사|제도)/;
+
+export function isDesignationOrAward(input: {
+  name?: string | null;
+  hashtags?: readonly string[] | null;
+  headline?: string | null;
+  summary?: string | null;
+}): boolean {
+  const head = `${input.name ?? ""} ${(input.hashtags ?? []).join(" ")} ${input.headline ?? ""}`;
+  if (AWARD_HEAD.test(head)) return true;
+  return AWARD_SUMMARY.test(String(input.summary ?? ""));
+}

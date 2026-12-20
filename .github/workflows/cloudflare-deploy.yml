@@ -153,7 +153,31 @@ jobs:
           warm() { # $1=경로, 나머지 인자는 curl 에 그대로 넘긴다(헤더 등)
             local path="$1"; shift
             total=$((total+1))
-            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "$@" "$base$path" 2>/dev/null || echo 000)
+            # HTML 요청에는 Accept: text/html 을 보장한다 — 헤더를 따로 안 준 경우 (2026-12-20)
+            local has_accept=0 arg
+            for arg in "$@"; do case "$arg" in Accept:*) has_accept=1;; esac; done
+            local headers=()
+            [ "$has_accept" = "0" ] && headers=(-H 'Accept: text/html')
+            local hdr code loc
+            hdr=$(mktemp)
+            code=$(curl -sS -o /dev/null -D "$hdr" -w '%{http_code}' --max-time 25 "${headers[@]}" "$@" "$base$path" 2>/dev/null || echo 000)
+            # RSC 프리페치는 첫 요청에 307 + Location(?_rsc=…)을 준다 — 그 주소를 한 번 따라가 캐시를 채운 뒤
+            # 원래 주소를 다시 불러 200 HIT 까지 확인한다 (2026-12-20 라이브 실측: 307 → 200 MISS → 200 HIT)
+            if [ "$code" = "307" ]; then
+              loc=$(awk 'BEGIN{IGNORECASE=1} /^location:/ {sub(/\r$/,""); sub(/^[^:]*:[[:space:]]*/,""); print; exit}' "$hdr")
+              if [ -n "$loc" ]; then
+                case "$loc" in
+                  http*) : ;;
+                  /*) loc="$base$loc" ;;
+                  *) loc="$base/$loc" ;;
+                esac
+                code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "${headers[@]}" "$@" "$loc" 2>/dev/null || echo 000)
+                if [ "$code" = "200" ]; then
+                  code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "${headers[@]}" "$@" "$base$path" 2>/dev/null || echo 000)
+                fi
+              fi
+            fi
+            rm -f "$hdr"
             [ "$code" = "200" ] && ok=$((ok+1))
             printf '  %s %s\n' "$code" "$path"
             sleep 0.5
