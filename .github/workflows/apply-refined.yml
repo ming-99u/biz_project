@@ -37,6 +37,9 @@ permissions:
 
 jobs:
   apply:
+    # 2026-12-20: 수집(workflow_run)이 실패한 뒤에도 따라 돌던 중복 실행을 막는다 — 수집이 성공했을 때만,
+    # schedule·workflow_dispatch 로 직접 돌릴 때는 그대로 돈다.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     defaults:
       run:
