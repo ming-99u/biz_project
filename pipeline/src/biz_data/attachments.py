@@ -42,6 +42,7 @@ class Extraction:
     tables: int = 0
     truncated: bool = False  # max_chars 상한에 걸려 잘렸다
     garbled: bool = False  # 글꼴 인코딩이 깨져 읽을 수 없는 글자가 많다(2026-12-19)
+    partial: bool = False  # 글자는 읽히지만 줄이 토막나 문장이 이어지지 않는다 — PDF 레이아웃 추출 깨짐(2026-12-20)
 
     @property
     def ok(self) -> bool:
@@ -51,6 +52,8 @@ class Extraction:
         meta: dict[str, str | int | bool] = {"method": self.method, "chars": len(self.text), "ok": self.ok}
         if self.garbled:
             meta["garbled"] = True
+        if self.partial:
+            meta["partial"] = True
         return meta
 
 
@@ -125,6 +128,25 @@ def looks_garbled(text: str) -> bool:
     return garble_ratio(sample) > GARBLE_RATIO
 
 
+# 기호·인용부호만 있는 줄 — PDF 추출이 토막나면 `❍`·`「」` 가 줄 하나를 차지한다
+_BULLET_ONLY = re.compile(r"^\s*(?:[❍○●◎◇◆□■△▲▽▼※★☆▶▷◀◁•·‣◦]|[「」『』\[\]()]+)\s*$")
+
+
+def looks_fragmented(text: str) -> bool:
+    """글자는 읽히지만 줄이 토막나 문장이 이어지지 않는가 — 128438 인천 피지컬 AI PDF (2026-12-20).
+
+    글꼴 인코딩 깨짐(garble_ratio)과 다른 결함이다: 한글은 멀쩡한데 기호·단어 조각이 줄 단위로
+    흩어져 `❍`만 있는 줄이 14개(160줄 중 9%), 8자 이하 짧은 줄이 절반이었다. 정상 첨부(HWPX·PDF)는
+    `❍`만 있는 줄이 0~1.4% 라 그 사이를 가른다.
+    """
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    if len(lines) < 20:
+        return False
+    short = sum(1 for line in lines if len(line) <= 8)
+    bullets = sum(1 for line in lines if _BULLET_ONLY.match(line))
+    return (bullets >= 5 and bullets / len(lines) >= 0.04) or (short / len(lines) >= 0.45 and bullets >= 3)
+
+
 def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS) -> Extraction:
     kind = kind_of(filename, data)
     if kind == "hwpx":
@@ -145,6 +167,9 @@ def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS)
     if result.text.strip() and looks_garbled(result.text):
         result.garbled = True
         result.warnings.append("공고문 글자가 깨져 보입니다(글꼴 인코딩) — 원문에서 확인해 주세요.")
+    elif result.text.strip() and looks_fragmented(result.text):
+        result.partial = True
+        result.warnings.append("공고문 일부가 토막나 뽑혔습니다 — 원문에서 확인해 주세요.")
     if len(result.text) > max_chars:
         result.text = result.text[:max_chars].rstrip() + "…"
         result.truncated = True

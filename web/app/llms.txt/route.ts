@@ -84,7 +84,7 @@ export async function GET() {
     "  - limit 최대 100 · offset 최대 2,000 · 기본은 **신청 가능한 공고만**(마감임박순). 마감된 공고까지 보려면 include_closed=1",
     "  - rateKind: loan_rate = 대출금리 / support_rate = 이차보전·이자 지원 비율(대출금리가 아닙니다)",
     "  - status: open(접수 중) · soon(마감 7일 이내) · always(상시) · firstcome(예산 소진 시까지) · closed(마감) · unknown(기간 확인)",
-    `- 검색: ${SITE_URL}/api/programs?q=${encodeURIComponent("운전자금")} → { items: [{ id, name, category, region, provider }] } (2글자부터, 최대 20건)`,
+    `- 검색: ${SITE_URL}/api/programs?q=${encodeURIComponent("운전자금")} → { items: [{ id, name, category, region, provider, detailUrl, limitText, applyStart, applyEnd, status, hasDocuments }] } (2글자부터, 최대 20건)`,
     "- 두 경로 모두 캐시됩니다(브라우저 1~5분·엣지 1시간). 같은 주소를 반복해서 부르지 마세요.",
     "",
     "## 계산기 URL 파라미터 (조건을 담은 링크 만들기)",

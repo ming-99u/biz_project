@@ -668,6 +668,63 @@ class SnapshotTest(unittest.TestCase):
         self.assertIn("중복 부가 칸", note)
         self.assertNotIn("해설 본문", note)
 
+    def test_trim_snapshot_drops_guide_heavy_fields_before_guide_text(self):
+        """2026-12-20 — `guide.sections`·`quality`·`evidence`·`forms` 를 guide_text 보다 먼저 던다.
+
+        상세는 이 네 칸을 DB(guide)에서 직접 읽는다 — 스냅샷(폴백)에서는 해설 본문(guide_text)이 훨씬 값지다.
+        forms 는 hasForms: true 불리언만 남긴다.
+        """
+        def row(index: int, status: str, end: str) -> dict:
+            return {
+                "id": f"s:{status}{index}",
+                "name": "공고",
+                "status": status,
+                "apply_end": end,
+                "hashtags": ["소상공인", "자금"],
+                "guide": {
+                    "headline": "해설",
+                    "guide_text": "나" * 400,
+                    "limit_text": "5,000만원",
+                    "sections": [{"title": "사업 개요", "lines": ["가" * 300]} for _ in range(4)],
+                    "quality": {"ok": True, "filled": 5, "attachment_chars": 4000},
+                    "evidence": ["다" * 200, "라" * 200],
+                    "forms": [{"name": "신청서.hwp", "url": "https://example.test/a.hwp"}],
+                },
+            }
+        rows = [row(i, "closed", "2026-01-01") for i in range(10)] + [row(i, "open", "2099-12-31") for i in range(10)]
+        full = ai_refine.snapshot_bytes(rows)
+        # sections·quality·evidence·forms 를 던진 뒤에야 상한 안에 들어오게 한다
+        trimmed, note = ai_refine.trim_snapshot(rows, budget=full - 30_000)
+        self.assertLessEqual(ai_refine.snapshot_bytes(trimmed), full - 30_000)
+        self.assertTrue(all(r["guide"].get("guide_text") for r in trimmed), f"guide_text 가 보존돼야 한다: {note}")
+        self.assertIn("해설 내부 칸", note)
+        dropped = [r for r in trimmed if "sections" not in r["guide"]]
+        self.assertTrue(dropped, "sections 를 던진 행이 있다")
+        for r in dropped:
+            self.assertNotIn("quality", r["guide"])
+            self.assertNotIn("evidence", r["guide"])
+            self.assertNotIn("forms", r["guide"])
+            self.assertTrue(r["guide"].get("hasForms"), "forms 는 hasForms 불리언으로 남긴다")
+        self.assertTrue(all("hashtags" in r for r in trimmed), "해시태그는 지우지 않는다")
+        self.assertNotIn("해설 본문", note.replace("마감 글 해설 본문", ""))
+
+    def test_trim_snapshot_keeps_closed_hashtags_when_trimming(self):
+        """2026-12-20 — 마감 글의 hashtags 를 지우면 isOffTopic(제목+해시태그) 판정이 바뀌어 무관 공고 3건이 되살아났다."""
+        def row(index: int, status: str) -> dict:
+            return {
+                "id": f"s:{index}",
+                "name": "공고",
+                "status": status,
+                "apply_end": "2026-01-01" if status == "closed" else "2099-12-31",
+                "hashtags": ["유기농업자재", "농가"],
+                "attachments": [{"name": "공고문.hwp", "url": "https://example.test/a.hwp"}],
+            }
+        rows = [row(i, "closed") for i in range(10)] + [row(i, "open") for i in range(10)]
+        full = ai_refine.snapshot_bytes(rows)
+        trimmed, note = ai_refine.trim_snapshot(rows, budget=full - 1_000)
+        self.assertTrue(all(r.get("hashtags") == ["유기농업자재", "농가"] for r in trimmed), "마감 글 해시태그가 남는다")
+        self.assertTrue(any("attachments" not in r for r in trimmed), f"무거운 칸(첨부)은 먼저 던진다: {note}")
+
     def test_trim_snapshot_default_budget_keeps_guide_text_at_365_row_scale(self):
         """상한 2,250,000B — 실데이터 규모(약 2.0MB)에서 해설 본문을 하나도 덜지 않는다."""
         rows = [

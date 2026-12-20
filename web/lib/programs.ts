@@ -55,6 +55,8 @@ export interface ProgramGuide {
   attachment_hash?: string;
   /** 내려받을 서식 — 2차 가공(pipeline/refine.py)이 첨부에서 뽑아 둔다 (최대 8개) */
   forms?: ProgramForm[];
+  /** 2차 가공 결과의 서식 목록을 이름만 불리언으로 남겼는지 (스냅샷 trim, 2026-12-20) */
+  hasForms?: boolean;
   /** 웹 후기 — 후기 1건이 게시판 글 1건이다 (아래 reviewsOf 로 거른 값만 화면에 쓴다) */
   reviews?: ProgramReview[];
   /** 후기를 마지막으로 찾아본 날 YYYY-MM-DD */
@@ -92,6 +94,11 @@ export interface AttachmentMeta {
   bytes?: number;
   warning?: string;
   warnings?: string[];
+  /** 글꼴 인코딩이 깨져 읽을 수 없는 글자가 많다 (2026-12-19) */
+  garbled?: boolean;
+  /** 글자는 읽히지만 줄이 토막나 문장이 이어지지 않는다 (2026-12-20) */
+  partial?: boolean;
+  ok?: boolean;
 }
 
 export interface Program {
@@ -422,6 +429,37 @@ export function needsNoticeCheck(
   const hasPeriod = Boolean(program.apply_start || program.apply_end);
   const hasDocs = Boolean(program.documents?.length || program.guide?.documents?.length);
   return !amount && !hasPeriod && !hasDocs;
+}
+
+/** 첨부 공고문 글자가 깨졌거나 토막나 '일부 내용만' 믿을 수 있는가 (2026-12-20 — 128438 PDF) */
+export function partialExtraction(program: Pick<Program, "attachment_text" | "attachment_meta">): boolean {
+  const metas = Array.isArray(program.attachment_meta) ? program.attachment_meta : [];
+  if (metas.some((m) => m && (m.garbled || m.partial))) return true;
+  if (
+    metas.some(
+      (m) =>
+        m &&
+        Array.isArray(m.warnings) &&
+        m.warnings.some((w) => /글자가 깨|토막|깨져/.test(String(w ?? "")))
+    )
+  ) {
+    return true;
+  }
+  return looksFragmentedText(program.attachment_text ?? "");
+}
+
+/** 기호만 있는 줄(`❍`)·8자 이하 짧은 줄이 많은지 — pipeline attachments.looks_fragmented 와 같은 규칙 */
+const BULLET_ONLY = /^\s*(?:[❍○●◎◇◆□■△▲▽▼※★☆▶▷◀◁•·‣◦]|[「」『』\[\]()]+)\s*$/;
+
+export function looksFragmentedText(text: string): boolean {
+  const lines = String(text ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length < 20) return false;
+  const short = lines.filter((line) => line.length <= 8).length;
+  const bullets = lines.filter((line) => BULLET_ONLY.test(line)).length;
+  return (bullets >= 5 && bullets / lines.length >= 0.04) || (short / lines.length >= 0.45 && bullets >= 3);
 }
 
 /** 첨부에서 뽑은 발췌 — 문단 단위로 잘라 화면에 보여 준다 */

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { facets, getPrograms, isExpired, needsNoticeCheck, sortPrograms, todayKst, type Program } from "@/lib/programs";
+import { facets, getPrograms, isExpired, needsNoticeCheck, sortPrograms, statusOf, todayKst, type Program } from "@/lib/programs";
+import { isDesignationOrAward } from "@/lib/fact-labels";
 import { listBlurb } from "@/lib/blurb";
 import OpenHub, { type OpenHubItem } from "@/components/OpenHub";
 import AdGate from "@/components/AdGate";
@@ -33,32 +34,45 @@ export default async function OpenProgramsPage() {
   const today = todayKst();
   const live: Program[] = sortPrograms(all.filter((program) => !isExpired(program, today)), "deadline");
 
-  const items: OpenHubItem[] = live.map((program) => ({
-    id: program.id,
-    name: program.name,
-    category: program.category,
-    region: program.region,
-    provider: program.provider,
-    agency: program.agency,
-    summary: program.summary,
+  const items: OpenHubItem[] = live.map((program) => {
     // 카드 소개문은 따로 다듬는다 — 원문 요약의 상투구·줄바꿈이 그대로 나가던 자리(2026-12-15)
-    blurb: listBlurb({
+    const blurb = listBlurb({
       name: program.name,
       summary: program.summary,
       headline: program.guide?.headline,
       attachmentSummary: program.guide?.attachment_summary || program.attachment_summary,
-    }),
-    apply_start: program.apply_start,
-    apply_end: program.apply_end,
-    hashtags: program.hashtags,
-    views: program.views,
-    status: program.status,
-    updated_at: program.updated_at,
-    limit_text: program.limit_text || program.guide?.limit_text || "",
-    hasDocuments: Boolean(program.documents?.length || program.guide?.documents?.length),
-    // 금액·기간·문서를 못 뽑은 공고 — 카드에 '확인 필요' (2026-12-10)
-    needsCheck: needsNoticeCheck(program),
-  }));
+    });
+    const limitText = program.limit_text || program.guide?.limit_text || "";
+    return {
+      id: program.id,
+      name: program.name,
+      category: program.category,
+      region: program.region,
+      provider: program.provider,
+      agency: program.agency,
+      // 2026-12-20: 목록 HTML 경량화 — 소개문(blurb)이 있으면 긴 원문 요약·해시태그는 싣지 않는다(직렬화 157KB → 절반).
+      // 브라우저는 날짜로 상태를 다시 세므로, 오늘 기준으로 센 status 를 넘겨 summary 없이도 상태가 같게 한다.
+      summary: blurb ? "" : program.summary.slice(0, 160),
+      blurb,
+      apply_start: program.apply_start,
+      apply_end: program.apply_end,
+      hashtags: [],
+      views: program.views,
+      status: statusOf(program, today),
+      updated_at: program.updated_at,
+      limit_text: limitText,
+      hasDocuments: Boolean(program.documents?.length || program.guide?.documents?.length),
+      // 금액·기간·문서를 못 뽑은 공고 — 카드에 '확인 필요' (2026-12-10)
+      needsCheck: needsNoticeCheck(program),
+      // 금액이 없는 지정·포상 공고 — '지정·포상(금액 없음)' 배지 (2026-12-20)
+      awardOnly: !limitText && isDesignationOrAward({
+        name: program.name,
+        hashtags: program.hashtags,
+        headline: program.guide?.headline,
+        summary: program.summary,
+      }),
+    };
+  });
   const { categories } = facets(items);
 
   const jsonLd = {

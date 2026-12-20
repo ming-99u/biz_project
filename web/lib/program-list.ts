@@ -23,7 +23,7 @@ import { DEFAULT_SORT, facets, isExpired, isOffTopic, primeSearchText, sortProgr
 import { listBlurb } from "./blurb";
 import { cleanNoticeText } from "./text";
 import { limitAmount } from "./limit-amount";
-import { isLoanRate, isRateText } from "./fact-labels";
+import { isDesignationOrAward, isLoanRate, isRateText } from "./fact-labels";
 import { updatedOn, needsNoticeCheck } from "./programs";
 import { SITE_URL } from "./site";
 
@@ -60,6 +60,15 @@ function cardOf(program: Program): ProgramCardItem {
     hasDocuments: Boolean(program.documents?.length || guide?.documents?.length),
     // 금액·기간·문서를 못 뽑은 공고 — 카드에 '확인 필요' (2026-12-10). 규칙은 programs.ts 한 곳에 둔다
     needsCheck: needsNoticeCheck(program),
+    // 금액이 없는 지정·포상 공고 — '지정·포상(금액 없음)' 배지 (2026-12-20)
+    awardOnly:
+      !limitText &&
+      isDesignationOrAward({
+        name: program.name,
+        hashtags: program.hashtags,
+        headline: guide?.headline,
+        summary: program.summary,
+      }),
   };
 }
 
@@ -152,6 +161,7 @@ function apiRowOf(program: Program, card: ProgramCardItem): ApiRow {
     hashtags: card.hashtags,
     hasDocuments: card.hasDocuments,
     ...(card.needsCheck ? { needsCheck: true } : {}),
+    ...(card.awardOnly ? { awardOnly: true } : {}),
     program,
   };
 }

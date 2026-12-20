@@ -376,6 +376,9 @@ export default function ProgramsBrowser({
                     // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
                     // 긴 한도 문구는 줄을 바꿔 들어간다 — 예전에는 nowrap 이라 390px 화면 밖으로 밀렸다(2026-12-17)
                     <span className="badge badge-muted max-w-full whitespace-normal break-keep">{limitBadge(program.limit_text)}</span>
+                  ) : program.awardOnly ? (
+                    // 금액이 없는 지정·포상 공고 — '한도 공고문 확인' 대신 뜻을 바로 적는다 (2026-12-20)
+                    <span className="badge badge-muted">지정·포상(금액 없음)</span>
                   ) : program.hasDocuments ? (
                     <span className="badge badge-muted">한도 공고문 확인</span>
                   ) : program.needsCheck ? (

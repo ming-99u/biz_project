@@ -11,6 +11,7 @@
  */
 import { statusOf, todayKst, type Program } from "./programs";
 import { isOffTopic } from "./program-filter";
+import { cleanNoticeText } from "./text";
 
 /** 공고 한 줄 — 무거운 칸(attachment_text·guide·extra)은 빼고 운영자 화면에 필요한 것만 */
 export interface AdminProgramRow {
@@ -92,7 +93,9 @@ export function summarizePrograms(rows: AdminProgramRow[], today = todayKst()): 
         apply_start: row.apply_start,
         apply_end: row.apply_end,
         name: row.name ?? "",
-        summary: row.summary ?? "",
+        // 2026-12-20: 목록(lib/program-list.ts cardOf)과 같은 다듬은 summary 로 판정한다 —
+        // 원문 요약의 '소진 시까지'·'상시 모집'을 읽어야 선착순·기간확인이 목록과 같아진다.
+        summary: cleanNoticeText(row.summary ?? ""),
         status: row.status ?? null,
       } as unknown as Program,
       today,

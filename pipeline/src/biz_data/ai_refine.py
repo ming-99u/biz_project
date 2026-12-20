@@ -464,6 +464,8 @@ def build_guide(
         version=refine.GUIDE_VERSION,
     )
     excerpt = str(row.get("attachment_text") or "")
+    # 2026-12-20: 시작일=종료일인데 본문·해설이 "소진 시까지" 면 firstcome 으로 보정(128390)
+    refine.normalize_period(guide, text=f"{row.get('summary') or ''}\n{text}")
     # 전문을 읽었으면 그 길이가 기준이다. 발췌로 내려갔을 때는 예전처럼 초안이 적어 둔 길이를 쓴다(발췌는 1,500자뿐이다)
     chars = len(text) if text != excerpt else int(
         (base.get("quality") or {}).get("attachment_chars") or base.get("attachment_chars") or len(text)
@@ -747,10 +749,16 @@ def snapshot_bytes(rows: list[dict[str, Any]]) -> int:
 
 
 # 스냅샷을 덜 때 무리 밖에서 한 번에 덜어 내는 칸 — 마감 글에서 먼저 뺀다(카드·목록은 이 칸을 안 쓴다).
-_TRIM_EXTRAS = ("attachments", "documents", "pitfalls", "exclusions", "hashtags", "attachment_summary")
+# 2026-12-20: `hashtags` 는 뺀다 — 목록의 소상공인 무관 판정(isOffTopic)이 제목+해시태그를 보는데,
+# 마감 글 해시태그를 지우면 무관 공고 3건이 목록에 되살아났다(오프토픽 43→40).
+_TRIM_EXTRAS = ("attachments", "documents", "pitfalls", "exclusions", "attachment_summary")
 # `guide` 가 이미 똑같이 갖고 있는 최상위 칸 — 활성 글에서도 해설 본문(guide_text)보다 먼저 덜어 낸다.
 # attachments·hashtags 는 guide 에 없고 목록·검색이 쓰므로 여기 넣지 않는다.
 _TRIM_DUPLICATE_EXTRAS = ("documents", "pitfalls", "exclusions", "attachment_summary")
+# 상세 화면이 DB(biz_programs.guide)에서 직접 읽는 guide 내부 칸 — 스냅샷(DB 를 못 읽을 때의 폴백)에는 필요 없다.
+# 2026-12-20: 354행 기준 sections 479KB·forms 141KB·quality 39KB·evidence 28KB 가 상한을 차지해
+# guide_text(해설 본문)가 0건으로 잘렸다. 이 네 칸을 guide_text 보다 먼저 덜어낸다(forms 는 hasForms 불리언만 남긴다).
+_GUIDE_HEAVY_FIELDS = ("sections", "quality", "evidence")
 
 
 
@@ -771,6 +779,8 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     말하는 AI 인용의 핵심이라, 마감된 공고의 본문보다 접수 중 공고의 본문이 훨씬 값지다.
     같은 날 후속: 활성 글의 `guide` 와 똑같은 최상위 부가 칸(문서·함정·제외·첨부 요약)을
     해설 본문보다 먼저 덜어 내는 단계를 넣었다(상한도 2,250,000B 로 올림).
+    2026-12-20: 2,250,000B 안에서도 `guide.sections`·`quality`·`evidence`·`forms` 가 자리를 차지해
+    guide_text 가 0건이었다 — 이 네 칸을 guide_text 보다 먼저 덜고, 마감 글의 `hashtags` 는 지우지 않는다.
     """
 
     def size_of(row: dict[str, Any]) -> int:
@@ -797,6 +807,31 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
 
     order = sorted(range(len(current)), key=lambda index: _trim_priority(current[index]))
     closed = {index for index in order if _trim_priority(current[index])[0] == 0}
+
+    def drop_guide_heavy(row: dict[str, Any]) -> bool:
+        """guide 안에서 상세가 DB 로 직접 읽는 무거운 칸을 덜어 낸다 — guide_text 보다 먼저 (2026-12-20).
+
+        sections(479KB)·forms(141KB)·quality(39KB)·evidence(28KB)를 덜면 약 686KB 가 버는 반면,
+        guide_text(해설 본문)는 약 400KB 다. 이 순서로 덜면 활성 글 전체(그리고 마감 글까지)의
+        guide_text 가 보존된다. forms 는 서식이 있었다는 사실만 hasForms: true 로 남긴다.
+        """
+        guide = row.get("guide")
+        if not isinstance(guide, dict):
+            return False
+        new = dict(guide)
+        changed = False
+        if "forms" in new:
+            forms = new.pop("forms")
+            if forms:
+                new["hasForms"] = True
+            changed = True
+        for key in _GUIDE_HEAVY_FIELDS:
+            if key in new:
+                new.pop(key, None)
+                changed = True
+        if changed:
+            row["guide"] = new
+        return changed
 
     def drop_guide_text(row: dict[str, Any]) -> bool:
         guide = row.get("guide")
@@ -837,10 +872,12 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
         return changed
 
     steps: list[str] = []
-    # 단계 순서 — 마감 글의 해설 본문 → 마감 글의 카드 밖 칸 → 중복 부가 칸 → 나머지 글의 해설 본문 → 해설 전체.
-    # 중복 부가 칸은 guide 가 이미 가진 값이라 활성 글의 guide_text 보다 먼저 덜어도 잃는 것이 없다.
-    # 여기까지 와도 모자라면 마지막 단계가 접수 중 글의 해설까지 던진다(모든 단계는 우선순위 순).
+    # 단계 순서 — 해설 내부 무거운 칸(상세가 DB 에서 읽는다) → 마감 글의 해설 본문 → 마감 글의 카드 밖 칸
+    # → 중복 부가 칸 → 나머지 글의 해설 본문 → 해설 전체. 중복 부가 칸은 guide 가 이미 가진 값이라
+    # 활성 글의 guide_text 보다 먼저 덜어도 잃는 것이 없다. 여기까지 와도 모자라면 마지막 단계가
+    # 접수 중 글의 해설까지 던진다(모든 단계는 우선순위 순).
     stages: list[tuple[str, set[int] | None, object]] = [
+        ("해설 내부 칸", None, drop_guide_heavy),
         ("마감 글 해설 본문", closed, drop_guide_text),
         ("마감 글 부가 칸", closed, drop_extras),
         ("중복 부가 칸", None, drop_duplicate_extras),

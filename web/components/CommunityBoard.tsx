@@ -200,10 +200,14 @@ export default function CommunityBoard({ initial }: Props) {
       )}
 
       {!data.ready ? (
-        <Card padding={8}>
-          <Text as="p" display="block" justify="center" size="sm" color="secondary">
-            회원 게시판을 준비하고 있어요. 곧 이 자리에서 후기와 건의를 볼 수 있어요.
-          </Text>
+        // 2026-12-20: 빈 화면에 한 줄만 두지 않고, 무엇이 열리는지·급한 문의는 어디로 가는지 알린다
+        <Card>
+          <EmptyState
+            isCompact
+            title="회원 게시판을 준비하고 있어요"
+            description="곧 이 자리에서 정책자금을 받아 본 사장님의 후기·꿀팁과 잘못된 정보 제보·바라는 점을 볼 수 있어요. 게시판이 열리기 전까지 궁금한 점이나 오류는 문의·오류 신고로 보내 주세요."
+            actions={<Button label="문의·오류 신고" variant="secondary" href="/contact" />}
+          />
         </Card>
       ) : data.items.length === 0 ? (
         <Card>

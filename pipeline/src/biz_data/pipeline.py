@@ -471,7 +471,7 @@ def upsert_payload(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def refined_payload(row: dict[str, Any]) -> dict[str, Any]:
-    """biz_apply_refined(payload) — 해설 컬럼 + refined_at 갱신."""
+    """biz_apply_refined(payload) — 해설 컴럼 + refined_at 갱신."""
     guide = dict(row.get("guide") or {})
     guide.setdefault("attachment_hash", row.get("attachment_hash") or "")
     return {
@@ -489,6 +489,7 @@ def refined_payload(row: dict[str, Any]) -> dict[str, Any]:
         "apply_end": row.get("apply_end") or "",
         "status": row.get("status") or "",
         "guide": guide,
+        **({"clear_apply_end": True} if row.get("clear_apply_end") else {}),
     }
 
 

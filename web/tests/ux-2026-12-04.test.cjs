@@ -35,7 +35,8 @@ assert.match(browser, /공고 더 보기/, "'더 보기' 버튼이 있다");
 assert.match(browser, /aria-controls="program-filters"/, "휴대폰 필터는 접었다 펼 수 있다");
 
 const openHub = read("components/OpenHub.tsx");
-assert.match(openHub, /const GROUP_PAGE = 15/);
+// 2026-12-20: 15 → 6장 — /open 서버 HTML 이 459KB(카드 78장)였다
+assert.match(openHub, /const GROUP_PAGE = 6/);
 assert.match(openHub, /rows\.slice\(0, shown\)/, "/open 도 묶음마다 일부만 그린다");
 
 // ── 3) 상세 상단 원문·신청 ─────────────────────────────────────
