@@ -249,11 +249,24 @@ def row_to_program(row: dict[str, Any]) -> NormalizedProgram:
     )
 
 
+def attach_deadline_time(row: dict[str, Any], guide: dict[str, Any] | None) -> None:
+    """해설에 뽑은 마감 시각(HH:MM)을 extra.deadline_time 에도 적는다 — guide 없이도 보게 (2026-12-21)."""
+    time = str((guide or {}).get("deadline_time") or "").strip()
+    if not time:
+        return
+    extra = dict(row.get("extra") or {})
+    if extra.get("deadline_time") == time:
+        return
+    extra["deadline_time"] = time
+    row["extra"] = extra
+
+
 def program_to_row(program: NormalizedProgram, *, guide: dict[str, Any] | None = None) -> dict[str, Any]:
     row = program.to_dict()
     if guide is not None:
         row.update(refine.columns_from_guide(guide))
         row["guide"] = guide
+        attach_deadline_time(row, guide)
     return row
 
 
@@ -313,6 +326,7 @@ def refine_items(items: Iterable[dict[str, Any]], *, generated_at: dt.datetime |
         row = {key: item.get(key) for key in QUEUE_FIELDS if key in item}
         row.update(refine.columns_from_guide(guide))
         row["guide"] = guide
+        attach_deadline_time(row, guide)
         out.append(row)
     return out
 

@@ -16,7 +16,7 @@ import {
   kstDate,
 } from "@/lib/programs";
 import { formsOf, downloadPath, attachmentLabel } from "@/lib/forms";
-import { isExtendedNotice } from "@/lib/program-filter";
+import { isExtendedNotice, isStaleFirstCome, STALE_FIRSTCOME_LABEL } from "@/lib/program-filter";
 import AdGate from "@/components/AdGate";
 import { DeadlineBadge, DeadlineFact, ExpiredNotice } from "@/components/Deadline";
 import RepayPreviewCard from "@/components/RepayPreviewCard";
@@ -272,6 +272,12 @@ export default async function ProgramDetailPage({ params }: PageProps) {
   const hasDocuments = list(guide?.documents).length > 0;
   /** 기간을 연장한 공고 — 시작일이 몇 달 전으로 보이는 이유를 화면에서도 설명한다(2026-12-16) */
   const extended = isExtendedNotice(program.name);
+  // 2026-12-21: 시작일이 60일 넘게 지난 선착순 공고 — 잔여 예산 확인 안내·배지
+  const staleFirstCome = isStaleFirstCome(program, today);
+  // 공고문에서 뽑은 마감 시각 HH:MM — 날짜 칸(apply_end)과 따로 병기한다
+  const deadlineTime = program.deadline_time ?? null;
+  const endTimeSuffix = deadlineTime ? `${deadlineTime.length === 5 ? `${deadlineTime}:00` : deadlineTime}` : "23:59:59";
+  const endIso = program.apply_end ? `${program.apply_end}T${endTimeSuffix}+09:00` : null;
   // 첨부 목록의 링크도 전용 다운로드 페이지를 거치게 한다 — 기업마당 파일 주소로 바로 내보내지 않는다(2026-12-02)
   const formIndexOfUrl = new Map(forms.map((form, index) => [form.url, index]));
   const quotes = excerpt(program, 4);
@@ -334,7 +340,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
         // 원문 수정일·해설 생성일 중 더 최근 날짜를 구조화한다(2026-12-09) — 에이전트가 본문을 다시 읽지 않고
         // "언제까지 받나 · 언제 갱신됐나"를 꺼내 쓸 수 있게. 마감일 당일까지 접수로 본다.
         ...(checkedOn ? { dateModified: checkedOn } : {}),
-        ...(program.apply_end ? { validThrough: `${program.apply_end}T23:59:59+09:00` } : {}),
+        ...(endIso ? { validThrough: endIso } : {}),
         // 지원 한도·신청 마감을 구조화한다(2026-12-05) — 검색·AI 가 "얼마를·언제까지"를 바로 꺼내 쓸 수 있게.
         // 한도는 공고문에서 읽은 문구가 있을 때만 넣는다(추측값 금지, CLAUDE.md 4항).
         ...(limit
@@ -343,7 +349,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
                 "@type": "Offer",
                 category: "지원금",
                 priceCurrency: "KRW",
-                ...(program.apply_end ? { availabilityEnds: `${program.apply_end}T23:59:59+09:00`, validThrough: `${program.apply_end}T23:59:59+09:00` } : {}),
+                ...(endIso ? { availabilityEnds: endIso, validThrough: endIso } : {}),
                 availabilityStarts: program.apply_start ? `${program.apply_start}T00:00:00+09:00` : undefined,
                 url: program.url || `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
                 priceSpecification: {
@@ -359,8 +365,8 @@ export default async function ProgramDetailPage({ params }: PageProps) {
                 offers: {
                   "@type": "Offer",
                   category: "지원금",
-                  availabilityEnds: `${program.apply_end}T23:59:59+09:00`,
-                  validThrough: `${program.apply_end}T23:59:59+09:00`,
+                  availabilityEnds: endIso ?? undefined,
+                  validThrough: endIso ?? undefined,
                 },
               }
             : {}),
@@ -422,9 +428,19 @@ export default async function ProgramDetailPage({ params }: PageProps) {
 
       <header className="mt-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <DeadlineBadge applyStart={program.apply_start} applyEnd={program.apply_end} status={program.status} today={today} />
+          <DeadlineBadge
+            applyStart={program.apply_start}
+            applyEnd={program.apply_end}
+            status={program.status}
+            deadlineTime={deadlineTime}
+            today={today}
+          />
           <span className="badge badge-muted">{program.category || "분야"}</span>
           {program.subcategory ? <span className="badge badge-muted">{program.subcategory}</span> : null}
+          {deadlineTime && status !== "closed" && status !== "soon" ? (
+            <span className="badge badge-warn">{deadlineTime} 마감</span>
+          ) : null}
+          {staleFirstCome ? <span className="badge badge-warn">{STALE_FIRSTCOME_LABEL}</span> : null}
           {partialExtract ? <span className="badge badge-warn">일부 내용만 확인됨</span> : null}
           <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
         </div>
@@ -466,7 +482,13 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               <div className="stat-card">
                 <dt className="text-[12px] font-bold text-[var(--text-subtle)]">{periodLabel}</dt>
                 <dd className="text-[14px] font-extrabold leading-snug">
-                  <DeadlineFact applyStart={program.apply_start} applyEnd={program.apply_end} status={program.status} today={today} />
+                  <DeadlineFact
+                    applyStart={program.apply_start}
+                    applyEnd={program.apply_end}
+                    status={program.status}
+                    deadlineTime={deadlineTime}
+                    today={today}
+                  />
                 </dd>
               </div>
             </dl>
@@ -486,6 +508,18 @@ export default async function ProgramDetailPage({ params }: PageProps) {
               // 기간 연장 공고 — 시작일이 몇 달 전인 이유를 적어 둔다(128377). 숫자는 공고문 그대로다
               <p className="mt-2.5 rounded-[10px] bg-[var(--surface-subtle)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
                 기간을 연장한 공고예요. 위 시작일은 원 공고의 신청 시작일이니 마감일만 다시 확인하세요.
+              </p>
+            ) : null}
+            {staleFirstCome ? (
+              // 2026-12-21: 9~10월 선착순 공고 5건이 오늘 공개됐다 — 잔여 예산 확인 안내
+              <p className="mt-2.5 rounded-[10px] bg-[var(--surface-subtle)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+                공고일({program.apply_start})이 60일 이상 지난 선착순 공고예요. 예산이 이미 소진됐을 수 있으니 담당 기관에 남은 예산을 먼저 확인하세요.
+              </p>
+            ) : null}
+            {guide?.apply_note && /회차/.test(guide.apply_note) ? (
+              // 2026-12-21: 회차별로 나눠 받는 공고(128425) — 대표 기간 대신 전체 회차 일정을 보여 준다
+              <p className="mt-2.5 rounded-[10px] bg-[var(--surface-subtle)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+                회차별 신청기간: {guide.apply_note} — 위 기간은 가장 가까운 회차 기준이에요.
               </p>
             ) : null}
             {(() => {

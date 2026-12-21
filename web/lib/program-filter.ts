@@ -26,6 +26,8 @@ export interface FilterableProgram {
   updated_at?: string | null;
   /** 인기순 정렬용 — 조회수 */
   views?: number;
+  /** 공고문에서 뽑은 마감 시각(HH:MM) — 날짜 칸 apply_end 와 따로 둔다 (2026-12-21) */
+  deadline_time?: string | null;
 }
 
 /** 오늘 날짜(한국) — 빌드 시점이 아니라 그리는 시점 기준으로 D-day 를 다시 계산하려고 문자열로 둔다 */
@@ -142,15 +144,24 @@ export function daysLeftLabel(left: number | null): string {
  * `startLeft`(시작까지 남은 날)를 넘기면 접수 예정 공고를 `접수 예정 D-12` 로 적는다. 넘기지 않는
  * 화면에서는 `접수 예정` 만 나간다 — 문구가 틀리지는 않고, 덜 자세할 뿐이다.
  */
-export function deadlineBadgeText(status: ProgramStatus, left: number | null, startLeft: number | null = null): string {
-  if (status === "soon" && left !== null) return left <= 0 ? "오늘 마감" : `마감임박 D-${left}`;
+export function deadlineBadgeText(
+  status: ProgramStatus,
+  left: number | null,
+  startLeft: number | null = null,
+  deadlineTime: string | null = null,
+): string {
+  if (status === "soon" && left !== null) {
+    if (left <= 0) return deadlineTime ? `오늘 ${deadlineTime} 마감` : "오늘 마감";
+    // 마감 시각이 있으면 배지에도 병기 — "마감임박 D-3 · 17:00" (2026-12-21)
+    return `마감임박 D-${left}${deadlineTime ? ` · ${deadlineTime}` : ""}`;
+  }
   if (status === "upcoming") return startLeft !== null && startLeft > 0 ? `접수 예정 D-${startLeft}` : STATUS_LABEL.upcoming;
   return STATUS_LABEL[status] ?? "";
 }
 
 /** 신청 마감 칸 문구 — 상태·오늘 날짜로 다시 센다(캐시된 화면에서도 마감이 늦게 보이지 않게) */
 export function deadlineText(
-  program: Pick<FilterableProgram, "apply_start" | "apply_end">,
+  program: Pick<FilterableProgram, "apply_start" | "apply_end"> & Partial<Pick<FilterableProgram, "deadline_time">>,
   status: ProgramStatus,
   left: number | null,
 ): string {
@@ -158,7 +169,7 @@ export function deadlineText(
   if (status === "soon" && left !== null) {
     // 2026-12-15: 라벨은 '신청 기간'인데 마감임박이면 마감일만 나와 시작일이 사라졌다
     // (`신청 기간 2026-12-18 (D-3)`). 시작일이 있으면 `2026-12-08 ~ 2026-12-18 (D-3)` 로 병기한다.
-    const end = `${program.apply_end ?? "확인"} (${daysLeftLabel(left)})`;
+    const end = `${program.apply_end ?? "확인"}${program.deadline_time ? ` ${program.deadline_time}까지` : ""} (${daysLeftLabel(left)})`;
     return program.apply_start ? `${program.apply_start} ~ ${end}` : end;
   }
   return periodText(program, status);
@@ -179,6 +190,27 @@ export function isExpired(
   const status = (program.status ?? "").toLowerCase();
   if (status === "expired" || status === "closed") return true;
   return statusOf(program, today) === "closed";
+}
+
+/** 선착순 공고가 이만큼(일) 지났으면 '오래된 공고' — 잔여 예산을 확인하라는 배지·안내를 단다 (2026-12-21) */
+export const STALE_FIRSTCOME_DAYS = 60;
+export const STALE_FIRSTCOME_LABEL = "오래된 공고 · 잔여 예산 확인";
+
+/**
+ * 공고일(시작일)이 60일 넘게 지난 선착순 공고인가 (2026-12-21).
+ *
+ * 126944·126774·126835·126984·128280 — 9~10월에 올라온 선착순 공고가 오늘 '신규'처럼 공개돼
+ * 카드에는 `2026-10-01 ~ 예산 소진 시까지(선착순)` 만 보였다. 잔여 예산이 이미 없을 수 있다는 것을
+ * 배지·상세 안내로 알린다.
+ */
+export function isStaleFirstCome(
+  program: Pick<FilterableProgram, "apply_start" | "apply_end" | "status"> &
+    Partial<Pick<FilterableProgram, "name" | "summary">> & { apply_method?: string | null },
+  today = todayKst(),
+): boolean {
+  if (statusOf(program, today) !== "firstcome" || !program.apply_start) return false;
+  const age = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${program.apply_start}T00:00:00Z`)) / 86400000);
+  return Number.isFinite(age) && age >= STALE_FIRSTCOME_DAYS;
 }
 
 /** 목록 필터 조건 */
@@ -405,7 +437,7 @@ export function isExtendedNotice(name: string | null | undefined): boolean {
  */
 export function periodText(
   p: Pick<FilterableProgram, "apply_start" | "apply_end"> &
-    Partial<Pick<FilterableProgram, "name" | "summary" | "status">> & { apply_method?: string | null },
+    Partial<Pick<FilterableProgram, "name" | "summary" | "status" | "deadline_time">> & { apply_method?: string | null },
   status?: ProgramStatus,
 ): string {
   const base = periodBase(p, status);
@@ -415,7 +447,7 @@ export function periodText(
 
 function periodBase(
   p: Pick<FilterableProgram, "apply_start" | "apply_end"> &
-    Partial<Pick<FilterableProgram, "name" | "summary" | "status">> & { apply_method?: string | null },
+    Partial<Pick<FilterableProgram, "name" | "summary" | "status" | "deadline_time">> & { apply_method?: string | null },
   status?: ProgramStatus,
 ): string {
   if (!p.apply_start && !p.apply_end) {
@@ -425,7 +457,15 @@ function periodBase(
     const state = status ?? statusOf(p);
     return state === "firstcome" ? STATUS_LABEL.firstcome : STATUS_LABEL.unknown;
   }
-  if (!p.apply_end) return `${p.apply_start} ~ 상시 접수`;
-  if (!p.apply_start) return `~ ${p.apply_end}`;
-  return `${p.apply_start} ~ ${p.apply_end}`;
+  if (!p.apply_end) {
+    // 2026-12-21: 시작일만 있는 공고도 상태(firstcome·always)를 본다 — 9~10월 선착순 공고 5건이
+    // `2026-10-01 ~ 상시 접수` 로 읽혀 FAQ "상시 접수입니다"까지 나갔다. 실제는 예산 소진 시까지(선착순).
+    const state = status ?? statusOf(p);
+    if (state === "firstcome") return `${p.apply_start} ~ ${STATUS_LABEL.firstcome}`;
+    return `${p.apply_start} ~ 상시 접수`;
+  }
+  // 2026-12-21: 공고문에서 읽은 마감 시각(17:00 등)을 날짜 뒤에 병기 — FAQ·캘린더·목록이 같은 문구를 쓴다
+  const end = p.deadline_time ? `${p.apply_end} ${p.deadline_time}까지` : p.apply_end;
+  if (!p.apply_start) return `~ ${end}`;
+  return `${p.apply_start} ~ ${end}`;
 }

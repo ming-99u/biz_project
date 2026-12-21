@@ -66,6 +66,12 @@ export interface ProgramGuide {
    * 검증 기록이 없는 옛 글(공개 게이트 도입 전, 2026-12-01)은 그대로 공개한다.
    */
   quality?: GuideQuality;
+  /** 마감 칸에 함께 보여 줄 한 줄 — `17:00 마감` · `1회차 2027-01-04~2027-01-22, …` (2026-12-21) */
+  apply_note?: string;
+  /** 공고문에서 뽑은 마감 시각 HH:MM — 날짜 칸 apply_end 와 따로 (2026-12-21) */
+  deadline_time?: string;
+  /** 회차별 신청기간 — 여러 회차를 합쳐 받는 공고(128425)의 전체 일정 (2026-12-21) */
+  apply_rounds?: { round: number; start: string; end: string }[];
 }
 
 /** 해설 검증 결과 — 왜 공개하지 않았는지 읽을 수 있게 사유를 함께 둔다 */
@@ -135,6 +141,10 @@ export interface Program {
   exclusions?: string[];
   documents?: string[];
   pitfalls?: string[];
+  /** 공고문에서 뽑은 마감 시각 HH:MM — guide.deadline_time / extra.deadline_time 에서 채운다 (2026-12-21) */
+  deadline_time?: string | null;
+  /** 초기 source 메타 — extra.deadline_time 에 마감 시각이 사본으로 들어온다 (2026-12-21) */
+  extra?: Record<string, unknown> | null;
   guide?: ProgramGuide | null;
 }
 
@@ -176,6 +186,8 @@ const GUIDE_KEYS = [
   "doc_docs:guide->documents",
   "doc_forms:guide->forms",
   "doc_generated_at:guide->>generated_at",
+  "deadline:guide->>deadline_time",
+  "note:guide->>apply_note",
 ].join(",");
 
 /** 목록용 경량 select — 해설은 위 다섯 칸만 JSON 으로 꺼낸다 */
@@ -190,6 +202,8 @@ type ListedProgram = Program & {
   doc_docs?: string[] | null;
   doc_forms?: ProgramForm[] | null;
   doc_generated_at?: string | null;
+  deadline?: string | null;
+  note?: string | null;
 };
 
 /**
@@ -197,13 +211,15 @@ type ListedProgram = Program & {
  * 꺼낸 칸이 하나도 없으면 guide 는 null 이다(해설이 없는 공고).
  */
 function attachGuideBits(row: ListedProgram): Program {
-  const { headline, limit, doc_docs, doc_forms, doc_generated_at, ...rest } = row;
+  const { headline, limit, doc_docs, doc_forms, doc_generated_at, deadline, note, ...rest } = row;
   const bits: ProgramGuide = {};
   if (headline) bits.headline = headline;
   if (limit) bits.limit_text = limit;
   if (Array.isArray(doc_docs) && doc_docs.length) bits.documents = doc_docs;
   if (Array.isArray(doc_forms) && doc_forms.length) bits.forms = doc_forms;
   if (doc_generated_at) bits.generated_at = doc_generated_at;
+  if (deadline) bits.deadline_time = deadline;
+  if (note) bits.apply_note = note;
   const guide = Object.keys(bits).length ? { ...(rest.guide ?? {}), ...bits } : rest.guide ?? null;
   return { ...rest, guide };
 }
@@ -282,11 +298,21 @@ export async function getPrograms(): Promise<Program[]> {
   return sortPrograms(cleaned, DEFAULT_SORT);
 }
 
+/** 공고의 마감 시각(HH:MM) — guide.deadline_time, 없으면 extra.deadline_time (2026-12-21) */
+export function deadlineTimeOf(program: Pick<Program, "guide"> & { extra?: Record<string, unknown> | null }): string | null {
+  const fromGuide = String(program.guide?.deadline_time ?? "").trim();
+  if (fromGuide) return fromGuide;
+  const extra = program.extra;
+  const fromExtra = extra && typeof extra.deadline_time === "string" ? extra.deadline_time.trim() : "";
+  return fromExtra || null;
+}
+
 /** 요약·대상·한도·리스트 칸만 다듬는다 — 이름·주소·기간은 건드리지 않는다 */
 function cleanProgramText(program: Program): Program {
   const guide = program.guide;
   return {
     ...program,
+    deadline_time: deadlineTimeOf(program),
     // 2026-12-19: 스냅샷을 덜 때 마감 글의 부가 칸(hashtags·attachments)을 버리므로 없을 수 있다 —
     // 화면·테스트가 늘 배열을 기대하도록 빈 배열로 채운다(값을 지어 내지 않고 "없음"을 표현).
     hashtags: Array.isArray(program.hashtags) ? program.hashtags : [],
@@ -571,12 +597,14 @@ export {
   filterPrograms,
   isAlwaysOpen,
   isExpired,
+  isStaleFirstCome,
   parseSort,
   periodText,
   sortPrograms,
   statusBadgeClass,
   statusOf,
   STATUS_LABEL,
+  STALE_FIRSTCOME_LABEL,
   todayKst,
 } from "./program-filter";
 export type { FilterableProgram, ProgramFilter, ProgramSort, ProgramStatus } from "./program-filter";

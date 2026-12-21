@@ -15,12 +15,14 @@ import {
   daysLeft,
   deadlineBadgeText,
   isExpired,
+  isStaleFirstCome,
   periodText,
   sortPrograms,
   statusBadgeClass,
   statusOf,
   todayKst,
   daysLeftLabel,
+  STALE_FIRSTCOME_LABEL,
   type FilterableProgram,
 } from "@/lib/program-filter";
 import { limitBadge } from "@/lib/fact-labels";
@@ -54,8 +56,13 @@ function Card({ program, day }: { program: OpenHubItem; day: string }) {
         className="card card-hover block min-w-0 border border-[var(--border)] p-4"
       >
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`badge ${badgeClass(status)}`}>{deadlineBadgeText(status, left, startLeft)}</span>
+          <span className={`badge ${badgeClass(status)}`}>
+            {deadlineBadgeText(status, left, startLeft, program.deadline_time ?? null)}
+          </span>
           <span className="badge badge-muted">{program.category || "분야"}</span>
+          {isStaleFirstCome(program, day) ? (
+            <span className="badge badge-warn max-w-full whitespace-normal break-keep">{STALE_FIRSTCOME_LABEL}</span>
+          ) : null}
           {limitBadge(program.limit_text) ? (
             // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
             <span className="badge badge-muted max-w-full whitespace-normal break-keep">{limitBadge(program.limit_text)}</span>

@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from biz_data import refine  # noqa: E402
+from biz_data import pipeline, refine  # noqa: E402
 
 NOTICE = """2026년 소상공인 시설개선 자금 지원 공고
 
@@ -558,6 +558,78 @@ class ApplyPeriodTest(unittest.TestCase):
         self.assertEqual(guide["apply_start"], f"{year}-01-04", "가장 이른 회차를 고른다")
         self.assertEqual(guide["apply_end"], f"{year}-01-08")
 
+
+class RoundPeriodAndDeadlineTimeTest(unittest.TestCase):
+    """2026-12-21 — 회차 합산 기간 보정(128425)과 마감 시각(HH:MM) 추출."""
+
+    def test_multi_round_summed_period_uses_first_upcoming_round(self):
+        today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+        y = today.year + 1
+        notice = (
+            "2. 신청서류 제출기간\n"
+            "회 별 | 제 출 기 간\n"
+            f"제1회 | {y}. 01. 04. ∼ {y}. 01. 22.\n"
+            f"제2회 | {y}. 05. 04. ∼ {y}. 05. 21.\n"
+            f"제3회 | {y}. 09. 01. ∼ {y}. 09. 17.\n"
+            "○ 회차별 신청기간 동안에만 신청이 가능합니다.\n"
+        )
+        guide = refine.build_guide(
+            program(
+                name=f"{y}년 우수조달공동상표 물품 지정계획 공고",
+                apply_start=f"{y}-01-04",
+                apply_end=f"{y}-09-17",
+                attachment_text=f"[공고문.hwpx]\n{notice}",
+            )
+        )
+        self.assertEqual(guide["apply_start"], f"{y}-01-04")
+        self.assertEqual(guide["apply_end"], f"{y}-01-22", "1회차 기간을 대표 기간으로 잡는다")
+        self.assertEqual([r["round"] for r in guide["apply_rounds"]], [1, 2, 3])
+        self.assertIn(f"1회차 {y}-01-04~{y}-01-22", guide["apply_note"])
+        self.assertIn(f"3회차 {y}-09-01~{y}-09-17", guide["apply_note"])
+
+    def test_short_period_with_round_words_is_not_rewritten(self):
+        notice = "제1회 | 2026. 12. 17. ∼ 2026. 12. 24.\n"
+        guide = refine.build_guide(
+            program(apply_start="2026-12-17", apply_end="2026-12-24", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["apply_end"], "2026-12-24", "120일을 넘지 않으면 회차로 다시 잡지 않는다")
+        self.assertNotIn("apply_rounds", guide)
+
+    def test_deadline_time_from_period_line_when_api_empty(self):
+        notice = "○ 신청기간 : 2026. 12. 17.(금) ∼ 12. 24.(목) 17:00까지\n"
+        guide = refine.build_guide(
+            program(apply_start="", apply_end="", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["apply_end"], "2026-12-24")
+        self.assertEqual(guide["deadline_time"], "17:00")
+        self.assertEqual(guide["apply_note"], "17:00 마감")
+
+    def test_deadline_time_from_attachment_when_api_has_dates(self):
+        notice = "□ 접수기간: 2026. 12. 14.(월) ∼ 2027. 1. 8.(금), 13:00까지\n"
+        guide = refine.build_guide(
+            program(
+                apply_start="2026-12-14",
+                apply_end="2027-01-08",
+                attachment_text=f"[공고문.hwp]\n{notice}",
+            )
+        )
+        self.assertEqual(guide["deadline_time"], "13:00")
+        self.assertIn("13:00 마감", guide["apply_note"])
+
+    def test_phone_hours_are_not_a_deadline_time(self):
+        notice = "○ 신청기간: 2026. 12. 17. ~ 12. 24.\n○ 문의처: 02-000-0000 (평일 09:00~18:00)\n"
+        guide = refine.build_guide(
+            program(apply_start="2026-12-17", apply_end="2026-12-24", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["deadline_time"], "")
+
+    def test_deadline_time_is_copied_to_extra(self):
+        notice = "○ 신청기간 : 2026. 12. 17.(금) ∼ 12. 24.(목) 17:00까지\n"
+        rows = pipeline.refine_items(
+            [program(apply_start="2026-12-17", apply_end="2026-12-24", attachment_text=f"[공고문.hwp]\n{notice}")]
+        )
+        self.assertEqual(rows[0]["extra"]["deadline_time"], "17:00")
+        self.assertEqual(rows[0]["guide"]["deadline_time"], "17:00")
 
 
 class LabelAndDocumentNoiseTest(unittest.TestCase):

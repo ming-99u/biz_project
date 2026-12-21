@@ -85,19 +85,23 @@ function clause(value: string): string {
  * 값은 그대로 두고 **표기만** 바꾼다(문장 안에 ISO 날짜가 그대로 들어가면 기계가 쓴 글처럼 읽힌다).
  */
 export function koreanPeriod(value: string): string {
-  const range = value.match(/^(\d{4})-(\d{2})-(\d{2})\s*~\s*(\d{4})-(\d{2})-(\d{2})$/);
+  const range = value.match(/^(\d{4})-(\d{2})-(\d{2})\s*~\s*(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{1,2}:\d{2})까지)?$/);
   if (range) {
-    const [, y1, m1, d1, y2, m2, d2] = range;
+    const [, y1, m1, d1, y2, m2, d2, time] = range;
     const tail = y1 === y2 ? `${Number(m2)}월 ${Number(d2)}일` : `${y2}년 ${Number(m2)}월 ${Number(d2)}일`;
-    return `${y1}년 ${Number(m1)}월 ${Number(d1)}일부터 ${tail}까지`;
+    // 2026-12-21: 마감 시각이 있으면 그대로 붙인다 — `12월 24일 17:00까지`
+    return `${y1}년 ${Number(m1)}월 ${Number(d1)}일부터 ${tail}${time ? ` ${time}까지` : "까지"}`;
   }
-  const end = value.match(/^~\s*(\d{4})-(\d{2})-(\d{2})$/);
-  if (end) return `${end[1]}년 ${Number(end[2])}월 ${Number(end[3])}일까지`;
+  const end = value.match(/^~\s*(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{1,2}:\d{2})까지)?$/);
+  if (end) return `${end[1]}년 ${Number(end[2])}월 ${Number(end[3])}일${end[4] ? ` ${end[4]}까지` : "까지"}`;
   // 날짜 하나뿐인 공고(마감일만 적힌 경우) — "2026-12-18입니다" 대신 "2026년 12월 18일까지"(2026-12-15)
-  const single = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (single) return `${single[1]}년 ${Number(single[2])}월 ${Number(single[3])}일까지`;
+  const single = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{1,2}:\d{2})까지)?$/);
+  if (single) return `${single[1]}년 ${Number(single[2])}월 ${Number(single[3])}일${single[4] ? ` ${single[4]}까지` : "까지"}`;
   const always = value.match(/^(\d{4})-(\d{2})-(\d{2})\s*~\s*상시 접수$/);
   if (always) return `${always[1]}년 ${Number(always[2])}월 ${Number(always[3])}일부터 상시 접수`;
+  // 2026-12-21: 선착순(firstcome) 공고 — 시작일이 있어도 "상시 접수"가 아니라 "예산 소진 시까지(선착순)"
+  const firstcome = value.match(/^(\d{4})-(\d{2})-(\d{2})\s*~\s*예산 소진 시까지\(선착순\)$/);
+  if (firstcome) return `${firstcome[1]}년 ${Number(firstcome[2])}월 ${Number(firstcome[3])}일부터 예산 소진 시까지(선착순)`;
   return value;
 }
 

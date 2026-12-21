@@ -56,6 +56,8 @@ export default async function OpenProgramsPage() {
       blurb,
       apply_start: program.apply_start,
       apply_end: program.apply_end,
+      // 2026-12-21: 공고문에서 뽑은 마감 시각(HH:MM) — 카드 기간에 병기
+      ...(program.deadline_time ? { deadline_time: program.deadline_time } : {}),
       hashtags: [],
       views: program.views,
       status: statusOf(program, today),

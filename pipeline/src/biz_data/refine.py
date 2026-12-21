@@ -249,6 +249,8 @@ def build_guide(program: dict[str, Any], *, generated_at: dt.datetime | None = N
         "apply_end": str(program.get("apply_end") or period.get("end") or "")[:10],
         "apply_status": _apply_status(program, period, text),
         "apply_note": _apply_note(program, period, text),
+        # 마감 시각(HH:MM) — 날짜 칸 apply_end 는 date 라 시각을 넣지 않고 여기·extra.deadline_time 에 둔다 (2026-12-21)
+        "deadline_time": str(period.get("deadline_time") or ""),
         "missing": missing,
         "source": "attachment" if best else ("attachment-other" if text else ("notice" if notice_text else "none")),
         "attachment_chars": len(text),
@@ -628,7 +630,108 @@ _ALWAYS_PHRASE = re.compile(r"소진\s*시|상시|연중|수시|예산\s*소진|
 # 선착순·예산 소진 마감 — 공고문이 "선착순 모집이라 예산이 소진되면 조기 마감"처럼 적은 글(2026-12-11).
 # 마감일이 없어 status 가 unknown 이 되면 화면이 '기간 확인' 배지를 달아 마감 압박이 사라진다.
 _FIRST_COME = re.compile(r"선착순|예산\s*(?:소진|범위|한도)|자금\s*소진|소진\s*시(?:까지)?|조기\s*마감")
+# 마감일 바로 뒤에 붙은 마감 시각 — "12. 24.(목) 17:00까지" · "1. 8.(금), 13:00까지" · "2. 2.(화) 14:00까지" (2026-12-21)
+_TIME_AFTER_DATE = re.compile(r"^[^\d:]{0,6}?([01]?\d|2[0-3])\s*:\s*([0-5]\d)\s*(?:까지|마감|종료)")
+# 여러 회차로 나눠 받는 공고 — "제1회 | 2027. 01. 04. ∼ 2027. 01. 22." · "1회차 2027-01-04~2027-01-22"
+_ROUND_LABEL = re.compile(r"제\s*(\d+)\s*회|(\d+)\s*회\s*차|(\d+)\s*차")
+# 기간이 이만큼(일) 넘게 벌어졌는데 본문에 회차 일정이 있으면 합산 기간으로 본다 (128425: 2027-01-04~2027-09-17)
+_ROUND_SPAN_DAYS = 120
 
+
+def _date_tokens(text: str) -> list[tuple[int, int, dt.date, bool]]:
+    """글 안의 날짜를 (시작 위치, 끝 위치, 날짜, 연도가 적혔는가) 로 — 기간·마감 시각·회차 일정이 같이 쓴다."""
+    today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+    tokens: list[tuple[int, int, dt.date, bool]] = []
+    masked = list(text)
+    for match in _FULL_DATE.finditer(text):
+        year = int(match.group("y4")) if match.group("y4") else 2000 + int(match.group("y2d"))
+        try:
+            value = dt.date(year, int(match.group("m")), int(match.group("d")))
+        except ValueError:
+            continue
+        if not (2015 <= value.year <= 2040):
+            continue
+        tokens.append((match.start(), match.end(), value, True))
+        for index in range(match.start(), match.end()):
+            masked[index] = " "
+    remainder = "".join(masked)
+    year_hint = next((item[2].year for item in tokens), today.year)
+    for match in _MONTH_DAY.finditer(remainder):
+        try:
+            value = dt.date(year_hint, int(match.group("m")), int(match.group("d")))
+        except ValueError:
+            continue
+        tokens.append((match.start(), match.end(), value, False))
+    tokens.sort(key=lambda item: item[0])
+    return tokens
+
+
+def _time_after(text: str, position: int) -> str:
+    """날짜 끝 위치 뒤에 `HH:MM까지` 가 붙었으면 'HH:MM' 으로 돌려준다."""
+    match = _TIME_AFTER_DATE.match(text[position:])
+    if not match:
+        return ""
+    return f"{int(match.group(1)):02d}:{match.group(2)}"
+
+
+def _find_deadline_time(text: str, end: str) -> str:
+    """본문에서 마감일(end, YYYY-MM-DD)에 붙은 HH:MM 마감 시각을 찾는다.
+
+    라이브 예(2026-12-21): 128459 `… ∼ 12. 24.(목) 17:00까지`, 128458 `'27. 2. 2.(화) 14:00까지`,
+    128462 `(접수) … ∼ 2027. 1. 11.(월) 16:00까지`, 128385 `2027. 1. 8.(금), 13:00까지`.
+    """
+    try:
+        want = dt.date.fromisoformat(str(end)[:10])
+    except ValueError:
+        return ""
+    for line in str(text or "").splitlines():
+        if ":" not in line:
+            continue
+        for _start, end_pos, value, _explicit in _date_tokens(line):
+            if value != want:
+                continue
+            time = _time_after(line, end_pos)
+            if time:
+                return time
+    return ""
+
+
+def _round_windows(text: str) -> list[tuple[int, dt.date, dt.date]]:
+    """본문의 회차별 신청기간 표 → [(회차, 시작일, 종료일), …]. 회차 이름이 없으면 빈 목록.
+
+    128425: `제1회 | 2027. 01. 04. ∼ 2027. 01. 22.` / `제2회 | 2027. 05. 04. ∼ 2027. 05. 21.` /
+    `제3회 | 2027. 09. 01. ∼ 2027. 09. 17.` 처럼 회차마다 다른 날짜가 있으면 회차 일정으로 본다.
+    """
+    found: dict[int, tuple[dt.date, dt.date]] = {}
+    for line in str(text or "").splitlines():
+        labels = list(_ROUND_LABEL.finditer(line))
+        if not labels:
+            continue
+        tokens = _date_tokens(line)
+        if len(tokens) < 2:
+            continue
+        for index, label in enumerate(labels):
+            number = int(label.group(1) or label.group(2) or label.group(3))
+            start_pos = label.end()
+            stop_pos = labels[index + 1].start() if index + 1 < len(labels) else len(line)
+            window = [tok for tok in tokens if start_pos <= tok[0] < stop_pos]
+            if len(window) < 2:
+                # 회차 이름이 줄 앞에 하나뿐인 표 행(`제1회 | 2027. 01. 04. ∼ 2027. 01. 22.`)
+                if index == 0 and len(labels) == 1:
+                    window = tokens
+                else:
+                    continue
+            start_date, end_date = window[0][2], window[-1][2]
+            if end_date < start_date:
+                if window[-1][3]:
+                    continue
+                try:
+                    end_date = end_date.replace(year=end_date.year + 1)
+                except ValueError:
+                    continue
+            if number not in found or start_date < found[number][0]:
+                found[number] = (start_date, end_date)
+    return [(number, start, end) for number, (start, end) in sorted(found.items())]
 
 
 def _first_come(program: dict[str, Any], text: str) -> bool:
@@ -683,39 +786,17 @@ def _pick_period(program: dict[str, Any], lines: list[str], evidence: list[str])
 
 
 def _parse_period(body: str) -> dict[str, Any]:
-    """'‘26. 10. 23.(금) ~ 12. 24.(목) (연중 수시)' → start/end/always."""
+    """'‘26. 10. 23.(금) ~ 12. 24.(목) (연중 수시)' → start/end/always/deadline_time."""
     text = _SPACES.sub(" ", str(body or "")).strip()
     always = bool(_ALWAYS_PHRASE.search(text))
-    today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
-    tokens: list[tuple[int, dt.date, bool]] = []  # (위치, 날짜, 연도가 명시됐는가)
-    masked = list(text)
-    for match in _FULL_DATE.finditer(text):
-        year = int(match.group("y4")) if match.group("y4") else 2000 + int(match.group("y2d"))
-        try:
-            value = dt.date(year, int(match.group("m")), int(match.group("d")))
-        except ValueError:
-            continue
-        if not (2015 <= value.year <= 2040):
-            continue
-        tokens.append((match.start(), value, True))
-        for index in range(match.start(), match.end()):
-            masked[index] = " "
-    remainder = "".join(masked)
-    year_hint = next((item[1].year for item in tokens), today.year)
-    for match in _MONTH_DAY.finditer(remainder):
-        try:
-            value = dt.date(year_hint, int(match.group("m")), int(match.group("d")))
-        except ValueError:
-            continue
-        tokens.append((match.start(), value, False))
-    tokens.sort(key=lambda item: item[0])
+    tokens = _date_tokens(text)
     if not tokens:
         return {}
     result: dict[str, Any] = {}
     if len(tokens) >= 2:
-        start, end = tokens[0][1], tokens[-1][1]
+        start, end = tokens[0][2], tokens[-1][2]
         if end < start:
-            if not tokens[-1][2]:
+            if not tokens[-1][3]:
                 try:
                     end = end.replace(year=end.year + 1)
                 except ValueError:
@@ -724,12 +805,19 @@ def _parse_period(body: str) -> dict[str, Any]:
                 return {}
         result["start"] = start.isoformat()
         result["end"] = end.isoformat()
+        # 마감 시각 — 마지막 날짜에 붙은 HH:MM까지 (예: `12. 24.(목) 17:00까지`)
+        time = _time_after(text, tokens[-1][1])
+        if time:
+            result["deadline_time"] = time
     else:
-        position, value, _ = tokens[0]
+        position, end_pos, value, _explicit = tokens[0]
         before = text[:position]
         # '~ 2026. 12. 31.' 처럼 날짜 앞에 범위 기호만 있으면 마감일
         if _RANGE_MARK.search(before):
             result["end"] = value.isoformat()
+            time = _time_after(text, end_pos)
+            if time:
+                result["deadline_time"] = time
         else:
             result["start"] = value.isoformat()
     if always and not result.get("end"):
@@ -822,23 +910,64 @@ def _pick_monthly_schedule(lines: list[str], evidence: list[str], program: dict[
 
 
 def normalize_period(guide: dict[str, Any], *, text: str = "") -> dict[str, Any]:
-    """시작일과 종료일이 같은 날 하나로 잡힌 공고를 본문·해설의 `소진 시까지` 로 바로잡는다 (2026-12-20).
+    """신청기간 표기를 바로잡는다 — 같은 날 하나(소진 시까지) · 회차 합산 기간 · 마감 시각.
 
-    128390 식품진흥원: API 가 2027-01-04~2027-01-04 로 와 카드·FAQ 가 "2027년 1월 4일부터 1월 4일까지"라고
-    읽혔다 — 공고문·해설은 `지원금 소진 시까지`. 종료일을 비우고 firstcome(예산 소진 시까지)으로 바꿔 덮는다.
+    2026-12-20 ① 128390 식품진흥원: API 가 2027-01-04~2027-01-04 로 와 카드·FAQ 가 "2027년 1월 4일부터
+    1월 4일까지"라고 읽혔다 — 공고문·해설은 `지원금 소진 시까지`. 종료일을 비우고 firstcome 으로 바꿔 덮는다.
+
+    2026-12-21 ② 128425 우수조달공동상표: API 신청기간이 2027-01-04~2027-09-17(3회차 합산)으로 와 카드·FAQ 가
+    그대로 읽혔다 — 공고문은 제1회 1.4~22 · 제2회 5.4~21 · 제3회 9.1~17. 기간이 120일 넘게 벌어졌고 본문에
+    회차 일정이 있으면 오늘 이후 가장 이른 회차를 대표 기간으로 잡고, 전체 회차는 apply_note 에 남긴다.
+
+    2026-12-21 ③ 공고문에 `12. 24.(목) 17:00까지` 같은 마감 시각이 있으면 deadline_time 에 넣고
+    apply_note 에 `17:00 마감` 을 남긴다 (apply_end 는 date 칸이라 시각을 넣지 않는다).
     """
     start = str(guide.get("apply_start") or "").strip()[:10]
     end = str(guide.get("apply_end") or "").strip()[:10]
-    if not start or start != end:
-        return guide
     haystack = "\n".join(
         [str(guide.get("guide_text") or ""), str(guide.get("attachment_summary") or ""), str(text or "")]
     )
-    if not re.search(r"소진\s*시\s*까지", haystack):
+    if start and start == end:
+        if not re.search(r"소진\s*시\s*까지", haystack):
+            return guide
+        guide["apply_end"] = ""
+        guide["apply_status"] = "firstcome"
+        guide["apply_note"] = "예산 소진 시까지(선착순)"
         return guide
-    guide["apply_end"] = ""
-    guide["apply_status"] = "firstcome"
-    guide["apply_note"] = "예산 소진 시까지(선착순)"
+
+    notes: list[str] = []
+    # ② 회차 합산 기간 — 120일 초과 & 본문에 회차별 일정표
+    if start and end:
+        try:
+            span = (dt.date.fromisoformat(end) - dt.date.fromisoformat(start)).days
+        except ValueError:
+            span = 0
+        if span > _ROUND_SPAN_DAYS:
+            rounds = _round_windows(text or "")
+            if len(rounds) >= 2:
+                today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+                upcoming = [item for item in rounds if item[2] >= today]
+                _pick_round, pick_start, pick_end = upcoming[0] if upcoming else rounds[-1]
+                guide["apply_start"] = pick_start.isoformat()
+                guide["apply_end"] = pick_end.isoformat()
+                guide["apply_rounds"] = [
+                    {"round": number, "start": r_start.isoformat(), "end": r_end.isoformat()}
+                    for number, r_start, r_end in rounds
+                ]
+                notes.append(
+                    ", ".join(f"{number}회차 {r_start.isoformat()}~{r_end.isoformat()}" for number, r_start, r_end in rounds)
+                )
+
+    # ③ 마감 시각 — 지금 마감일(end)에 붙은 HH:MM
+    end = str(guide.get("apply_end") or "").strip()[:10]
+    if end and text:
+        time = _find_deadline_time(text, end)
+        if time:
+            guide["deadline_time"] = time
+            notes.append(f"{time} 마감")
+    if notes:
+        existing = str(guide.get("apply_note") or "").strip()
+        guide["apply_note"] = " · ".join(([existing] if existing else []) + notes)
     return guide
 
 

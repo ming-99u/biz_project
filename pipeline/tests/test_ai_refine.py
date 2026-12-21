@@ -788,6 +788,59 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(note, "그대로")
         self.assertTrue(all(r["guide"].get("guide_text") for r in trimmed), "해설 본문이 모두 남는다")
 
+    def test_trim_snapshot_always_drops_unused_guide_fields_and_duplicate_extras(self):
+        """2026-12-21 — 상한과 무관하게 웹이 안 읽는 guide 칸·guide 가 가진 최상위 중복 칸을 민저 던다.
+
+        실데이터 389행에서 368KB 를 벌어, 새 행 50건가량이 늘어도 guide_text 가 안 잘린다.
+        중복 부가 칸은 값이 달라도(최상위가 빈 목록) guide 에 키가 있으면 던다.
+        """
+        rows = [
+            {
+                "id": f"s:{index}",
+                "name": "공고",
+                "status": "open",
+                "apply_end": "2099-12-31",
+                "documents": [] if index % 2 else ["사업자등록증명"],
+                "attachment_summary": "" if index % 2 else "요약",
+                "hashtags": ["소상공인"],
+                "guide": {
+                    "headline": "해설",
+                    "guide_text": "나" * 200,
+                    "documents": ["사업자등록증명"],
+                    "attachment_summary": "요약",
+                    "attachment_files": ["공고문.hwp"],
+                    "attachment_hash": "a" * 32,
+                    "content_hash": "c" * 32,
+                    "source_hash": "s" * 32,
+                    "refined_at": "2026-12-20T00:00:00+00:00",
+                    "refined_by": "ai",
+                    "apply_status": "",
+                },
+                "extra": {"registered_at": "2026-12-01"},
+            }
+            for index in range(5)
+        ]
+        trimmed, note = ai_refine.trim_snapshot(rows)
+        self.assertIn("중복 부가 칸", note)
+        self.assertIn("guide 미사용 칸", note)
+        for row in trimmed:
+            self.assertNotIn("documents", row)
+            self.assertNotIn("attachment_summary", row)
+            for key in (
+                "attachment_files",
+                "attachment_hash",
+                "content_hash",
+                "source_hash",
+                "refined_at",
+                "refined_by",
+                "apply_status",
+            ):
+                self.assertNotIn(key, row["guide"])
+            self.assertEqual(row["guide"]["documents"], ["사업자등록증명"], "guide 안의 값은 남는다")
+            self.assertTrue(row["guide"]["guide_text"], "해설 본문은 남는다")
+            self.assertEqual(row["hashtags"], ["소상공인"])
+            self.assertEqual(row["extra"], {"registered_at": "2026-12-01"})
+
     def test_collect_keeps_ai_guides_and_keeps_new_posts_out_of_snapshot(self):
         """수집(collect)은 스냅샷의 AI 해설을 규칙 해설로 덮지 않고, 새 글을 공개 스냅샷에 넣지 않는다."""
 
