@@ -6,6 +6,7 @@
  *
  * 어느 쪽이든 화면이 받는 모양은 같다 — 파이프라인 models.NormalizedProgram.to_dict() 와 필드 이름을 맞춘다.
  */
+import { cache } from "react";
 import seed from "@/data/programs.json";
 import { DEFAULT_SORT, isOffTopic, sortPrograms, todayKst } from "./program-filter";
 import { cleanNoticeText, cleanGuideList } from "./text";
@@ -569,7 +570,14 @@ function isNoticeNoise(line: string): boolean {
 
 const FILE_HEAD = /^\[{1,2}[^\n]{0,100}\.(hwp|hwpx|pdf|docx?|xlsx?|pptx?)\]{1,2}$/i;
 
-export async function getProgram(id: string): Promise<Program | undefined> {
+/**
+ * 한 공고의 전 칸 — 상세·서식 화면이 쓴다.
+ *
+ * 2026-12-21: 상세 화면은 generateMetadata 와 본문이 같은 글을 따로 불러, 배포 때 글마다 같은 전 칸 조회
+ * (첨부 본문·guide 포함, 행당 약 12KB)가 두 번씩 나갔다(Supabase 로그: 빌드 한 번에 372건 × 2). React cache 로
+ * 한 렌더 안의 같은 id 조회를 한 번으로 합친다. 공유 DB 의 전송량(무료 5GB)을 줄이려는 것이다.
+ */
+export const getProgram = cache(async (id: string): Promise<Program | undefined> => {
   // 상세는 첨부 본문까지 필요하다 — 한 건만 따로 가져와 목록 조회를 가볍게 유지한다
   if (SUPABASE_URL && SUPABASE_KEY) {
     // 아래 스냅샷(SEED)으로 넘어가도 안전하다 — 스냅샷에는 공개된 글만 들어 있다(pipeline ai_refine.snapshot)
@@ -582,7 +590,7 @@ export async function getProgram(id: string): Promise<Program | undefined> {
   }
   const seedRow = SEED.find((p) => p.id === id || p.source_id === id);
   return seedRow ? cleanProgramText(seedRow) : undefined;
-}
+});
 
 // 목록의 거르기·표시 규칙은 lib/program-filter.ts 에 있다 — 서버와 브라우저가 같은 규칙을 쓴다.
 // (목록 화면이 searchParams 를 서버에서 읽지 않게 되면서 브라우저도 이 규칙이 필요해졌다)
