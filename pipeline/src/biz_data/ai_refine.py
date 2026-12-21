@@ -514,6 +514,7 @@ def apply(db: Any, payload: dict[str, Any], *, dry_run: bool = False, now: dt.da
             continue
         try:
             merged = {**row, **refine.columns_from_guide(guide)}
+            pipeline.attach_deadline_time(merged, guide)
             # status 는 해설과 함께 보내지 않는다(빈 값이면 biz_apply_refined 가 그대로 둔다) — 아래 조건부 쓰기로만 공개한다
             result = db.apply_refined({**pipeline.refined_payload(merged), "status": ""})
             if result != "applied":
@@ -708,6 +709,9 @@ def snapshot(
     if tag_updates:
         merged, tag_changed = pipeline.merge_rows(merged, tag_updates, sync_state=True)
         changed += tag_changed
+    # 해설의 마감 시각(guide.deadline_time)을 extra.deadline_time 에도 남긴다 — 목록·API 가 guide 없이 읽는다(2026-12-21)
+    for row in merged:
+        pipeline.attach_deadline_time(row, row.get("guide"))
     counts = {
         "removed": len(public) - len(kept),
         "pruned": len(pruned),
@@ -764,13 +768,25 @@ def snapshot_bytes(rows: list[dict[str, Any]]) -> int:
 # 2026-12-20: `hashtags` 는 뺀다 — 목록의 소상공인 무관 판정(isOffTopic)이 제목+해시태그를 보는데,
 # 마감 글 해시태그를 지우면 무관 공고 3건이 목록에 되살아났다(오프토픽 43→40).
 _TRIM_EXTRAS = ("attachments", "documents", "pitfalls", "exclusions", "attachment_summary")
-# `guide` 가 이미 똑같이 갖고 있는 최상위 칸 — 활성 글에서도 해설 본문(guide_text)보다 먼저 덜어 낸다.
+# `guide` 가 이미 갖고 있는 최상위 칸 — 값이 같든 다르든 guide 에 키가 있으면 던다(2026-12-21).
+# 2026-12-20까지는 값이 “똑같을 때만” 던어 상한에 닿을 때만 조금씩 빠졌고, 12-21 스냅샷에는 181행×4칸 약 243KB가 그대로 남아 있었다.
 # attachments·hashtags 는 guide 에 없고 목록·검색이 쓰므로 여기 넣지 않는다.
 _TRIM_DUPLICATE_EXTRAS = ("documents", "pitfalls", "exclusions", "attachment_summary")
 # 상세 화면이 DB(biz_programs.guide)에서 직접 읽는 guide 내부 칸 — 스냅샷(DB 를 못 읽을 때의 폴백)에는 필요 없다.
 # 2026-12-20: 354행 기준 sections 479KB·forms 141KB·quality 39KB·evidence 28KB 가 상한을 차지해
 # guide_text(해설 본문)가 0건으로 잘렸다. 이 네 칸을 guide_text 보다 먼저 덜어낸다(forms 는 hasForms 불리언만 남긴다).
 _GUIDE_HEAVY_FIELDS = ("sections", "quality", "evidence")
+# 웹이 읽지 않는 guide 칸 — 스냅샷 파일을 만드는 순간부터 뺀다(2026-12-21).
+# 실데이터 389행 합계 약 114KB. attachment_hash 는 최상위 칸(program.attachment_hash)을 웹이 쓰고 guide 안의 것은 누구도 안 쓴다.
+_GUIDE_UNUSED_FIELDS = (
+    "attachment_files",
+    "attachment_hash",
+    "content_hash",
+    "source_hash",
+    "refined_at",
+    "refined_by",
+    "apply_status",
+)
 
 
 
@@ -794,6 +810,8 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     해설 본문보다 먼저 덜어 내는 단계를 넣었다(상한도 2,250,000B 로 올림).
     2026-12-20: 2,250,000B 안에서도 `guide.sections`·`quality`·`evidence`·`forms` 가 자리를 차지해
     guide_text 가 0건이었다 — 이 네 칸을 guide_text 보다 먼저 덜고, 마감 글의 `hashtags` 는 지우지 않는다.
+    2026-12-21: 상한과 무관하게 ① 웹이 안 읽는 guide 칸(첨부 파일명·해시·가공 이력) ② guide 가 키를 가진
+    최상위 중복 칸(값이 달라도)을 먼저 던다 — 실데이터 389행에서 약 368KB 여유(새 행 50건가량).
     """
 
     def size_of(row: dict[str, Any]) -> int:
@@ -803,10 +821,60 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     sizes = [size_of(row) for row in current]
     # json.dumps(list, separators=(",", ":")) = "[" + ",".join(rows) + "]" + "\\n"
     total = sum(sizes) + max(0, len(sizes) - 1) + 3
-    if total <= budget:
-        return current, "그대로"
+
+    def drop_unused_guide_fields(row: dict[str, Any]) -> bool:
+        """웹이 읽지 않는 guide 칸(첨부 파일명·해시·가공 이력)을 던다 — 상한과 무관하게 먼저 (2026-12-21).
+
+        실데이터 389행에서 약 114KB. 12-21 스냅샷은 상한 500B 아래에서 멈춰 새 행이 하나 늘면
+        바로 다음 단계(해설 본문)가 잘리던 구조였다. 이 칸들은 상세·목록·API 어디서도 읽지 않는다
+        (첨부 해시는 최상위 `attachment_hash` 를 쓴다).
+        """
+        guide = row.get("guide")
+        if not isinstance(guide, dict):
+            return False
+        if not any(key in guide for key in _GUIDE_UNUSED_FIELDS):
+            return False
+        row["guide"] = {key: value for key, value in guide.items() if key not in _GUIDE_UNUSED_FIELDS}
+        return True
+
+    def drop_duplicate_extras(row: dict[str, Any]) -> bool:
+        """guide 에 키가 있으면 최상위 중복 칸을 던다 — 값이 같든 다르든, 상한과 무관하게 (2026-12-21).
+
+        2026-12-19: 365행에서 `documents`·`pitfalls`·`exclusions`(와 AI 글의 `attachment_summary`)가
+        guide 안의 같은 값과 겹쳐 활성 글만 약 130KB 를 차지했다.
+        2026-12-21: 값이 같을 때만 덜던 것을 guide 에 키가 있으면 무조건 덜게 바꿨다 — 화면은
+        guideOf·program-list 가 guide 를 먼저 읽으므로(`guide` 값이 빠진 행은 최상위도 비어 있었다)
+        최상위 칸을 덜어도 읽을 값이 그대로다. 181행×4칸 약 243KB 여유.
+        """
+        guide = row.get("guide")
+        if not isinstance(guide, dict):
+            return False
+        changed = False
+        for key in _TRIM_DUPLICATE_EXTRAS:
+            if key in row and key in guide:
+                row.pop(key, None)
+                changed = True
+        return changed
 
     steps: list[str] = []
+    unused_rows = 0
+    dup_rows = 0
+    for index, row in enumerate(current):
+        before = sizes[index]
+        removed_unused = drop_unused_guide_fields(row)
+        removed_dup = drop_duplicate_extras(row)
+        if removed_unused or removed_dup:
+            sizes[index] = size_of(row)
+            total -= before - sizes[index]
+            unused_rows += 1 if removed_unused else 0
+            dup_rows += 1 if removed_dup else 0
+    if dup_rows:
+        steps.append(f"중복 부가 칸 {dup_rows}건 뺌")
+    if unused_rows:
+        steps.append(f"guide 미사용 칸 {unused_rows}건 뺌")
+    if total <= budget:
+        return current, "·".join(steps) or "그대로"
+
     for index, row in enumerate(current):
         if "attachment_text" in row or "attachment_meta" in row:
             row.pop("attachment_text", None)
@@ -816,7 +884,7 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
             sizes[index] = new_size
     steps.append("첨부 본문 뺌")
     if total <= budget:
-        return current, steps[0]
+        return current, "·".join(steps)
 
     order = sorted(range(len(current)), key=lambda index: _trim_priority(current[index]))
     closed = {index for index in order if _trim_priority(current[index])[0] == 0}
@@ -867,33 +935,12 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
                 changed = True
         return changed
 
-    def drop_duplicate_extras(row: dict[str, Any]) -> bool:
-        """guide 와 똑같은 최상위 칸만 덜어 낸다 — 활성 글에서도 해설 본문(guide_text)보다 먼저.
-
-        2026-12-19: 365행에서 `documents`·`pitfalls`·`exclusions`(와 AI 글의 `attachment_summary`)가
-        guide 안의 같은 값과 겹쳐 활성 글만 약 130KB 를 차지했다. 이 중복을 먼저 덜면 접수 중 글의
-        해설 본문을 지키면서 상한을 맞출 수 있다.
-        """
-        guide = row.get("guide")
-        if not isinstance(guide, dict):
-            return False
-        changed = False
-        for key in _TRIM_DUPLICATE_EXTRAS:
-            if key in row and key in guide and row[key] == guide[key]:
-                row.pop(key, None)
-                changed = True
-        return changed
-
-    steps: list[str] = []
     # 단계 순서 — 해설 내부 무거운 칸(상세가 DB 에서 읽는다) → 마감 글의 해설 본문 → 마감 글의 카드 밖 칸
-    # → 중복 부가 칸 → 나머지 글의 해설 본문 → 해설 전체. 중복 부가 칸은 guide 가 이미 가진 값이라
-    # 활성 글의 guide_text 보다 먼저 덜어도 잃는 것이 없다. 여기까지 와도 모자라면 마지막 단계가
-    # 접수 중 글의 해설까지 던진다(모든 단계는 우선순위 순).
+    # → 나머지 글의 해설 본문 → 해설 전체. 중복 부가 칸·guide 미사용 칸은 위에서 이미 상한과 무관하게 덜었다.
     stages: list[tuple[str, set[int] | None, object]] = [
         ("해설 내부 칸", None, drop_guide_heavy),
         ("마감 글 해설 본문", closed, drop_guide_text),
         ("마감 글 부가 칸", closed, drop_extras),
-        ("중복 부가 칸", None, drop_duplicate_extras),
         ("해설 본문", None, drop_guide_text),
         ("해설", None, drop_guide),
     ]

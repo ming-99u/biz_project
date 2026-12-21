@@ -18,7 +18,7 @@ from biz_data import cli, enrich, pipeline  # noqa: E402
 from biz_data.models import NormalizedProgram  # noqa: E402
 
 NOTICE = """사업개요
-○ 신청기간: 2026. 12. 1. ~ 12. 20.
+○ 신청기간: 2027. 12. 1. ~ 12. 20.
 
 지원내용
 ○ 업체당 최대 5,000만원
@@ -66,7 +66,7 @@ def row(source_id: str, views: int = 5) -> dict:
         "provider": "중소벤처기업부",
         "summary": "지원합니다.",
         "apply_start": "2026-12-01",
-        "apply_end": "2026-12-20",
+        "apply_end": "2099-12-31",  # 시험이 오늘 날짜에 따라 마감으로 바뀌지 않게 먼 날짜
         "status": "open",
         "views": views,
         "hashtags": [],
@@ -428,7 +428,7 @@ class CollectCarryOverTest(unittest.TestCase):
             }
         )
         deferred = pipeline.refine_items([source])[0]
-        code, printed, queued = self._run([("TODAY", "2026-12-20")], [deferred], [deferred])
+        code, printed, queued = self._run([("TODAY", "2099-12-31")], [deferred], [deferred])
         self.assertEqual(code, 0)
         self.assertIn("이어 받은 이월 1", printed)
         self.assertEqual(sorted(queued), ["TODAY", "YESTERDAY"], "오늘 수집분 + 어제 이월분")
@@ -437,7 +437,7 @@ class CollectCarryOverTest(unittest.TestCase):
         source = row("SAME")
         source.update({"attachment_text": "[공고문.hwp]\n" + NOTICE})
         same = pipeline.refine_items([source])[0]
-        code, _printed, queued = self._run([("SAME", "2026-12-20")], [same], [same])
+        code, _printed, queued = self._run([("SAME", "2099-12-31")], [same], [same])
         self.assertEqual(code, 0)
         self.assertEqual(queued, ["SAME"])
 

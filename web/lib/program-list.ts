@@ -24,7 +24,7 @@ import { listBlurb } from "./blurb";
 import { cleanNoticeText } from "./text";
 import { limitAmount } from "./limit-amount";
 import { isDesignationOrAward, isLoanRate, isRateText } from "./fact-labels";
-import { updatedOn, needsNoticeCheck } from "./programs";
+import { updatedOn, needsNoticeCheck, deadlineTimeOf } from "./programs";
 import { SITE_URL } from "./site";
 
 /**
@@ -56,6 +56,8 @@ function cardOf(program: Program): ProgramCardItem {
     // 마감 판정의 이중 방어 — 날짜뿐 아니라 DB 상태도 카드로 넘긴다
     status: program.status,
     updated_at: program.updated_at,
+    // 공고문에서 뽑은 마감 시각(HH:MM) — 카드 기간 문구에 병기 (2026-12-21)
+    ...(deadlineTimeOf(program) ? { deadline_time: deadlineTimeOf(program) } : {}),
     limit_text: limitText,
     hasDocuments: Boolean(program.documents?.length || guide?.documents?.length),
     // 금액·기간·문서를 못 뽑은 공고 — 카드에 '확인 필요' (2026-12-10). 규칙은 programs.ts 한 곳에 둔다
@@ -160,6 +162,7 @@ function apiRowOf(program: Program, card: ProgramCardItem): ApiRow {
     updatedAt: program.updated_at ?? null,
     hashtags: card.hashtags,
     hasDocuments: card.hasDocuments,
+    deadlineTime: card.deadline_time ?? null,
     ...(card.needsCheck ? { needsCheck: true } : {}),
     ...(card.awardOnly ? { awardOnly: true } : {}),
     program,

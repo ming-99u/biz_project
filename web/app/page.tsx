@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { fundsWithRules, rateText, fundsByRate } from "@/lib/funds";
 import { SITE_NAME } from "@/lib/site";
 import { loadCalcRules } from "@/lib/calc-config";
-import { getPrograms, isExpired, statusOf, statusBadgeClass, daysLeft, deadlineBadgeText, periodText } from "@/lib/programs";
+import { getPrograms, isExpired, statusOf, statusBadgeClass, daysLeft, deadlineBadgeText, periodText, isStaleFirstCome, STALE_FIRSTCOME_LABEL } from "@/lib/programs";
 import AdGate from "@/components/AdGate";
 import { LIST_AD_AFTER } from "@/lib/ad-policy";
 
@@ -183,8 +183,13 @@ export default async function HomePage() {
                 >
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-1.5">
-                      <span className={`badge ${statusBadgeClass(status)}`}>{deadlineBadgeText(status, left, startLeft)}</span>
+                      <span className={`badge ${statusBadgeClass(status)}`}>
+                        {deadlineBadgeText(status, left, startLeft, program.deadline_time ?? null)}
+                      </span>
                       <span className="badge badge-muted">{program.category || "분야"}</span>
+                      {isStaleFirstCome(program) ? (
+                        <span className="badge badge-warn max-w-full whitespace-normal break-keep">{STALE_FIRSTCOME_LABEL}</span>
+                      ) : null}
                       <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
                     </p>
                     <p className="mt-1 line-clamp-2 break-keep text-[14.5px] font-bold leading-snug text-[var(--text)]">{program.name}</p>

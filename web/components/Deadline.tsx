@@ -34,25 +34,27 @@ export interface DeadlineProps {
   applyEnd: string | null;
   /** DB 상태(`open`·`always`·`closed` …) — 날짜가 없을 때의 판정에 쓴다 */
   status?: string | null;
+  /** 공고문에서 뽑은 마감 시각 HH:MM — 배지·마감 칸에 병기 (2026-12-21) */
+  deadlineTime?: string | null;
   /** 배포 때 서버가 그린 오늘 날짜 */
   today: string;
 }
 
 /** 상태 배지 — `오늘 마감` · `마감임박 D-3` · `접수 예정 D-12` · `접수중` … */
-export function DeadlineBadge({ applyStart = null, applyEnd, status, today, className = "" }: DeadlineProps & { className?: string }) {
+export function DeadlineBadge({ applyStart = null, applyEnd, status, deadlineTime = null, today, className = "" }: DeadlineProps & { className?: string }) {
   const day = useToday(today);
   const program = { apply_start: applyStart, apply_end: applyEnd, status };
   const state = statusOf(program, day);
   const left = daysLeft(applyEnd, day);
   // 접수 예정이면 시작까지 남은 날을 함께 적는다 — `접수 예정 D-12` (2026-12-17)
   const startLeft = daysLeft(applyStart, day);
-  return <span className={`badge ${statusBadgeClass(state)} ${className}`.trim()}>{deadlineBadgeText(state, left, startLeft)}</span>;
+  return <span className={`badge ${statusBadgeClass(state)} ${className}`.trim()}>{deadlineBadgeText(state, left, startLeft, deadlineTime)}</span>;
 }
 
 /** 핵심 요약의 '신청 마감' 값 — 마감이 지났으면 `마감`, 오늘이면 `2026-12-07 (오늘 마감)` */
-export function DeadlineFact({ applyStart = null, applyEnd, status, today }: DeadlineProps) {
+export function DeadlineFact({ applyStart = null, applyEnd, status, deadlineTime = null, today }: DeadlineProps) {
   const day = useToday(today);
-  const program = { apply_start: applyStart, apply_end: applyEnd, status };
+  const program = { apply_start: applyStart, apply_end: applyEnd, status, deadline_time: deadlineTime };
   return <>{deadlineText(program, statusOf(program, day), daysLeft(applyEnd, day))}</>;
 }
 

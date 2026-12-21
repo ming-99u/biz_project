@@ -27,7 +27,7 @@ def row(source_id: str, **overrides):
         "target": "소상공인",
         "summary": "지원합니다.",
         "apply_start": "2026-12-01",
-        "apply_end": "2026-12-20",
+        "apply_end": "2099-12-31",  # 시험이 오늘 날짜에 따라 마감으로 바뀌지 않게 먼 날짜
         "status": "open",
         "views": 10,
         "hashtags": ["금융"],

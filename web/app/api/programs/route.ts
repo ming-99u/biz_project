@@ -72,6 +72,7 @@ export async function GET(req: NextRequest) {
         limitText: program.limit_text || null,
         applyStart: program.apply_start || null,
         applyEnd: program.apply_end || null,
+        deadlineTime: program.deadline_time || null,
         status: statusOf(program, today),
         hasDocuments: Boolean(program.hasDocuments),
       }));

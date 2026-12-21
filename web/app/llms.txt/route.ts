@@ -41,7 +41,9 @@ function topOpen(sorted: ProgramCardItem[], today: string, limit: number): strin
   return sorted.slice(0, limit).map((program) => {
     const name = program.name.replace(/\[/g, "(").replace(/\]/g, ")");
     const amount = limitAmount(program.limit_text);
-    const deadline = program.apply_end ? `${program.apply_end} 마감` : "상시 접수(예산 소진 시 마감)";
+    const deadline = program.apply_end
+      ? `${program.apply_end}${program.deadline_time ? ` ${program.deadline_time}` : ""} 마감`
+      : "상시 접수(예산 소진 시 마감)";
     const status = STATUS_LABEL[statusOf(program, today)] ?? "";
     const lead = program.blurb ? `${program.blurb} — ` : "";
     return `- [${name}](${SITE_URL}/programs/${encodeURIComponent(program.id)}): ${lead}${deadline} · 한도 ${amount?.text ?? "공고 확인"} · ${program.region} · ${program.category} · ${status}`;
@@ -80,7 +82,7 @@ export async function GET() {
     "",
     "스크립트·에이전트가 공고 목록을 바로 받아 갈 수 있는 경로입니다. HTML 을 긁지 않아도 됩니다.",
     `- 목록: ${SITE_URL}/api/programs?limit=50&offset=0`,
-    "  - 응답: { site, total, limit, offset, includeClosed, items: [{ id, name, category, subcategory, region, provider, agency, target, limitText, rateText, rateKind, applyStart, applyEnd, status, checkedOn, detailUrl, sourceUrl, attachments, summary, blurb, views, updatedAt, hashtags, hasDocuments }] }",
+    "  - 응답: { site, total, limit, offset, includeClosed, items: [{ id, name, category, subcategory, region, provider, agency, target, limitText, rateText, rateKind, applyStart, applyEnd, deadlineTime, status, checkedOn, detailUrl, sourceUrl, attachments, summary, blurb, views, updatedAt, hashtags, hasDocuments }] }",
     "  - limit 최대 100 · offset 최대 2,000 · 기본은 **신청 가능한 공고만**(마감임박순). 마감된 공고까지 보려면 include_closed=1",
     "  - rateKind: loan_rate = 대출금리 / support_rate = 이차보전·이자 지원 비율(대출금리가 아닙니다)",
     "  - status: open(접수 중) · soon(마감 7일 이내) · always(상시) · firstcome(예산 소진 시까지) · closed(마감) · unknown(기간 확인)",

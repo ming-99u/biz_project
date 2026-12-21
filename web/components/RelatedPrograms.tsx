@@ -41,7 +41,7 @@ export default function RelatedPrograms({
             <li key={program.id} className="py-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className={`badge ${statusBadgeClass(status)}`}>
-                  {deadlineBadgeText(status, left, startLeft)}
+                  {deadlineBadgeText(status, left, startLeft, program.deadline_time ?? null)}
                 </span>
                 {program.category ? <span className="badge badge-muted">{program.category}</span> : null}
                 {program.region ? <span className="text-[12px] text-[var(--text-subtle)]">{program.region}</span> : null}
