@@ -810,3 +810,58 @@ class CostLabelLimitTest(unittest.TestCase):
         notice = "지원내용\n○ 총사업비(예시) | (예시) 5,500만원(공급가액 5,000만원+부가세)\n"
         guide = refine.build_guide(program(attachment_text=f"[공고문.hwp]\n{notice}"))
         self.assertEqual(guide["limit_text"], "")
+
+
+class Audit1222Test(unittest.TestCase):
+    """2026-12-22 점검 — 상시만 적은 신청기간, 날짜 없는 마감 시각 문형."""
+
+    def test_always_only_period_without_dates_is_always(self):
+        """128443 한국교통안전공단 — 공고문 `ㅇ 신청기간 상시 :` 만 있고 날짜가 없다."""
+        notice = (
+            "ㅇ 신청방법 기술 목록 붙임 을 참조하여 신청 : [ ]\n"
+            "ㅇ 신청기간 상시 : \n"
+            "ㅇ 신청서류 총 종의 서류 필수적 신청 : 4\n"
+        )
+        guide = refine.build_guide(
+            program(apply_start="", apply_end="", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["apply_status"], "always")
+        self.assertEqual(guide["apply_note"], "상시 접수")
+
+    def test_deadline_hour_until_pattern(self):
+        """128453 대구 동구 — `접수마감일 18시까지` → 18:00."""
+        notice = (
+            "❍ 접수마감일 18시까지 접수처 전자메일에 수신된 서류에 한하여 접수함\n"
+            "❍ 접수기간 : 2026. 12. 17.(목) ~ 2027. 1. 4.(월)\n"
+        )
+        guide = refine.build_guide(
+            program(apply_start="2026-12-17", apply_end="2027-01-04", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["deadline_time"], "18:00")
+        self.assertIn("18:00 마감", guide["apply_note"])
+
+    def test_deadline_before_clause_pattern(self):
+        """128402 전남 HDPE — `접수마감일 17:00 이후 전자접수가 마감되므로` → 17:00."""
+        notice = (
+            "ㅇ (접수기간) ‘26. 12. 14. ~ ’26. 12. 29.\n"
+            " - 접수마감일 17:00 이후 전자접수가 마감되므로 마감시간 준수 \n"
+        )
+        guide = refine.build_guide(
+            program(apply_start="2026-12-14", apply_end="2026-12-29", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["deadline_time"], "17:00")
+
+    def test_deadline_time_range_after_end_date(self):
+        """128321 인천 마을기업 — `2026. 12. 23.(수), 09:00 ~ 18:00` → 끝 시각 18:00."""
+        notice = "◯ 접수기간 : 2026. 12. 21.(월) ~ 2026. 12. 23.(수), 09:00 ~ 18:00\n"
+        guide = refine.build_guide(
+            program(apply_start="2026-12-21", apply_end="2026-12-23", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["deadline_time"], "18:00")
+
+    def test_phone_hours_still_not_a_deadline_time(self):
+        notice = "○ 신청기간: 2026. 12. 17. ~ 12. 24.\n○ 문의처: 02-000-0000 (평일 09:00~18:00)\n"
+        guide = refine.build_guide(
+            program(apply_start="2026-12-17", apply_end="2026-12-24", attachment_text=f"[공고문.hwp]\n{notice}")
+        )
+        self.assertEqual(guide["deadline_time"], "")

@@ -461,7 +461,13 @@ function periodBase(
     // 2026-12-21: 시작일만 있는 공고도 상태(firstcome·always)를 본다 — 9~10월 선착순 공고 5건이
     // `2026-10-01 ~ 상시 접수` 로 읽혀 FAQ "상시 접수입니다"까지 나갔다. 실제는 예산 소진 시까지(선착순).
     const state = status ?? statusOf(p);
-    if (state === "firstcome") return `${p.apply_start} ~ ${STATUS_LABEL.firstcome}`;
+    // 2026-12-22: 시작일이 미래인 선착순 공고(128389 — 2027-01-04 ~ 예산 소진 시까지)는 상태가
+    // `upcoming`(아직 기간이 오지 않음)이라 위 분기에 닿지 못하고 `~ 상시 접수` 로 읽혔다.
+    // 배지는 그대로 `접수 예정` 으로 두되, 기간 문구는 저장 상태(firstcome)나 본문 문구를 보고 선착순으로 적는다.
+    const stored = (p.status ?? "").toLowerCase();
+    if (state === "firstcome" || (state === "upcoming" && (stored === "firstcome" || isFirstCome(p)))) {
+      return `${p.apply_start} ~ ${STATUS_LABEL.firstcome}`;
+    }
     return `${p.apply_start} ~ 상시 접수`;
   }
   // 2026-12-21: 공고문에서 읽은 마감 시각(17:00 등)을 날짜 뒤에 병기 — FAQ·캘린더·목록이 같은 문구를 쓴다

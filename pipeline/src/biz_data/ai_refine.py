@@ -778,15 +778,18 @@ _TRIM_DUPLICATE_EXTRAS = ("documents", "pitfalls", "exclusions", "attachment_sum
 _GUIDE_HEAVY_FIELDS = ("sections", "quality", "evidence")
 # 웹이 읽지 않는 guide 칸 — 스냅샷 파일을 만드는 순간부터 뺀다(2026-12-21).
 # 실데이터 389행 합계 약 114KB. attachment_hash 는 최상위 칸(program.attachment_hash)을 웹이 쓰고 guide 안의 것은 누구도 안 쓴다.
+# 2026-12-22: `refined_at` 은 남긴다 — AI 가 해설을 다시 쓴 날을 웹의 최종 확인일(updatedOn)이 본다(128431 수정 공고).
 _GUIDE_UNUSED_FIELDS = (
     "attachment_files",
     "attachment_hash",
     "content_hash",
     "source_hash",
-    "refined_at",
     "refined_by",
     "apply_status",
 )
+# 마감 글에서 guide_text 보다 먼저 덜어 내는 해설 부가 칸 (2026-12-22) —
+# 카드·목록은 쓰지 않고, 상세는 DB 에서 읽는다. 마감 169행에서 약 150~320KB 를 벌어 스냅샷 여유를 만든다.
+_CLOSED_GUIDE_FIELDS = ("exclusions", "documents", "targets", "pitfalls", "attachment_summary")
 
 
 
@@ -812,6 +815,8 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     guide_text 가 0건이었다 — 이 네 칸을 guide_text 보다 먼저 덜고, 마감 글의 `hashtags` 는 지우지 않는다.
     2026-12-21: 상한과 무관하게 ① 웹이 안 읽는 guide 칸(첨부 파일명·해시·가공 이력) ② guide 가 키를 가진
     최상위 중복 칸(값이 달라도)을 먼저 던다 — 실데이터 389행에서 약 368KB 여유(새 행 50건가량).
+    2026-12-22: 상한과 무관하게 마감 글의 guide 부가 칸(exclusions·documents·targets·pitfalls·attachment_summary)을
+    먼저 던다 — 마감 글의 해설 본문·활성 글의 해설 내부 칸을 지키고 스냅샷 여유를 만든다. `refined_at` 은 남긴다.
     """
 
     def size_of(row: dict[str, Any]) -> int:
@@ -856,22 +861,43 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
                 changed = True
         return changed
 
+    def drop_closed_guide_fields(row: dict[str, Any]) -> bool:
+        """마감 글의 카드 밖 해설 칸(제외·서류·대상·함정·첨부 요약)을 던다 — guide_text 보다 먼저 (2026-12-22).
+
+        마감된 공고는 목록 카드가 이 칸들을 쓰지 않고, 상세는 DB(guide)에서 직접 읽는다. guide_text(무엇을 받는지)와
+        headline·limit_text·hashtags 는 남긴다. 실데이터 마감 169행에서 약 150~320KB 여유.
+        """
+        if _trim_priority(row)[0] != 0:
+            return False
+        guide = row.get("guide")
+        if not isinstance(guide, dict):
+            return False
+        if not any(key in guide for key in _CLOSED_GUIDE_FIELDS):
+            return False
+        row["guide"] = {key: value for key, value in guide.items() if key not in _CLOSED_GUIDE_FIELDS}
+        return True
+
     steps: list[str] = []
     unused_rows = 0
     dup_rows = 0
+    closed_rows = 0
     for index, row in enumerate(current):
         before = sizes[index]
         removed_unused = drop_unused_guide_fields(row)
         removed_dup = drop_duplicate_extras(row)
-        if removed_unused or removed_dup:
+        removed_closed = drop_closed_guide_fields(row)
+        if removed_unused or removed_dup or removed_closed:
             sizes[index] = size_of(row)
             total -= before - sizes[index]
             unused_rows += 1 if removed_unused else 0
             dup_rows += 1 if removed_dup else 0
+            closed_rows += 1 if removed_closed else 0
     if dup_rows:
         steps.append(f"중복 부가 칸 {dup_rows}건 뺌")
     if unused_rows:
         steps.append(f"guide 미사용 칸 {unused_rows}건 뺌")
+    if closed_rows:
+        steps.append(f"마감 글 해설 부가 칸 {closed_rows}건 뺌")
     if total <= budget:
         return current, "·".join(steps) or "그대로"
 
