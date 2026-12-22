@@ -1,9 +1,11 @@
 /**
  * 지원사업 검색·목록 API — ① 게시판 글쓰기의 `지원사업` 고르기 ② 에이전트가 읽는 기계용 목록.
  *
- * ① GET /api/programs?q=운전자금&pageSize=8 → { items: [{ id, name, category, region, provider, detailUrl, limitText, applyStart, applyEnd, status, hasDocuments }] }
+ * ① GET /api/programs?q=운전자금&pageSize=8 → { items: [{ id, name, category, region, provider, detailUrl, limitText, applyStart, applyEnd, status, hasDocuments }], total, hasMore, pageSize }
  *    공개 정보만 내려간다(공고 이름·분야·지역·기관·상세 주소). 2글자 미만은 빈 목록 —
  *    타이핑마다 전체를 훑지 않게 하고, 게시판 작성 화면도 2글자부터 부른다.
+ *    2026-12-22: 기본 8건만 주고 `total`·`hasMore` 가 없어 에이전트가 "마을기업은 8건"으로 잘못 답했다.
+ *    전체 개수·다음 페이지 여부를 함께 싣고, `limit` 도 `pageSize` 별칭으로 받는다(최대 20).
  *
  * ② GET /api/programs?limit=50&offset=0 → { total, limit, offset, site, items: [...] }
  *    (2026-12-14) llms.txt 가 "API 로 목록을 받아 가라"고 안내하는데 실제로는 검색 전용이라
@@ -39,7 +41,8 @@ const MAX_OFFSET = 2_000;
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
   const q = (p.get("q") ?? "").trim().slice(0, 60);
-  const pageSize = Math.min(Math.max(Number(p.get("pageSize") ?? 8) || 8, 1), 20);
+  // 2026-12-22: `limit` 도 검색 결과 건수 별칭으로 받는다(예전에는 pageSize 만 봤다)
+  const pageSize = Math.min(Math.max(Number(p.get("pageSize") ?? p.get("limit") ?? 8) || 8, 1), 20);
 
   // 같은 IP 가 1분에 100번 넘게 부르면 막는다 — 게시판 글쓰기의 검색은 250ms 디바운스라 정상 타이핑은 걸리지 않는다
   const limit = guardRequestBurst(req);
@@ -58,26 +61,27 @@ export async function GET(req: NextRequest) {
     const today = todayKst();
     // 2026-12-19: 검색 응답이 6칸뿐이라 에이전트가 "얼마·언제까지"를 한 번에 읽지 못했다.
     // 목록 응답과 같은 이름으로 한도·상태·마감일·서류 여부를 더한다(기존 칸은 그대로).
-    const items = filterPrograms(CARD_ITEMS, { q })
-      .slice(0, pageSize)
-      .map((program) => ({
-        id: program.id,
-        name: program.name,
-        category: program.category,
-        region: program.region,
-        provider: program.provider,
-        // 2026-12-17 — 기계(에이전트)가 검색 결과로 링크를 만들 수 있게 상세 주소를 함께 싣는다.
-        // 다른 세 사이트의 검색 응답과 모양을 맞춘다(복지모아 `/api/post/{slug}`).
-        detailUrl: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
-        limitText: program.limit_text || null,
-        applyStart: program.apply_start || null,
-        applyEnd: program.apply_end || null,
-        deadlineTime: program.deadline_time || null,
-        status: statusOf(program, today),
-        hasDocuments: Boolean(program.hasDocuments),
-      }));
+    // 2026-12-22: 잘린 목록만 주지 않도록 total·hasMore·pageSize 를 함께 싣는다.
+    const all = filterPrograms(CARD_ITEMS, { q });
+    const picked = all.slice(0, pageSize);
+    const items = picked.map((program) => ({
+      id: program.id,
+      name: program.name,
+      category: program.category,
+      region: program.region,
+      provider: program.provider,
+      // 2026-12-17 — 기계(에이전트)가 검색 결과로 링크를 만들 수 있게 상세 주소를 함께 싣는다.
+      // 다른 세 사이트의 검색 응답과 모양을 맞춘다(복지모아 `/api/post/{slug}`).
+      detailUrl: `${SITE_URL}/programs/${encodeURIComponent(program.id)}`,
+      limitText: program.limit_text || null,
+      applyStart: program.apply_start || null,
+      applyEnd: program.apply_end || null,
+      deadlineTime: program.deadline_time || null,
+      status: statusOf(program, today),
+      hasDocuments: Boolean(program.hasDocuments),
+    }));
     return NextResponse.json(
-      { items },
+      { items, total: all.length, hasMore: all.length > picked.length, pageSize },
       {
         // 2026-12-12: 공개 정보(이름·분야·지역·기관)만 내려가므로 CDN·브라우저에 둘 수 있다.
         // 공고는 하루 한 번만 바뀌므로 1시간이면 충분하고, 짧은 캐시는 같은 검색어를 거듭 부르는

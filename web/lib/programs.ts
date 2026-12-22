@@ -38,6 +38,8 @@ export interface ProgramReview {
 export interface ProgramGuide {
   version?: number;
   generated_at?: string;
+  /** AI 가 해설을 다시 쓴 날 — 수정 공고의 '최종 확인' 날을 updatedOn 이 본다 (2026-12-22) */
+  refined_at?: string;
   headline?: string;
   attachment_summary?: string;
   limit_text?: string;
@@ -187,6 +189,7 @@ const GUIDE_KEYS = [
   "doc_docs:guide->documents",
   "doc_forms:guide->forms",
   "doc_generated_at:guide->>generated_at",
+  "doc_refined_at:guide->>refined_at",
   "deadline:guide->>deadline_time",
   "note:guide->>apply_note",
 ].join(",");
@@ -203,6 +206,7 @@ type ListedProgram = Program & {
   doc_docs?: string[] | null;
   doc_forms?: ProgramForm[] | null;
   doc_generated_at?: string | null;
+  doc_refined_at?: string | null;
   deadline?: string | null;
   note?: string | null;
 };
@@ -212,13 +216,14 @@ type ListedProgram = Program & {
  * 꺼낸 칸이 하나도 없으면 guide 는 null 이다(해설이 없는 공고).
  */
 function attachGuideBits(row: ListedProgram): Program {
-  const { headline, limit, doc_docs, doc_forms, doc_generated_at, deadline, note, ...rest } = row;
+  const { headline, limit, doc_docs, doc_forms, doc_generated_at, doc_refined_at, deadline, note, ...rest } = row;
   const bits: ProgramGuide = {};
   if (headline) bits.headline = headline;
   if (limit) bits.limit_text = limit;
   if (Array.isArray(doc_docs) && doc_docs.length) bits.documents = doc_docs;
   if (Array.isArray(doc_forms) && doc_forms.length) bits.forms = doc_forms;
   if (doc_generated_at) bits.generated_at = doc_generated_at;
+  if (doc_refined_at) bits.refined_at = doc_refined_at;
   if (deadline) bits.deadline_time = deadline;
   if (note) bits.apply_note = note;
   const guide = Object.keys(bits).length ? { ...(rest.guide ?? {}), ...bits } : rest.guide ?? null;
@@ -419,7 +424,9 @@ export function updatedOn(
   program: Pick<Program, "updated_at">,
   guide?: ProgramGuide | null,
 ): string | null {
-  const dates = [kstDate(program.updated_at), kstDate(guide?.generated_at)]
+  // 2026-12-22: 수정 공고(128431)를 다시 해설했는데도 최종 확인일이 옛 생성일(12-19)로 남았다 —
+  // AI 가 해설을 다시 쓴 날(guide.refined_at)을 후보로 둔다.
+  const dates = [kstDate(program.updated_at), kstDate(guide?.generated_at), kstDate(guide?.refined_at)]
     .filter((value): value is string => Boolean(value))
     .sort();
   return dates.length ? dates[dates.length - 1] : null;

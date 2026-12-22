@@ -115,9 +115,12 @@ _COST_LABEL = re.compile(
 # 「(예시) 5,500만원(공급가액 5,000만원+부가세)」는 전체 사업 규모로 오판됐다.
 # 그래서 금액 하나마다 **바로 앞에서 가장 가까운 라벨**로 가른다(앞에 없으면 바로 뒤 10자를 본다 —
 # `50,000천 원 한도 지원`·`140억원 규모`처럼 라벨이 숫자 뒤에 붙는 공고문이 많다).
+# 2026-12-22: 공고문이 글자 사이를 띄워 적은 `(지 원 금)` 과 표의 `예산지원 (50,000천원)` 을
+# 받는 돈 라벨로 읽는다 — 128447 충북 마을기업은 `지 원 금` 이 라벨에 안 걸리고 `예산지원` 의
+# `예산` 이 전체 사업 규모 라벨에 먼저 걸려, 정상 한도(5천만·3천만·2천만원)가 총사업비로 오판됐다.
 _RECEIVE_LABEL = re.compile(
-    r"한도|지원\s*금액|지원\s*한도|지원금|지원액|보조금|지원비|지급액|"
-    r"기업당|업체당|개소당|점포당|과제\s*당|사업\s*당|1\s*인당|최대"
+    r"한도|지\s*원\s*금액|지원\s*한도|지\s*원\s*금|지원액|보조금|지원비|지급액|"
+    r"예\s*산\s*지\s*원|기업당|업체당|개소당|점포당|과제\s*당|사업\s*당|1\s*인당|최대"
 )
 _EXAMPLE_LABEL = re.compile(r"예\s*시|\(예\)|예\)|사례|가정|모의")
 
@@ -632,6 +635,15 @@ _ALWAYS_PHRASE = re.compile(r"소진\s*시|상시|연중|수시|예산\s*소진|
 _FIRST_COME = re.compile(r"선착순|예산\s*(?:소진|범위|한도)|자금\s*소진|소진\s*시(?:까지)?|조기\s*마감")
 # 마감일 바로 뒤에 붙은 마감 시각 — "12. 24.(목) 17:00까지" · "1. 8.(금), 13:00까지" · "2. 2.(화) 14:00까지" (2026-12-21)
 _TIME_AFTER_DATE = re.compile(r"^[^\d:]{0,6}?([01]?\d|2[0-3])\s*:\s*([0-5]\d)\s*(?:까지|마감|종료)")
+# 2026-12-22: 마감일이 적힌 줄 뒤에 붙은 시간 범위 — `2026. 12. 23.(수), 09:00 ~ 18:00` (128321) → 끝 시각
+_TIME_RANGE_AFTER_DATE = re.compile(
+    r"^[^\d:]{0,10}?([01]?\d|2[0-3])\s*:\s*[0-5]\d\s*[~∼〜\-–]\s*([01]?\d|2[0-3])\s*:\s*([0-5]\d)"
+)
+# 날짜 없이 적은 마감 시각 문형 (2026-12-22)
+#   ① `접수마감일 18시까지` (128453) → 18:00
+#   ② `접수마감일 17:00 이후 전자접수가 마감되므로` (128402) → 17:00
+_DEADLINE_HOUR_UNTIL = re.compile(r"(?<!\d)([01]?\d|2[0-3])\s*시\s*(?:까지|마감|종료)")
+_DEADLINE_BEFORE_CLAUSE = re.compile(r"(?<!\d)([01]?\d|2[0-3])\s*:\s*([0-5]\d)\s*이후[^\n]{0,25}마감")
 # 여러 회차로 나눠 받는 공고 — "제1회 | 2027. 01. 04. ∼ 2027. 01. 22." · "1회차 2027-01-04~2027-01-22"
 _ROUND_LABEL = re.compile(r"제\s*(\d+)\s*회|(\d+)\s*회\s*차|(\d+)\s*차")
 # 기간이 이만큼(일) 넘게 벌어졌는데 본문에 회차 일정이 있으면 합산 기간으로 본다 (128425: 2027-01-04~2027-09-17)
@@ -674,11 +686,21 @@ def _time_after(text: str, position: int) -> str:
     return f"{int(match.group(1)):02d}:{match.group(2)}"
 
 
+def _time_range_after(text: str, position: int) -> str:
+    """날짜 끝 위치 뒤 같은 줄에 `HH:MM ~ HH:MM` 범위가 있으면 끝 시각을 'HH:MM' 으로 돌려준다."""
+    match = _TIME_RANGE_AFTER_DATE.match(text[position:])
+    if not match:
+        return ""
+    return f"{int(match.group(2)):02d}:{match.group(3)}"
+
+
 def _find_deadline_time(text: str, end: str) -> str:
     """본문에서 마감일(end, YYYY-MM-DD)에 붙은 HH:MM 마감 시각을 찾는다.
 
     라이브 예(2026-12-21): 128459 `… ∼ 12. 24.(목) 17:00까지`, 128458 `'27. 2. 2.(화) 14:00까지`,
     128462 `(접수) … ∼ 2027. 1. 11.(월) 16:00까지`, 128385 `2027. 1. 8.(금), 13:00까지`.
+    2026-12-22: 날짜 뒤 시간 범위(`… 12. 23.(수), 09:00 ~ 18:00` → 18:00)와, 날짜 없이 적은
+    `접수마감일 18시까지`·`17:00 이후 …마감` 문형을 함께 읽는다.
     """
     try:
         want = dt.date.fromisoformat(str(end)[:10])
@@ -690,9 +712,18 @@ def _find_deadline_time(text: str, end: str) -> str:
         for _start, end_pos, value, _explicit in _date_tokens(line):
             if value != want:
                 continue
-            time = _time_after(line, end_pos)
+            time = _time_after(line, end_pos) or _time_range_after(line, end_pos)
             if time:
                 return time
+    for line in str(text or "").splitlines():
+        if "마감" not in line:
+            continue
+        hour = _DEADLINE_HOUR_UNTIL.search(line)
+        if hour:
+            return f"{int(hour.group(1)):02d}:00"
+        clock = _DEADLINE_BEFORE_CLAUSE.search(line)
+        if clock:
+            return f"{int(clock.group(1)):02d}:{clock.group(2)}"
     return ""
 
 
@@ -779,7 +810,8 @@ def _pick_period(program: dict[str, Any], lines: list[str], evidence: list[str])
         # 2026-12-20: 라벨 줄 없이 월별 일정 표만 있는 공고(128463 벤처나라 — `온라인신청 | 01.04.~ 01.08. | …`)
         return _pick_monthly_schedule(lines, evidence, program) or {}
     best = max(found, key=lambda item: (item[0], -len(item[2])))
-    if not (best[1].get("start") or best[1].get("end")):
+    # 날짜가 없어도 `상시` 만 적은 라벨(128443 `신청기간 상시`)은 버리지 않는다 (2026-12-22)
+    if not (best[1].get("start") or best[1].get("end") or best[1].get("always")):
         return _pick_monthly_schedule(lines, evidence, program) or {}
     evidence.append(_clip(best[2], 120))
     return dict(best[1])
@@ -791,6 +823,11 @@ def _parse_period(body: str) -> dict[str, Any]:
     always = bool(_ALWAYS_PHRASE.search(text))
     tokens = _date_tokens(text)
     if not tokens:
+        # 2026-12-22: 날짜 없이 `신청기간 : 상시` 만 적은 공고(128443, 교통안전공단 미활용특허) —
+        # 상시 문구가 있어도 날짜가 없으면 빈 dict 로 버려져 `기간 확인` 배지가 달렸다.
+        # 상시만 담아 돌려주면 `_apply_status` 가 status='always' 로 바꾼다.
+        if always:
+            return {"always": True, "note": "상시 접수"}
         return {}
     result: dict[str, Any] = {}
     if len(tokens) >= 2:

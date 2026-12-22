@@ -831,15 +831,76 @@ class SnapshotTest(unittest.TestCase):
                 "attachment_hash",
                 "content_hash",
                 "source_hash",
-                "refined_at",
                 "refined_by",
                 "apply_status",
             ):
                 self.assertNotIn(key, row["guide"])
+            # 2026-12-22: refined_at 은 남긴다 — 수정 공고의 최종 확인일이 웹에서 이 값을 본다(128431)
+            self.assertEqual(row["guide"]["refined_at"], "2026-12-20T00:00:00+00:00")
             self.assertEqual(row["guide"]["documents"], ["사업자등록증명"], "guide 안의 값은 남는다")
             self.assertTrue(row["guide"]["guide_text"], "해설 본문은 남는다")
             self.assertEqual(row["hashtags"], ["소상공인"])
             self.assertEqual(row["extra"], {"registered_at": "2026-12-01"})
+
+    def test_trim_snapshot_drops_closed_guide_extras_before_guide_text(self):
+        """2026-12-22 — 마감 글의 guide 부가 칸(제외·서류·대상·함정·첨부 요약)을 guide_text 보다 먼저 던다.
+
+        상한과 무관하게 마감 글부터 덜어 스냅샷 여유를 만든다. 마감 글의 guide_text·headline·limit_text 와
+        활성 글의 부가 칸은 남는다.
+        """
+
+        def row(index: int, status: str, end: str) -> dict:
+            return {
+                "id": f"s:{status}{index}",
+                "name": "공고",
+                "status": status,
+                "apply_end": end,
+                "hashtags": ["소상공인"],
+                "guide": {
+                    "headline": "해설",
+                    "guide_text": "나" * 300,
+                    "limit_text": "5,000만원",
+                    "exclusions": ["휴·폐업 기업"] * 10,
+                    "documents": ["사업자등록증명"] * 10,
+                    "targets": ["소상공인"] * 10,
+                    "pitfalls": ["예산 소진 시 조기 마감"] * 10,
+                    "attachment_summary": "요약" * 50,
+                },
+            }
+
+        rows = [row(i, "closed", "2026-01-01") for i in range(5)] + [row(i, "open", "2099-12-31") for i in range(5)]
+        trimmed, note = ai_refine.trim_snapshot(rows)
+        self.assertIn("마감 글 해설 부가 칸", note)
+        closed = [r for r in trimmed if r["status"] == "closed"]
+        opened = [r for r in trimmed if r["status"] == "open"]
+        for r in closed:
+            for key in ("exclusions", "documents", "targets", "pitfalls", "attachment_summary"):
+                self.assertNotIn(key, r["guide"])
+            self.assertTrue(r["guide"].get("guide_text"), "마감 글의 해설 본문은 남는다")
+            self.assertEqual(r["guide"]["limit_text"], "5,000만원")
+            self.assertEqual(r["hashtags"], ["소상공인"])
+        for r in opened:
+            self.assertIn("exclusions", r["guide"], "활성 글의 부가 칸은 그대로")
+            self.assertTrue(r["guide"].get("guide_text"))
+
+    def test_scale_amount_values_reads_spaced_and_budget_receive_labels(self):
+        """2026-12-22 — 128447 충북 마을기업: `(지 원 금)` 공백 라벨과 `예산지원 (금액)` 이 받는 돈 라벨이다.
+
+        예전에는 `예산지원` 의 `예산` 이 전체 사업 규모 라벨에 먼저 걸려 5천만·3천만·2천만원이
+        총사업비로 오판되어 AI 한도가 반려됐다.
+        """
+        text = (
+            "❍ (지 원 금) 예비미지원, 신규5천만원, 재지정3천만원, 고도화2천만원\n"
+            "(1회차) 신규 마을기업 | 【신청대상】 의무교육 이수 법인 | 예산지원 (50,000천원)\n"
+            "(2회차) 재지정 마을기업 | 【신청대상】 의무교육 이수 법인 | 예산지원 (30,000천원)\n"
+            "(3회차) 고도화 마을기업 | 【신청대상】 의무교육 이수 법인 | 예산지원 (20,000천원)\n"
+        )
+        self.assertEqual(ai_refine.scale_amount_values(text), set())
+        # 5천만원·3천만원·2천만원이 규모 집합에 없어야 한다
+        scale = ai_refine.scale_amount_values(text)
+        self.assertNotIn("50000000원", scale)
+        self.assertNotIn("30000000원", scale)
+        self.assertNotIn("20000000원", scale)
 
     def test_collect_keeps_ai_guides_and_keeps_new_posts_out_of_snapshot(self):
         """수집(collect)은 스냅샷의 AI 해설을 규칙 해설로 덮지 않고, 새 글을 공개 스냅샷에 넣지 않는다."""
