@@ -64,9 +64,36 @@ _EXCERPT_FILE_TAIL = re.compile(r"\.(?:hwp|hwpx|pdf|docx?|xlsx?|pptx?)\]{0,2}\s*
 _TOC_DOTS = re.compile(r"[·ㆍ]{3,}")
 _PAGE_MARK = re.compile(r"^\s*[-–—]?\s*\d{1,4}\s*[-–—]\s*$")
 
+# ── PDF 글자 순서 뒤섞임 (2026-12-23) ─────────────────────────
+# pypdf 가 칸·상자를 읽는 순서를 놓치면 숫자·괄호가 엉뚱한 자리로 간다. 그 줄을 발췌로 보여 주면
+# 읽는 사람은 공고 전체를 의심하고 AI 는 깨진 문장을 그대로 인용한다.
+#   128485: "년도 수출지원기반활용사업 참여기업 모집공고2027" · "산업통상부 소관 산업 패키지 바우처( ( ) )"
+#   128484: "산업통상부 공고 제 호2026-756" · "산업통상부 소관 긴급대응바우처 차( 1 )" · "소 중견 기업이 자사의 …"
+_SCRAMBLED_YEAR_TAIL = re.compile(r"[가-힣]\d{4}\s*$")                    # 해(2027)가 낱말 끝에 붙음
+_SCRAMBLED_PARENS = re.compile(r"\(\s*\)|\(\s+\S{1,4}\s+\)|\(\s*\(")   # ( ) · ( 1 ) · ( ( ) )
+_SCRAMBLED_HO = re.compile(r"제\s*호\s*\d")                              # 공고 제 호2026-757
+# 줄 첫 토막이 낱말 중간에서 잘린 한 글자 — "중 / 소 중견 기업이 …" 의 뒷줄
+_SCRAMBLED_FIRST_OK = frozenset("이 그 각 매 본 위 동 제 현 구 신 총 약 단 즉 및 또 한 두 세".split())
+_SCRAMBLED_FIRST = re.compile(r"^([가-힣])\s+\S")
+
+
+def scrambled_line(line: object) -> bool:
+    """PDF 에서 글자 순서가 뒤섞여 나온 줄인가 — 발췌로 보여 주지 않는다 (2026-12-23)."""
+    text = str(line or "").strip()
+    if not text:
+        return False
+    if _SCRAMBLED_YEAR_TAIL.search(text):
+        return True
+    if _SCRAMBLED_PARENS.search(text):
+        return True
+    if _SCRAMBLED_HO.search(text):
+        return True
+    first = _SCRAMBLED_FIRST.match(text)
+    return bool(first and first.group(1) not in _SCRAMBLED_FIRST_OK)
+
 
 def display_lines(text: object, limit: int = EXCERPT_CHECK_LINES) -> list[str]:
-    """화면(web/lib/programs.ts excerpt)이 보여 줄 앞줄 — 파일명 머리·짧은 조각·표 가로줄은 뺀다."""
+    """화면(web/lib/programs.ts excerpt)이 보여 줄 앞줄 — 파일명 머리·짧은 조각·표 가로줄·뒤섞인 줄은 뺀다."""
     out: list[str] = []
     for raw in str(text or "").splitlines():
         line = raw.strip()
@@ -75,6 +102,8 @@ def display_lines(text: object, limit: int = EXCERPT_CHECK_LINES) -> list[str]:
         if len(line) < 20 or line.startswith("|"):
             continue
         if re.fullmatch(r"[|\s\-–—]+", line):
+            continue
+        if scrambled_line(line):
             continue
         out.append(line)
         if len(out) >= limit:
@@ -96,6 +125,9 @@ def excerpt_problems(text: object) -> list[str]:
         problems.append("공고문 발췌에 페이지 표식(- 1 -)이 남아 있음")
     if any(_EXCERPT_FILE_TAIL.search(line) for line in lines):
         problems.append("공고문 발췌 첫머리에 파일명이 남아 있음")
+    # display_lines 가 뒤섞인 줄을 이미 뺐지만, 규칙이 놓친 줄이 있으면 공개하지 않고 돌려준다 (2026-12-23)
+    if any(scrambled_line(line) for line in lines):
+        problems.append("공고문 발췌에 글자 순서가 뒤섞인 줄(괄호·숫자)이 있음")
     return problems
 
 

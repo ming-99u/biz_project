@@ -946,6 +946,37 @@ def _pick_monthly_schedule(lines: list[str], evidence: list[str], program: dict[
     return None
 
 
+# 접수기간 줄에 시작일만 적힌 공고 — 문서의 더 넓은 공모기간 시작일로 채운다 (2026-12-23 128322)
+_RECEIPT_PERIOD_LABEL = re.compile(r"(?:접수|신청)\s*기간")
+_ANNOUNCE_PERIOD_LABEL = re.compile(r"(?:공모|모집|사업\s*공고)\s*기간")
+
+
+def _wider_announcement_start(text: str, start: str, end: str) -> str | None:
+    """접수기간 줄에 시작일만 있고 공모기간 줄이 더 넓게 있으면 그 시작일 — 없으면 None.
+
+    2026-12-23 128322 인천 예비마을기업: 기업마당 신청기간 칸이 `2026.12.21 ~ 2026.12.23` 인데,
+    공고문은 `◯ 공모기간 : 2026. 12. 9.(수) ~ 2026. 12. 23.(수) [14일]` 이고
+    `◯ 접수기간 : 2026. 12. 21.(월)` 은 시작일만 적었다. 끝이 같은 end 이고 시작이 더 이른
+    공모기간 줄이 있으면 그 시작을 카드 기간의 시작으로 쓴다.
+    """
+    try:
+        want_start, want_end = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+    except ValueError:
+        return None
+    single_start = False
+    wider: str | None = None
+    for line in str(text or "").splitlines():
+        if _RECEIPT_PERIOD_LABEL.search(line):
+            tokens = _date_tokens(line)
+            if len(tokens) == 1 and tokens[0][2] == want_start:
+                single_start = True
+        if _ANNOUNCE_PERIOD_LABEL.search(line):
+            tokens = _date_tokens(line)
+            if len(tokens) >= 2 and tokens[-1][2] == want_end and tokens[0][2] < want_start:
+                wider = tokens[0][2].isoformat()
+    return wider if single_start else None
+
+
 def normalize_period(guide: dict[str, Any], *, text: str = "") -> dict[str, Any]:
     """신청기간 표기를 바로잡는다 — 같은 날 하나(소진 시까지) · 회차 합산 기간 · 마감 시각.
 
@@ -973,6 +1004,13 @@ def normalize_period(guide: dict[str, Any], *, text: str = "") -> dict[str, Any]
         return guide
 
     notes: list[str] = []
+    # ④ 접수기간 줄이 시작일만 적어 카드가 좁아진 공고 — 문서의 더 넓은 공모기간 시작일 (2026-12-23 128322)
+    if start and end and start < end:
+        wider = _wider_announcement_start(text or "", start, end)
+        if wider:
+            guide["apply_start"] = wider
+            start = wider
+            notes.append(f"공모기간 시작일 {wider} 반영")
     # ② 회차 합산 기간 — 120일 초과 & 본문에 회차별 일정표
     if start and end:
         try:

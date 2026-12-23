@@ -514,6 +514,8 @@ export function excerpt(program: Program, limit = 3): string[] {
     .filter((line) => !looksLikeTableJunk(line))
     // 공고문 머리말·깨진 글자 — `제 목 … 「 」`, `기원합니다1. .`, `구 인ß¶ 테리어` (2026-12-10 128274)
     .filter((line) => !isNoticeNoise(line))
+    // PDF 글자 순서가 뒤섞인 줄 — `…모집공고2027`, `바우처( ( ) )`, `차( 1 )`, `소 중견 기업이 …` (2026-12-23 128485·128484)
+    .filter((line) => !looksScrambled(line))
     // 제목과 같은 줄·제목으로 시작하는 머리말은 본문이 아니다
     .filter((line) => {
       const compact = line.replace(/\s+/g, "");
@@ -551,6 +553,28 @@ function looksLikeTableJunk(line: string): boolean {
     const top = Math.max(...counts.values());
     if (top >= 3 && top / words.length >= 0.3) return true;
   }
+  return false;
+}
+
+/**
+ * PDF 글자 순서가 뒤섞여 나온 줄인가 — 2026-12-23 라이브 128485·128484.
+ *
+ * pypdf 가 칸·상자를 읽는 순서를 놓치면 숫자·괄호가 엉뚱한 자리로 간다. 그 줄을 발췌로 보여 주면
+ * 읽는 사람은 공고 전체를 의심하고 AI 는 깨진 문장을 그대로 인용한다. pipeline quality.py 의
+ * `scrambled_line` 과 같은 규칙이다.
+ */
+function looksScrambled(line: string): boolean {
+  const text = line.trim();
+  if (!text) return false;
+  // 해(2027)가 낱말 끝에 붙음 — `년도 수출지원기반활용사업 참여기업 모집공고2027`
+  if (/[가-힣]\d{4}\s*$/.test(text)) return true;
+  // 빈 괄호·안쪽이 공백으로 뜬 괄호·겹친 괄호 — `( )` · `( 1 )` · `( ( ) )`
+  if (/\(\s*\)|\(\s+\S{1,4}\s+\)|\(\s*\(/.test(text)) return true;
+  // 공고 번호가 뒤집힘 — `공고 제 호2026-757`
+  if (/제\s*호\s*\d/.test(text)) return true;
+  // 낱말 중간에서 잘린 한 글자로 시작 — `소 중견 기업이 …` (원문 `중 / 소 중견 기업이 …`)
+  const first = text.match(/^([가-힣])\s+\S/);
+  if (first && !"이 그 각 매 본 위 동 제 현 구 신 총 약 단 즉 및 또 한 두 세".split(" ").includes(first[1])) return true;
   return false;
 }
 
