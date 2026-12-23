@@ -81,6 +81,22 @@ function clause(value: string): string {
 }
 
 /**
+ * 뒤에 다른 문장이 이어 붙을 자리 — 괄호로 끝난 설명에 마침표를 채운다 (2026-12-23 128485).
+ *
+ * `clause()` 는 "…(선착순)" 처럼 괄호로 끝나면 그대로 두는데, 그 값 뒤에 " 신청 기간은 …" 이 바로 붙으면
+ * "최대 2억원(첨단제조·기후에너지 확장단계) 신청 기간은" 처럼 두 문장이 이어져 버린다. 안쪽이 서술어로
+ * 끝난 괄호(`…(세부 자금마다 조건이 달라요)`)는 문장이므로 그대로 두고, 명사 괄호에만 "입니다." 를 붙인다.
+ */
+function sentenceBefore(value: string): string {
+  const t = value.trim();
+  if (!/\)$/.test(t)) return t;
+  const open = t.lastIndexOf("(");
+  const inner = open >= 0 ? t.slice(open + 1, -1).trim() : "";
+  if (/[.!?]$/.test(inner) || /(다|요|음|함|까)$/.test(inner)) return t;
+  return `${t}입니다.`;
+}
+
+/**
  * 기간 문구를 우리 말로 — `2026-11-19 ~ 2026-12-21` → `2026년 11월 19일부터 12월 21일까지`.
  * 값은 그대로 두고 **표기만** 바꾼다(문장 안에 ISO 날짜가 그대로 들어가면 기계가 쓴 글처럼 읽힌다).
  */
@@ -140,7 +156,7 @@ export function programFaq(input: FaqInput): FaqItem[] {
   const periodUsable = Boolean(period) && !/^(?:기간|공고)\s*확인$/.test(period);
   const isAmount = /\d[\d,]*(?:\.\d+)?\s*(?:억원|억|천만원|천만|백만원|백만|만원|만|원)/.test(amount);
   if (amount && periodUsable) {
-    const amountLine = isAmount ? `지원 금액은 ${clause(amount)}` : `지원 내용은 ${clause(amount)}`;
+    const amountLine = sentenceBefore(isAmount ? `지원 금액은 ${clause(amount)}` : `지원 내용은 ${clause(amount)}`);
     items.push({
       q: isAmount ? "지원 금액은 얼마이고 언제까지 신청할 수 있나요?" : "무엇을 언제까지 지원하나요?",
       a: `${amountLine} 신청 기간은 ${clause(koreanPeriod(period))}`,

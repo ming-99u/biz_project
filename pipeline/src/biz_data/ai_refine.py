@@ -793,6 +793,37 @@ _CLOSED_GUIDE_FIELDS = ("exclusions", "documents", "targets", "pitfalls", "attac
 
 
 
+def drop_guide_heavy(row: dict[str, Any]) -> bool:
+    """guide 안에서 상세가 DB 로 직접 읽는 무거운 칸을 덜어 낸다 — guide_text 보다 먼저, 예산과 무관하게 (2026-12-20/23).
+
+    sections·forms·quality·evidence 를 덜면 실데이터 활성 166행에서 약 326KB 가 버는 반면,
+    guide_text(해설 본문)는 약 400KB 다. 이 순서로 덜면 활성 글 전체(그리고 마감 글까지)의
+    guide_text 가 보존된다. forms 는 서식이 있었다는 사실만 hasForms: true 로 남긴다.
+
+    2026-12-23: 예산 초과 때만 이 단계를 쓰다 보니, 12-23 스냅샷(여유 1,557B, 수집 단계에선 5B)에서는
+    활성 166행에 이 네 칸이 그대로 남아 있었다 — 내일 신규가 들어오는 순간 활성 글의 해설 내부 칸부터
+    조용히 덜릴 상태였다. 웹은 상세를 DB(guide)에서 먼저 읽고 스냅샷은 폴백이므로, 마감 글
+    부가 칸(CLOSED_GUIDE_FIELDS)처럼 예산과 무관하게 전 행에 미리 적용한다.
+    """
+    guide = row.get("guide")
+    if not isinstance(guide, dict):
+        return False
+    new = dict(guide)
+    changed = False
+    if "forms" in new:
+        forms = new.pop("forms")
+        if forms:
+            new["hasForms"] = True
+        changed = True
+    for key in _GUIDE_HEAVY_FIELDS:
+        if key in new:
+            new.pop(key, None)
+            changed = True
+    if changed:
+        row["guide"] = new
+    return changed
+
+
 def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_BYTES) -> tuple[list[dict[str, Any]], str]:
     """스냅샷을 파일 상한 안으로 줄인다 → (행 목록, 무엇을 덜었는지).
 
@@ -817,6 +848,8 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     최상위 중복 칸(값이 달라도)을 먼저 던다 — 실데이터 389행에서 약 368KB 여유(새 행 50건가량).
     2026-12-22: 상한과 무관하게 마감 글의 guide 부가 칸(exclusions·documents·targets·pitfalls·attachment_summary)을
     먼저 던다 — 마감 글의 해설 본문·활성 글의 해설 내부 칸을 지키고 스냅샷 여유를 만든다. `refined_at` 은 남긴다.
+    2026-12-23: 해설 내부 칸(sections·forms→hasForms·quality·evidence)도 상한과 무관하게 전 행에 먼저 던다 —
+    활성 166행에서 약 326KB 여유(12-23 스냅샷 여유 1,557B·수집 단계 5B 해소).
     """
 
     def size_of(row: dict[str, Any]) -> int:
@@ -881,23 +914,29 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     unused_rows = 0
     dup_rows = 0
     closed_rows = 0
+    heavy_rows = 0
     for index, row in enumerate(current):
         before = sizes[index]
         removed_unused = drop_unused_guide_fields(row)
         removed_dup = drop_duplicate_extras(row)
         removed_closed = drop_closed_guide_fields(row)
-        if removed_unused or removed_dup or removed_closed:
+        # 2026-12-23: 해설 내부 칸(sections·forms·quality·evidence)도 예산과 무관하게 전 행에 먼저 덜는다
+        removed_heavy = drop_guide_heavy(row)
+        if removed_unused or removed_dup or removed_closed or removed_heavy:
             sizes[index] = size_of(row)
             total -= before - sizes[index]
             unused_rows += 1 if removed_unused else 0
             dup_rows += 1 if removed_dup else 0
             closed_rows += 1 if removed_closed else 0
+            heavy_rows += 1 if removed_heavy else 0
     if dup_rows:
         steps.append(f"중복 부가 칸 {dup_rows}건 뺌")
     if unused_rows:
         steps.append(f"guide 미사용 칸 {unused_rows}건 뺌")
     if closed_rows:
         steps.append(f"마감 글 해설 부가 칸 {closed_rows}건 뺌")
+    if heavy_rows:
+        steps.append(f"해설 내부 칸 {heavy_rows}건 뺌")
     if total <= budget:
         return current, "·".join(steps) or "그대로"
 
@@ -914,31 +953,6 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
 
     order = sorted(range(len(current)), key=lambda index: _trim_priority(current[index]))
     closed = {index for index in order if _trim_priority(current[index])[0] == 0}
-
-    def drop_guide_heavy(row: dict[str, Any]) -> bool:
-        """guide 안에서 상세가 DB 로 직접 읽는 무거운 칸을 덜어 낸다 — guide_text 보다 먼저 (2026-12-20).
-
-        sections(479KB)·forms(141KB)·quality(39KB)·evidence(28KB)를 덜면 약 686KB 가 버는 반면,
-        guide_text(해설 본문)는 약 400KB 다. 이 순서로 덜면 활성 글 전체(그리고 마감 글까지)의
-        guide_text 가 보존된다. forms 는 서식이 있었다는 사실만 hasForms: true 로 남긴다.
-        """
-        guide = row.get("guide")
-        if not isinstance(guide, dict):
-            return False
-        new = dict(guide)
-        changed = False
-        if "forms" in new:
-            forms = new.pop("forms")
-            if forms:
-                new["hasForms"] = True
-            changed = True
-        for key in _GUIDE_HEAVY_FIELDS:
-            if key in new:
-                new.pop(key, None)
-                changed = True
-        if changed:
-            row["guide"] = new
-        return changed
 
     def drop_guide_text(row: dict[str, Any]) -> bool:
         guide = row.get("guide")
@@ -961,10 +975,9 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
                 changed = True
         return changed
 
-    # 단계 순서 — 해설 내부 무거운 칸(상세가 DB 에서 읽는다) → 마감 글의 해설 본문 → 마감 글의 카드 밖 칸
-    # → 나머지 글의 해설 본문 → 해설 전체. 중복 부가 칸·guide 미사용 칸은 위에서 이미 상한과 무관하게 덜었다.
+    # 단계 순서 — 마감 글의 해설 본문 → 마감 글의 카드 밖 칸 → 나머지 글의 해설 본문 → 해설 전체.
+    # 중복 부가 칸·guide 미사용 칸·해설 내부 칸(상세가 DB 에서 읽는다)은 위에서 이미 상한과 무관하게 덜었다.
     stages: list[tuple[str, set[int] | None, object]] = [
-        ("해설 내부 칸", None, drop_guide_heavy),
         ("마감 글 해설 본문", closed, drop_guide_text),
         ("마감 글 부가 칸", closed, drop_extras),
         ("해설 본문", None, drop_guide_text),
