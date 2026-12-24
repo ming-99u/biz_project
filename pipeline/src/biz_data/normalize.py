@@ -71,13 +71,28 @@ _BOILERPLATE_TAIL = re.compile(
 )
 
 
+# 기업마당 API 원문 오타 — 그대로 두면 상세 신청 방법·FAQ 에 나간다(2026-12-24 128493: `apply_method`
+# "온라인 접수(중소기업기수개발사업 종합관리시스템)" — 실제 중소기업기술개발사업).
+_KNOWN_SOURCE_TYPOS = (
+    (re.compile(r"중소기업\s*기수\s*개발\s*사업"), "중소기업기술개발사업"),
+)
+
+
+def fix_source_typos(value: str) -> str:
+    """원문 API 의 알려진 오타만 고친다 — 없는 말을 만들지 않고 정확한 고유명사로 바꾼다."""
+    out = value
+    for pattern, replacement in _KNOWN_SOURCE_TYPOS:
+        out = pattern.sub(replacement, out)
+    return out
+
+
 def tidy_notice(value: object) -> str:
     """공고문 요약에서 원문 기호와 상투 문구를 걷어 낸다 — 줄바꿈은 그대로 둔다.
 
     반환값이 빈 문자열이 되는 경우(전부 상투 문구)에는 기호만 뗀 원문을 돌려준다 —
     요약 칸이 비어 화면에서 사라지는 것보다 낫다.
     """
-    text = str(value or "")
+    text = fix_source_typos(str(value or ""))
     if not text.strip():
         return ""
     text = _DOT_VARIANTS.sub("·", text.replace("\u00a0", " "))

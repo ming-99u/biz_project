@@ -47,6 +47,19 @@ export function collapseRepeats(value: string | null | undefined): string {
   return text;
 }
 
+/**
+ * 원문 API·공고문의 알려진 오타 — 그대로 두면 상세 신청 방법·FAQ 에 나간다(2026-12-24 128493).
+ * 기업마당 API `apply_method` 가 "중소기업기수개발사업 종합관리시스템"으로 오는데 실제는 기술개발사업이다.
+ * 파이프라인 normalize.fix_source_typos 와 같은 규칙을 둔다.
+ */
+const KNOWN_SOURCE_TYPOS: [RegExp, string][] = [[/중소기업\s*기수\s*개발\s*사업/g, "중소기업기술개발사업"]];
+
+export function fixSourceTypos(value: string | null | undefined): string {
+  let out = String(value ?? "");
+  for (const [pattern, replacement] of KNOWN_SOURCE_TYPOS) out = out.replace(pattern, replacement);
+  return out;
+}
+
 /** 문장 안에 섞여 든 첨부 파일 이름 — `[[공고문 및 서식]2026년 … 계획.hwpx]` 를 지운다(2026-12-07) */
 const INLINE_FILE = /\[{1,2}[^[\]]{0,80}(?:\][^[\]]{0,80})?\.(?:hwpx|hml|hwp|pdf|docx|xlsx|pptx|zip|alz|7z|rar)(?=[\]\s]|$)\]{0,2}/gi;
 

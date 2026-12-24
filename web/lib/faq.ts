@@ -57,6 +57,8 @@ function text(value: unknown, max: number): string {
     .replace(/\s+/g, " ")
     // 원문 칸에서 "방문 접수 접수처 : …" 처럼 겹쳐 온 낱말은 하나로 (2026-12-14)
     .replace(/접수\s*접수처/g, "접수처")
+    // 기업마당 API 원문 오타 — FAQ 신청 방법에 그대로 나가지 않게 (2026-12-24 128493)
+    .replace(/중소기업\s*기수\s*개발\s*사업/g, "중소기업기술개발사업")
     .trim();
   if (!raw) return "";
   return raw.length > max ? `${raw.slice(0, max - 1).trimEnd()}…` : raw;

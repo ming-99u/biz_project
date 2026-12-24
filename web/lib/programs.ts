@@ -9,7 +9,7 @@
 import { cache } from "react";
 import seed from "@/data/programs.json";
 import { DEFAULT_SORT, isOffTopic, sortPrograms, todayKst } from "./program-filter";
-import { cleanNoticeText, cleanGuideList } from "./text";
+import { cleanNoticeText, cleanGuideList, fixSourceTypos } from "./text";
 import { PUBLIC_REVALIDATE } from "./supabase";
 
 export interface ProgramGuideSection {
@@ -325,6 +325,8 @@ function cleanProgramText(program: Program): Program {
     attachments: Array.isArray(program.attachments) ? program.attachments : [],
     summary: cleanNoticeText(program.summary),
     target: cleanNoticeText(program.target),
+    // 원문 API 오타(128493 '중소기업기수개발사업' → '중소기업기술개발사업') — 상세 신청 방법·FAQ 에 같이 쓴다
+    apply_method: fixSourceTypos(program.apply_method),
     limit_text: program.limit_text ? cleanNoticeText(program.limit_text) : program.limit_text,
     attachment_summary: program.attachment_summary ? cleanNoticeText(program.attachment_summary) : program.attachment_summary,
     // 해설 리스트도 공고문 표의 머리 기호·빠진 번호를 다듬어 보여 준다(2026-12-05)
@@ -474,7 +476,7 @@ export function partialExtraction(program: Pick<Program, "attachment_text" | "at
       (m) =>
         m &&
         Array.isArray(m.warnings) &&
-        m.warnings.some((w) => /글자가 깨|토막|깨져/.test(String(w ?? "")))
+        m.warnings.some((w) => /글자가 깨|토막|깨져|부분 추출|배포용|암호화/.test(String(w ?? "")))
     )
   ) {
     return true;
@@ -484,6 +486,8 @@ export function partialExtraction(program: Pick<Program, "attachment_text" | "at
 
 /** 기호만 있는 줄(`❍`)·8자 이하 짧은 줄이 많은지 — pipeline attachments.looks_fragmented 와 같은 규칙 */
 const BULLET_ONLY = /^\s*(?:[❍○●◎◇◆□■△▲▽▼※★☆▶▷◀◁•·‣◦]|[「」『』\[\]()]+)\s*$/;
+/** 기호만 있는 줄 비율 기준 — pipeline attachments.FRAGMENT_BULLET_RATIO 와 같은 값 (2026-12-24: 0.04 → 0.06) */
+const FRAGMENT_BULLET_RATIO = 0.06;
 
 export function looksFragmentedText(text: string): boolean {
   const lines = String(text ?? "")
@@ -493,7 +497,26 @@ export function looksFragmentedText(text: string): boolean {
   if (lines.length < 20) return false;
   const short = lines.filter((line) => line.length <= 8).length;
   const bullets = lines.filter((line) => BULLET_ONLY.test(line)).length;
-  return (bullets >= 5 && bullets / lines.length >= 0.04) || (short / lines.length >= 0.45 && bullets >= 3);
+  return (bullets >= 5 && bullets / lines.length >= FRAGMENT_BULLET_RATIO) || (short / lines.length >= 0.45 && bullets >= 3);
+}
+
+/**
+ * 이어지는 줄 — 앞 줄이 문장 중간에서 끊기고 이 낱말로 시작하면 같은 문장이다 (2026-12-24 128388).
+ * PDF 가 "…단계별·기술별 육성을" / "위한 맞춤형 기업지원서비스를 …" 처럼 줄을 나눠 놓으면
+ * 발췌 첫 줄이 "위한 맞춤형…" 처럼 문장 중간부터 시작한다.
+ */
+const CONTINUES_PREVIOUS = /^(?:위한|위해|통해|통한|및|등|등의|으로|에서|에는|또는|하고|하며|하여)(?:\s|$)/;
+
+function joinWrappedLines(text: string): string[] {
+  const merged: string[] = [];
+  for (const line of text.split(/\n+/).map((part) => part.trim()).filter(Boolean)) {
+    if (merged.length && CONTINUES_PREVIOUS.test(line)) {
+      merged[merged.length - 1] = `${merged[merged.length - 1]} ${line}`.replace(/\s+/g, " ");
+    } else {
+      merged.push(line);
+    }
+  }
+  return merged;
 }
 
 /** 첨부에서 뽑은 발췌 — 문단 단위로 잘라 화면에 보여 준다 */
@@ -501,9 +524,7 @@ export function excerpt(program: Program, limit = 3): string[] {
   const text = (program.attachment_text || "").trim();
   if (!text) return [];
   const title = (program.name || "").replace(/\s+/g, "").slice(0, 40);
-  const lines = text
-    .split(/\n+/)
-    .map((line) => line.trim())
+  const lines = joinWrappedLines(text)
     // 파일명 머리 — `[공고문.hwp]`, `[[지방특화] 2026년 ....pdf]` 처럼 대괄호가 두 겹인 것까지 뺀다
     .filter((line) => !FILE_HEAD.test(line))
     // 표 행 조각·가로줄만 있는 줄은 문장이 아니라 표다 — 문장처럼 보이지 않게 뺀다
@@ -594,7 +615,10 @@ function isNoticeNoise(line: string): boolean {
   // 빈 인용부호만 남은 줄 — `「 」`
   if (/^[\s「」『』\[\]()<>·ㆍ,.\-ー~]*$/.test(text)) return true;
   // 한글 인코딩이 깨진 조각 — 라틴 보충문자(ß ¶ Ã Â)가 한글 문장에 섞인 줄
-  if (/[\u00A0-\u00FF]/.test(text) && /[가-힣]/.test(text)) return true;
+  // 2026-12-24: `\u00A0-\u00FF` 전체를 보면 가운뎃점 `·`(U+00B7)·`×`·`°` 같은 정상 문장부호까지 잡아
+  // 128388 첫 줄("ㅇ 전북특별자치도 내 첨단바이오기업의 단계별·기술별 육성을")을 지웠다.
+  // 깨진 글자로 보이는 라틴 문자(À-Ö·Ø-ö·ø-ÿ)와 ¶ 만 본다.
+  if (/[\u00B6\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF]/.test(text) && /[가-힣]/.test(text)) return true;
   if (/[\uFFFD]/.test(text)) return true;
   return false;
 }

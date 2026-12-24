@@ -132,19 +132,32 @@ def looks_garbled(text: str) -> bool:
 _BULLET_ONLY = re.compile(r"^\s*(?:[❍○●◎◇◆□■△▲▽▼※★☆▶▷◀◁•·‣◦]|[「」『』\[\]()]+)\s*$")
 
 
+# 토막 줄 판정의 기호만 있는 줄 비율 기준 — 2026-12-24: 0.04 → 0.06.
+# 128414 는 HWPX 표 칸의 `□`/`○` 머리표가 줄 단위로 떨어져 9/175줄(5.1%)이었는데 정상 공고문이었다(발췌 12줄 모두 정상 문장).
+# 128438 PDF 는 14/160줄(8.75%)로 여전히 걸린다.
+FRAGMENT_BULLET_RATIO = 0.06
+
+
 def looks_fragmented(text: str) -> bool:
     """글자는 읽히지만 줄이 토막나 문장이 이어지지 않는가 — 128438 인천 피지컬 AI PDF (2026-12-20).
 
     글꼴 인코딩 깨짐(garble_ratio)과 다른 결함이다: 한글은 멀쩡한데 기호·단어 조각이 줄 단위로
     흩어져 `❍`만 있는 줄이 14개(160줄 중 9%), 8자 이하 짧은 줄이 절반이었다. 정상 첨부(HWPX·PDF)는
     `❍`만 있는 줄이 0~1.4% 라 그 사이를 가른다.
+
+    2026-12-24: 128414 HWPX 처럼 정상 공고문도 표 칸 머리표(□·○)가 줄로 떨어지면 4~5%가 나온다 —
+    기준을 6%로 올린다(128438 8.75% 유지 · 128414 5.1% 해제).
     """
     lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
     if len(lines) < 20:
         return False
     short = sum(1 for line in lines if len(line) <= 8)
     bullets = sum(1 for line in lines if _BULLET_ONLY.match(line))
-    return (bullets >= 5 and bullets / len(lines) >= 0.04) or (short / len(lines) >= 0.45 and bullets >= 3)
+    return (bullets >= 5 and bullets / len(lines) >= FRAGMENT_BULLET_RATIO) or (short / len(lines) >= 0.45 and bullets >= 3)
+
+
+# 일부만 읽은 추출을 알려 주는 경고 문구 — 화면 partialExtraction·배지와 같은 낱말을 본다 (2026-12-24)
+_PARTIAL_WARNING = re.compile(r"부분 추출|배포용|암호화|암호가 걸린")
 
 
 def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS) -> Extraction:
@@ -170,6 +183,9 @@ def extract_text(filename: str, data: bytes, *, max_chars: int = MAX_TEXT_CHARS)
     elif result.text.strip() and looks_fragmented(result.text):
         result.partial = True
         result.warnings.append("공고문 일부가 토막나 뽑혔습니다 — 원문에서 확인해 주세요.")
+    elif any(_PARTIAL_WARNING.search(str(warning)) for warning in result.warnings):
+        # 배포용(보안) HWP·암호화·부분 추출처럼 일부만 읽은 경고는 화면 '일부 내용만 확인됨' 배지로 이어진다 (2026-12-24)
+        result.partial = True
     if len(result.text) > max_chars:
         result.text = result.text[:max_chars].rstrip() + "…"
         result.truncated = True
@@ -551,7 +567,8 @@ def _extract_hwp_fragments(data: bytes) -> Extraction:
     warnings = ["HWP 본문을 레코드 단위로 읽지 못해 글자 조각만 긁었습니다(부분 추출)."]
     if not joined.strip():
         warnings.append("HWP 에서 텍스트를 찾지 못했습니다.")
-    return Extraction(text=joined.strip(), method="builtin-hwp", warnings=warnings)
+    # 2026-12-24: 글자 조각만 긁은 추출은 부분이다 — 배지 표시용 partial 을 반드시 세운다(128490).
+    return Extraction(text=joined.strip(), method="builtin-hwp", warnings=warnings, partial=True)
 
 
 # ── 공통 정리 ────────────────────────────────────────────────
