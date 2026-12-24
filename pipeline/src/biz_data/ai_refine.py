@@ -375,8 +375,12 @@ def scale_amount_values(text: str) -> set[str]:
         line_start = text.rfind("\n", 0, found.start()) + 1
         line_end = text.find("\n", found.end())
         line = text[line_start : line_end if line_end != -1 else len(text)]
-        kind = refine.amount_label_kind(line, found.start() - line_start, found.end() - line_start)
         key = _figure_key(found)
+        # 2026-12-24: “%”는 금액 규모가 아니라 비율이다 — `총사업비의 80% 이내`·`민간부담금 10% 이상` 같은
+        # 정상 조건을 "지원 한도로 쓸 수 없는 숫자"로 막지 않는다(128388).
+        if key.endswith("%"):
+            continue
+        kind = refine.amount_label_kind(line, found.start() - line_start, found.end() - line_start)
         if kind == "scale":
             scale.add(key)
         elif kind in ("receive", "example"):
@@ -444,7 +448,8 @@ def build_guide(
     limit_claimed = figures(str(written.get("limit_text") or ""))
     # 받는 돈(업체당·개소당·1인당·한도)으로 적힌 금액만 한도로 인정한다. 예시 표의 숫자도 규모가 아니다(2026-12-15).
     total_scale = scale_amount_values(text)
-    off_limit = [shown_text for key, shown_text in limit_claimed.items() if key in total_scale]
+    # 비율(`80%`)은 금액 규모가 아니다 — 한도 문구에 `총사업비의 80% 이내` 같은 조건을 쓰지 못하게 막지 않는다(2026-12-24)
+    off_limit = [shown_text for key, shown_text in limit_claimed.items() if key in total_scale and not key.endswith("%")]
     if off_limit:
         return {}, [
             f"지원 한도로 쓸 수 없는 숫자: {', '.join(off_limit[:3])} — 원문에서 총사업비·전체 사업 규모로 보입니다. "
