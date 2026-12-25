@@ -368,6 +368,19 @@ export function guideOf(program: Program): ProgramGuide | null {
 }
 
 /**
+ * 소상공인은 이 공고에서 빠진다 — 상세 '지원 제외 대상' 아래에 소진공 소상공인 정책자금 안내를 붙인다 (2026-12-25, 128512).
+ *
+ * 중진공(중소벤처기업진흥공단) 중소기업 정책자금은 소상공인을 원칙적으로 제외한다 — 소진공(소상공인시장진흥공단)
+ * 소상공인 정책자금과는 운영 기관·대상이 다르다. 제외·함정 문구가 "소상공인 … 제외"를 말할 때만 참이다.
+ */
+const SME_EXCLUDED = /소상공인[^.\n]{0,30}?(?:제외|빠(?:진|집|져|지)|지원\s*대상\s*아님)|(?:제외|빠(?:진|집|져|지))[^.\n]{0,20}?소상공인/;
+
+export function excludesSmallBusiness(guide: ProgramGuide | null | undefined): boolean {
+  const texts = [...(guide?.exclusions ?? []), ...(guide?.pitfalls ?? [])];
+  return texts.some((line) => SME_EXCLUDED.test(String(line ?? "")));
+}
+
+/**
  * 해설의 웹 후기를 화면에 쓸 모양으로 거른다 — 규격(규칙 7항)을 벗어난 후기는 화면에 내보내지 않는다.
  *
  * 서버(API)가 이미 거른 값을 주지만, 스냅샷(programs.json)처럼 사람이 고친 값도 화면으로 들어오므로
@@ -523,8 +536,10 @@ function joinWrappedLines(text: string): string[] {
 export function excerpt(program: Program, limit = 3): string[] {
   const text = (program.attachment_text || "").trim();
   if (!text) return [];
+  // 2026-12-25: PDF 글자 순서가 문서 전체에 퍼져 뒤섞인 글(128504)은 걸러 낸 나머지 줄도 읽을 수 없다 — 발췌를 보여 주지 않는다
+  if (looksScrambledDocument(text)) return [];
   const title = (program.name || "").replace(/\s+/g, "").slice(0, 40);
-  const lines = joinWrappedLines(text)
+  const lines = dropTocLines(joinWrappedLines(text))
     // 파일명 머리 — `[공고문.hwp]`, `[[지방특화] 2026년 ....pdf]` 처럼 대괄호가 두 겹인 것까지 뺀다
     .filter((line) => !FILE_HEAD.test(line))
     // 표 행 조각·가로줄만 있는 줄은 문장이 아니라 표다 — 문장처럼 보이지 않게 뺀다
@@ -536,6 +551,7 @@ export function excerpt(program: Program, limit = 3): string[] {
     // 공고문 머리말·깨진 글자 — `제 목 … 「 」`, `기원합니다1. .`, `구 인ß¶ 테리어` (2026-12-10 128274)
     .filter((line) => !isNoticeNoise(line))
     // PDF 글자 순서가 뒤섞인 줄 — `…모집공고2027`, `바우처( ( ) )`, `차( 1 )`, `소 중견 기업이 …` (2026-12-23 128485·128484)
+    // · `상담회2026 · K-`, `(KBIZ)❍`, `중소기업2「 」`, `제 조에 따른` (2026-12-25 128504)
     .filter((line) => !looksScrambled(line))
     // 제목과 같은 줄·제목으로 시작하는 머리말은 본문이 아니다
     .filter((line) => {
@@ -544,6 +560,41 @@ export function excerpt(program: Program, limit = 3): string[] {
       return !(compact === title || (compact.startsWith(title) && compact.length <= title.length + 12));
     });
   return lines.slice(0, limit);
+}
+
+/**
+ * 목차 한 줄을 걷어 낸다 — 2026-12-25 128470.
+ *
+ * hwp 목차가 `< 목 차 > 1. 사업개요 1-1. 사업목적 … 10. 문의처 [별첨1] …` 처럼 점선 없이 한 줄로 풀렸다.
+ * pipeline quality.display_lines 의 toc_line 과 같은 규칙이다.
+ */
+const TOC_TITLE_ONLY = /^[<[\]()\s]*목\s*차[<[\]()\s]*$/;
+const TOC_NUMBERED = /\d{1,2}(?:-\d{1,2})?\.\s/g;
+const TOC_ENTRY = /^\d{1,2}(?:-\d{1,2})?\.\s/;
+
+function isTocLine(line: string): boolean {
+  const text = line.trim();
+  if (!text) return false;
+  if (/<\s*목\s*차\s*>/.test(text) || TOC_TITLE_ONLY.test(text)) return true;
+  return (text.match(TOC_NUMBERED) ?? []).length >= 4;
+}
+
+function dropTocLines(lines: string[]): string[] {
+  const out: string[] = [];
+  let skipNext = false;
+  for (const line of lines) {
+    if (skipNext) {
+      skipNext = false;
+      if (TOC_ENTRY.test(line) || isTocLine(line) || line.length <= 30) continue;
+    }
+    if (TOC_TITLE_ONLY.test(line.trim())) {
+      skipNext = true;
+      continue;
+    }
+    if (isTocLine(line)) continue;
+    out.push(line);
+  }
+  return out;
 }
 
 /**
@@ -593,10 +644,29 @@ function looksScrambled(line: string): boolean {
   if (/\(\s*\)|\(\s+\S{1,4}\s+\)|\(\s*\(/.test(text)) return true;
   // 공고 번호가 뒤집힘 — `공고 제 호2026-757`
   if (/제\s*호\s*\d/.test(text)) return true;
+  // 2026-12-25 128504 — 번호 빠진 `제 조`, 빈 인용 `「 」`, 숫자가 낱말 안에 낀 `중소기업2「`, 끝 불릿 `(KBIZ)❍`, `상담회2026 · K-`
+  if (/제\s+조\s/.test(text)) return true;
+  if (/[「『]\s*[」』]/.test(text)) return true;
+  if (/[가-힣]\d+[「(]/.test(text)) return true;
+  if (/[)\]]\s*[❍○]\s*$/.test(text)) return true;
+  if (/[가-힣]\d{4}\s*[·ㆍ]\s*[A-Za-z]-?(?:\s|$)/.test(text)) return true;
+  // ❍ 불릿이 줄 앞이 아닌 중간에 — `지원대상 ❍ : …` · `모집규모 ❍ : …`
+  if (/^\S.*❍/.test(text)) return true;
   // 낱말 중간에서 잘린 한 글자로 시작 — `소 중견 기업이 …` (원문 `중 / 소 중견 기업이 …`)
   const first = text.match(/^([가-힣])\s+\S/);
   if (first && !"이 그 각 매 본 위 동 제 현 구 신 총 약 단 즉 및 또 한 두 세".split(" ").includes(first[1])) return true;
   return false;
+}
+
+/** PDF 글자 순서 뒤섞임이 문서 전체에 퍼졌는가 — 2026-12-25 128504 (105줄 중 38줄이 뒤섞임) */
+const SCRAMBLED_SHARE = 0.15;
+const SCRAMBLED_MIN_LINES = 8;
+
+export function looksScrambledDocument(text: string): boolean {
+  const lines = String(text ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length < SCRAMBLED_MIN_LINES) return false;
+  const scrambled = lines.filter(looksScrambled).length;
+  return scrambled >= SCRAMBLED_MIN_LINES && scrambled / lines.length >= SCRAMBLED_SHARE;
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   todayKst,
   updatedOn,
   kstDate,
+  excludesSmallBusiness,
 } from "@/lib/programs";
 import { formsOf, downloadPath, attachmentLabel } from "@/lib/forms";
 import { isExtendedNotice, isStaleFirstCome, STALE_FIRSTCOME_LABEL } from "@/lib/program-filter";
@@ -693,6 +694,19 @@ export default async function ProgramDetailPage({ params }: PageProps) {
                 ))}
               </ul>
             </section>
+          ) : null}
+
+          {/* 소상공인이 제외 대상인 공고(중진공 중소기업 정책자금 등) — 소진공 소상공인 정책자금으로 안내 (2026-12-25, 128512) */}
+          {excludesSmallBusiness(guide) ? (
+            <p className="mt-3 rounded-[12px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2.5 text-[13px] leading-relaxed text-[var(--text-muted)]">
+              소상공인은 이 공고 대상에서 원칙적으로 빠져요
+              {String(program.agency ?? "").includes("중소벤처기업진흥공단")
+                ? " — 이 공고는 중소벤처기업진흥공단(중진공)의 중소기업 정책자금으로, 소상공인시장진흥공단(소진공) 소상공인 정책자금과는 운영 기관·대상이 달라요"
+                : ""}
+              . 소상공인시장진흥공단(소진공) 소상공인 정책자금은{" "}
+              <Link href="/funds" className="font-semibold text-[var(--accent-dark)] hover:underline">소상공인 정책자금 금리 비교</Link>
+              에서 확인하세요.
+            </p>
           ) : null}
 
           {quotes.length >= 2 ? (

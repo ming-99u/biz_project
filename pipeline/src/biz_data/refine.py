@@ -774,13 +774,24 @@ def _first_come(program: dict[str, Any], text: str) -> bool:
     return bool(_FIRST_COME.search(haystack))
 
 
-def _apply_status(program: dict[str, Any], period: dict[str, Any], text: str) -> str:
+def _apply_status(program: dict[str, Any], period: dict[str, Any], text: str, *, today: dt.date | None = None) -> str:
     """화면 상태 — 'always'(상시 접수) · 'firstcome'(선착순·예산 소진 시까지) · 빈 값(날짜·DB 상태 그대로).
 
     날짜가 있는 공고는 건드리지 않는다(수집값 apply_end 가 있으면 화면이 D-day 로 센다).
+    2026-12-25: 시작일이 아직 오지 않았으면(미래 시작일) `always`/`firstcome` 이 아니라 빈 값 —
+    아직 접수 전인 공고를 "상시 접수"로 적으면 접수하러 가서 빈손으로 돌아온다(128512: 2027-01-04 시작 +
+    "연간 계획된 예산소진 시까지"). 화면·`publish_status` 가 `recruit_status` 로 `upcoming`(접수 예정)을 고른다.
     """
     if program.get("apply_end") or period.get("end"):
         return ""
+    start = str(program.get("apply_start") or period.get("start") or "")[:10]
+    if start:
+        day = today or (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+        try:
+            if dt.date.fromisoformat(start) > day:
+                return ""
+        except ValueError:
+            pass
     if period.get("always"):
         return "always"
     return "firstcome" if _first_come(program, text) else ""

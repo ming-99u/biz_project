@@ -294,6 +294,32 @@ _TABLE_UNIT_WORDS = ("억원", "천만원", "백만원", "만원", "천원", "�
 _TABLE_UNIT_WON = {"억원": 10**8, "천만원": 10**7, "백만원": 10**6, "만원": 10**4, "천원": 10**3, "원": 1}
 _TABLE_MONEY_LABEL = re.compile(r"금액|한도|단가|지원금|지급액|보조금|융자|대출|비용|요금|임차료|인센티브|수당")
 _CELL_NUMBER = re.compile(r"^(\d[\d,]*(?:\.\d+)?)\s*(억원|천만원|백만원|만원|천원|원)?$")
+# 2026-12-25: 128497 — PDF 표가 `|` 파이프 없이 줄 단위 숫자로만 나온다.
+#   `(금액 단위: 백만원)` 아래 `② R&D 00개 56 8 16` 처럼. 단위 선언 뒤 가까운 줄의 숫자 중
+#   개월·개수·년차·날짜 꼬리가 없는 숫자가 2개 이상이면 금액으로 읽는다.
+_UNIT_TABLE_WINDOW = 25
+_ROW_UNIT_SUFFIX = re.compile(r"\s*(?:개월|개사|개소|개|년차|년도|년|월|일|차시|차|명|회|%|시간|주|점|건|조|항|호)")
+_ROW_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_ROW_DATE = re.compile(r"\d{4}\s*[.\-/]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{4}\s*년")
+
+
+def _explicit_unit(line: str) -> str | None:
+    """`단위: 백만원` 처럼 단위를 분명히 밝힌 줄 — 그 뒤 파이프 없는 표 숫자도 읽는다."""
+    found = re.search(r"단위\s*[:：]?\s*(억원|천만원|백만원|만원|천원|원)", line)
+    return found.group(1) if found else None
+
+
+def _unitless_row_numbers(line: str) -> list[str]:
+    """단위 선언 뒤 파이프 없는 표 행에서 금액 숫자만 — 개월·개수·년차·날짜·조문 꼬리는 뺀다."""
+    if _ROW_DATE.search(line):
+        return []
+    numbers: list[str] = []
+    for match in _ROW_NUMBER.finditer(line):
+        if _ROW_UNIT_SUFFIX.match(line[match.end():]):
+            continue
+        numbers.append(match.group(0))
+    # 단위 없는 숫자가 2개 이상인 줄만 표 행(금액 열들)로 본다 — 문장 속 숫자 하나를 금액으로 읽지 않게
+    return numbers if len(numbers) >= 2 else []
 
 
 def _table_unit(line: str) -> str | None:
@@ -322,12 +348,22 @@ def table_figures(text: str) -> dict[str, str]:
     out: dict[str, str] = {}
     unit: str | None = None
     declared_at: int | None = None
+    explicit_unit: str | None = None
+    explicit_at: int | None = None
     for index, line in enumerate((text or "").splitlines()):
         declared = _table_unit(line)
         if declared:
             unit, declared_at = declared, index
+        explicit = _explicit_unit(line)
+        if explicit:
+            explicit_unit, explicit_at = explicit, index
         cells = [cell.strip() for cell in line.split("|")]
         if len(cells) < 3:
+            # 파이프 없는 표 행 — `(금액 단위: 백만원)` 선언 뒤 25줄 안의 숫자 토막 (2026-12-25 128497)
+            if explicit_unit and explicit_at is not None and 0 < index - explicit_at <= _UNIT_TABLE_WINDOW:
+                for number in _unitless_row_numbers(line):
+                    value = float(number.replace(",", "")) * _TABLE_UNIT_WON[explicit_unit]
+                    out.setdefault(f"{value:.0f}원", number)
             continue
         if not declared and not re.search(r"\d", line):
             # 금액 머리줄이 아닌 새 머리줄 — 다만 바로 위에서 단위를 밝혔으면(`(단위: 만원)` + 머리줄) 잇는다

@@ -72,13 +72,20 @@ _PAGE_MARK = re.compile(r"^\s*[-–—]?\s*\d{1,4}\s*[-–—]\s*$")
 _SCRAMBLED_YEAR_TAIL = re.compile(r"[가-힣]\d{4}\s*$")                    # 해(2027)가 낱말 끝에 붙음
 _SCRAMBLED_PARENS = re.compile(r"\(\s*\)|\(\s+\S{1,4}\s+\)|\(\s*\(")   # ( ) · ( 1 ) · ( ( ) )
 _SCRAMBLED_HO = re.compile(r"제\s*호\s*\d")                              # 공고 제 호2026-757
+# 2026-12-25: 128504 — 칸·불릿이 줄 통째로 뒤섞인 PDF 에서 나온 줄들
+_SCRAMBLED_JESA = re.compile(r"제\s+조\s")                                  # 번호가 빠진 "제 조에 따른"
+_SCRAMBLED_EMPTY_QUOTE = re.compile(r"[「『]\s*[」』]")                       # 빈 인용 「 」
+_SCRAMBLED_GLUED_NUMBER = re.compile(r"[가-힣]\d+[「(]")                        # 숫자가 낱말 안에 낀 "중소기업2「"
+_SCRAMBLED_TRAIL_BULLET = re.compile(r"[)\]]\s*[❍○]\s*$")                    # 문장 끝 불릿 "(KBIZ)❍"
+_SCRAMBLED_YEAR_TOKEN = re.compile(r"[가-힣]\d{4}\s*[·ㆍ]\s*[A-Za-z]-?(?:\s|$)")  # "상담회2026 · K-"
+_SCRAMBLED_MID_BULLET = re.compile(r"^\S.*❍")                              # ❍ 불릿이 줄 앞이 아닌 중간에
 # 줄 첫 토막이 낱말 중간에서 잘린 한 글자 — "중 / 소 중견 기업이 …" 의 뒷줄
 _SCRAMBLED_FIRST_OK = frozenset("이 그 각 매 본 위 동 제 현 구 신 총 약 단 즉 및 또 한 두 세".split())
 _SCRAMBLED_FIRST = re.compile(r"^([가-힣])\s+\S")
 
 
 def scrambled_line(line: object) -> bool:
-    """PDF 에서 글자 순서가 뒤섞여 나온 줄인가 — 발췌로 보여 주지 않는다 (2026-12-23)."""
+    """PDF 에서 글자 순서가 뒤섞여 나온 줄인가 — 발췌로 보여 주지 않는다 (2026-12-23 · 2026-12-25)."""
     text = str(line or "").strip()
     if not text:
         return False
@@ -88,20 +95,72 @@ def scrambled_line(line: object) -> bool:
         return True
     if _SCRAMBLED_HO.search(text):
         return True
+    if _SCRAMBLED_JESA.search(text) or _SCRAMBLED_EMPTY_QUOTE.search(text):
+        return True
+    if _SCRAMBLED_GLUED_NUMBER.search(text) or _SCRAMBLED_TRAIL_BULLET.search(text):
+        return True
+    if _SCRAMBLED_YEAR_TOKEN.search(text) or _SCRAMBLED_MID_BULLET.match(text):
+        return True
     first = _SCRAMBLED_FIRST.match(text)
     return bool(first and first.group(1) not in _SCRAMBLED_FIRST_OK)
 
 
+# ── 목차 한 줄 (2026-12-25) ──────────────────────────────────
+# 128470: hwp 목차가 `< 목 차 > 1. 사업개요 1-1. 사업목적 … 10. 문의처 [별첨1] …` 한 줄로 풀렸다.
+# 점선(····)이 없으니 _TOC_DOTS 에는 걸리지 않고 발췌 둘째 줄에 그대로 나갔다.
+_TOC_HEADING = re.compile(r"<\s*목\s*차\s*>|^\s*목\s*차\s*$")
+_TOC_TITLE_ONLY = re.compile(r"^[<\[\(\s]*목\s*차[>\]\)\s]*$")
+_TOC_NUMBERED = re.compile(r"\d{1,2}(?:-\d{1,2})?\.\s")
+_TOC_ENTRY = re.compile(r"^\d{1,2}(?:-\d{1,2})?\.\s")
+
+
+def toc_line(line: object) -> bool:
+    """목차 줄인가 — `< 목 차 >` 표제나 번호 절이 4개 이상 한 줄에 붙은 목차 (2026-12-25, 128470)."""
+    text = str(line or "").strip()
+    if not text:
+        return False
+    if _TOC_HEADING.search(text):
+        return True
+    return len(_TOC_NUMBERED.findall(text)) >= 4
+
+
+# 뒤섞임이 글 전체에 퍼진 PDF (2026-12-25 128504 — 105줄 중 38줄) — 걸러 낸 나머지 줄도 읽을 수 없다.
+# 줄의 15% 이상(8줄 이상)이 뒤섞이면 발췌를 아예 보여 주지 않는다. web/lib/programs.ts looksScrambledDocument 와 같은 값.
+SCRAMBLED_SHARE = 0.15
+SCRAMBLED_MIN_LINES = 8
+
+
+def scrambled_document(text: object) -> bool:
+    lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
+    if len(lines) < SCRAMBLED_MIN_LINES:
+        return False
+    scrambled = sum(1 for line in lines if scrambled_line(line))
+    return scrambled >= SCRAMBLED_MIN_LINES and scrambled / len(lines) >= SCRAMBLED_SHARE
+
+
 def display_lines(text: object, limit: int = EXCERPT_CHECK_LINES) -> list[str]:
-    """화면(web/lib/programs.ts excerpt)이 보여 줄 앞줄 — 파일명 머리·짧은 조각·표 가로줄·뒤섞인 줄은 뺀다."""
+    """화면(web/lib/programs.ts excerpt)이 보여 줄 앞줄 — 파일명 머리·짧은 조각·표 가로줄·뒤섞인 줄·목차는 뺀다."""
+    if scrambled_document(text):
+        return []
     out: list[str] = []
+    skip_next = False
     for raw in str(text or "").splitlines():
         line = raw.strip()
         if not line or _EXCERPT_FILE_HEAD.match(line):
             continue
+        if skip_next:
+            # "목 차" 표제 바로 다음 줄은 목차 첫 항목이다
+            skip_next = False
+            if _TOC_ENTRY.match(line) or toc_line(line) or len(line) <= 30:
+                continue
         if len(line) < 20 or line.startswith("|"):
             continue
         if re.fullmatch(r"[|\s\-–—]+", line):
+            continue
+        if _TOC_TITLE_ONLY.match(line):
+            skip_next = True
+            continue
+        if toc_line(line):
             continue
         if scrambled_line(line):
             continue

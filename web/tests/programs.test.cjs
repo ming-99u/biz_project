@@ -58,9 +58,11 @@ const programs = load("programs");
   const columnsOnly = programs.guideOf({ id: "x:y", name: "컬럼만", limit_text: "1억원" });
   assert.equal(columnsOnly.limit_text, "1억원");
 
-  // 공고문 발췌 — 첨부 본문이 있으면 문단 몇 줄
-  const withText = all.find((p) => (p.attachment_text || "").length > 200);
+  // 공고문 발췌 — 첨부 본문이 있으면 문단 몇 줄 (2026-12-25: 문서 전체가 뒤섞인 PDF 는 발췌를 보여 주지 않는다)
+  const withText = all.find((p) => (p.attachment_text || "").length > 200 && !programs.looksScrambledDocument(p.attachment_text));
   if (withText) assert.ok(programs.excerpt(withText, 2).length > 0, "발췌가 있어야 한다");
+  const scrambledText = all.find((p) => (p.attachment_text || "").length > 200 && programs.looksScrambledDocument(p.attachment_text));
+  if (scrambledText) assert.deepEqual(programs.excerpt(scrambledText, 2), [], "뒤섞인 PDF 는 발췌를 숨긴다");
   assert.deepEqual(programs.excerpt({ id: "x:y", name: "없음" }), []);
 
   // 기본 정렬 — 마감임박순(2026-12-03 통일). 조회수 순은 sortPrograms("views") 로 따로 확인한다
