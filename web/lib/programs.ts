@@ -8,6 +8,7 @@
  */
 import { cache } from "react";
 import seed from "@/data/programs.json";
+import { amendmentMap, type AmendmentRef } from "./amendments";
 import { DEFAULT_SORT, isOffTopic, sortPrograms, todayKst } from "./program-filter";
 import { cleanNoticeText, cleanGuideList, fixSourceTypos } from "./text";
 import { PUBLIC_REVALIDATE } from "./supabase";
@@ -75,6 +76,8 @@ export interface ProgramGuide {
   deadline_time?: string;
   /** 회차별 신청기간 — 여러 회차를 합쳐 받는 공고(128425)의 전체 일정 (2026-12-21) */
   apply_rounds?: { round: number; start: string; end: string }[];
+  /** 이 공고의 수정(재)공고 id — 교정 SQL·파이프라인이 넣어 두면 제목 비교보다 먼저 믿는다 (2026-12-26) */
+  superseded_by?: string;
 }
 
 /** 해설 검증 결과 — 왜 공개하지 않았는지 읽을 수 있게 사유를 함께 둔다 */
@@ -148,6 +151,8 @@ export interface Program {
   deadline_time?: string | null;
   /** 초기 source 메타 — extra.deadline_time 에 마감 시각이 사본으로 들어온다 (2026-12-21) */
   extra?: Record<string, unknown> | null;
+  /** 수정·재공고가 따로 공개돼 있으면 그 공고 (2026-12-26 — lib/amendments.ts) */
+  supersededBy?: AmendmentRef | null;
   guide?: ProgramGuide | null;
 }
 
@@ -192,6 +197,7 @@ const GUIDE_KEYS = [
   "doc_refined_at:guide->>refined_at",
   "deadline:guide->>deadline_time",
   "note:guide->>apply_note",
+  "superseded:guide->>superseded_by",
 ].join(",");
 
 /** 목록용 경량 select — 해설은 위 다섯 칸만 JSON 으로 꺼낸다 */
@@ -209,6 +215,7 @@ type ListedProgram = Program & {
   doc_refined_at?: string | null;
   deadline?: string | null;
   note?: string | null;
+  superseded?: string | null;
 };
 
 /**
@@ -216,7 +223,7 @@ type ListedProgram = Program & {
  * 꺼낸 칸이 하나도 없으면 guide 는 null 이다(해설이 없는 공고).
  */
 function attachGuideBits(row: ListedProgram): Program {
-  const { headline, limit, doc_docs, doc_forms, doc_generated_at, doc_refined_at, deadline, note, ...rest } = row;
+  const { headline, limit, doc_docs, doc_forms, doc_generated_at, doc_refined_at, deadline, note, superseded, ...rest } = row;
   const bits: ProgramGuide = {};
   if (headline) bits.headline = headline;
   if (limit) bits.limit_text = limit;
@@ -226,6 +233,7 @@ function attachGuideBits(row: ListedProgram): Program {
   if (doc_refined_at) bits.refined_at = doc_refined_at;
   if (deadline) bits.deadline_time = deadline;
   if (note) bits.apply_note = note;
+  if (superseded) bits.superseded_by = superseded;
   const guide = Object.keys(bits).length ? { ...(rest.guide ?? {}), ...bits } : rest.guide ?? null;
   return { ...rest, guide };
 }
@@ -301,7 +309,13 @@ export async function getPrograms(): Promise<Program[]> {
   // 옛 DB 데이터까지 같은 기준으로 걸러낸다(2026-12-04, lib/program-filter.ts isOffTopic).
   // 글꼴 깨짐(`없ß¶ 으며`)은 화면에 나가기 전에 한 번에 걷어 낸다(lib/text.ts).
   const cleaned = rows.filter((program) => !isOffTopic(program)).map(cleanProgramText);
-  return sortPrograms(cleaned, DEFAULT_SORT);
+  const sorted = sortPrograms(cleaned, DEFAULT_SORT);
+  // 수정·재공고가 따로 공개돼 있으면 원 공고에 연결한다 — 상세 배지·목록 카드가 "수정 공고 있음"을 보여 준다 (2026-12-26)
+  const amendments = amendmentMap(sorted);
+  return sorted.map((program) => {
+    const ref = amendments.get(program.id);
+    return ref ? { ...program, supersededBy: ref } : program;
+  });
 }
 
 /** 공고의 마감 시각(HH:MM) — guide.deadline_time, 없으면 extra.deadline_time (2026-12-21) */
@@ -520,6 +534,22 @@ export function looksFragmentedText(text: string): boolean {
  */
 const CONTINUES_PREVIOUS = /^(?:위한|위해|통해|통한|및|등|등의|으로|에서|에는|또는|하고|하며|하여)(?:\s|$)/;
 
+/**
+ * 파이프(`|`)가 든 줄에서 문장부만 살린다 (2026-12-26 128373).
+ *
+ * hwpx 표 머리글이 문단 끝에 한 줄로 붙어 `…공고합니다. … 1. 신청자격 … 연번 | 사업명 | 지원규모` 처럼
+ * 되면, 전에는 `|` 가 있다는 이유로 **줄 전체**(762자 첫 문단)를 버렸다.
+ * 첫 `|` 앞 토막이 문장처럼 길면(40자 이상) 그것만 남기고 옽 표 토막은 버린다.
+ */
+const PIPE_SENTENCE_MIN = 40;
+
+function salvagePipeLine(line: string): string | null {
+  const at = line.indexOf("|");
+  if (at < 0) return line;
+  const head = line.slice(0, at).trim();
+  return head.length >= PIPE_SENTENCE_MIN ? head : null;
+}
+
 function joinWrappedLines(text: string): string[] {
   const merged: string[] = [];
   for (const line of text.split(/\n+/).map((part) => part.trim()).filter(Boolean)) {
@@ -543,7 +573,9 @@ export function excerpt(program: Program, limit = 3): string[] {
     // 파일명 머리 — `[공고문.hwp]`, `[[지방특화] 2026년 ....pdf]` 처럼 대괄호가 두 겹인 것까지 뺀다
     .filter((line) => !FILE_HEAD.test(line))
     // 표 행 조각·가로줄만 있는 줄은 문장이 아니라 표다 — 문장처럼 보이지 않게 뺀다
-    .filter((line) => !line.includes("|") && !/^[\s\-–—]+$/.test(line))
+    // 2026-12-26 128373: `|` 가 있다고 줄 전체를 버리지 않고, 첫 `|` 앞의 문장부(40자 이상)는 살린다
+    .map(salvagePipeLine)
+    .filter((line): line is string => line !== null && !/^[\s\-–—]+$/.test(line))
     // 20자 미만 짧은 조각은 제목·머리말 쓰레기일 때가 많다
     .filter((line) => line.length >= 20)
     // HWP 표를 글자로 풀면 같은 어구·숫자가 여러 번 이어 붙는다 — 문장이 아니므로 뺀다(2026-12-09)
@@ -571,11 +603,15 @@ export function excerpt(program: Program, limit = 3): string[] {
 const TOC_TITLE_ONLY = /^[<[\]()\s]*목\s*차[<[\]()\s]*$/;
 const TOC_NUMBERED = /\d{1,2}(?:-\d{1,2})?\.\s/g;
 const TOC_ENTRY = /^\d{1,2}(?:-\d{1,2})?\.\s/;
+// 문장이 끝나는 자리 — 목차는 제목 나열이라 문장 끝이 없고, 번호가 섞인 본문 문단은 문장 끝이 있다
+// (2026-12-26 128373: 762자 첫 문단이 "1. 신청자격 … 2. 지원 대상 … 2026. 12. 11." 같은 번호·날짜로 목차로 오인됐다)
+const TOC_SENTENCE_END = /[가-힣]{2}(?:다|요|함|음|죠)[.!?]?\s/;
 
 function isTocLine(line: string): boolean {
   const text = line.trim();
   if (!text) return false;
   if (/<\s*목\s*차\s*>/.test(text) || TOC_TITLE_ONLY.test(text)) return true;
+  if (TOC_SENTENCE_END.test(text)) return false;
   return (text.match(TOC_NUMBERED) ?? []).length >= 4;
 }
 
@@ -707,15 +743,29 @@ export const getProgram = cache(async (id: string): Promise<Program | undefined>
   if (SUPABASE_URL && SUPABASE_KEY) {
     // 아래 스냅샷(SEED)으로 넘어가도 안전하다 — 스냅샷에는 공개된 글만 들어 있다(pipeline ai_refine.snapshot)
     const byId = await dbGet(new URLSearchParams({ select: "*", id: `eq.${id}`, status: VISIBLE_STATUS_FILTER, limit: "1" }));
-    if (byId?.length) return cleanProgramText(byId[0]);
+    if (byId?.length) return withAmendment(cleanProgramText(byId[0]));
     const bySource = await dbGet(
       new URLSearchParams({ select: "*", source_id: `eq.${id}`, status: VISIBLE_STATUS_FILTER, limit: "1" }),
     );
-    if (bySource?.length) return cleanProgramText(bySource[0]);
+    if (bySource?.length) return withAmendment(cleanProgramText(bySource[0]));
   }
   const seedRow = SEED.find((p) => p.id === id || p.source_id === id);
-  return seedRow ? cleanProgramText(seedRow) : undefined;
+  return seedRow ? withAmendment(cleanProgramText(seedRow)) : undefined;
 });
+
+/** 스냅샷에서 한 번만 계산하는 수정 공고 연결 — 상세를 그릴 때마다 400여 건을 다시 훑지 않는다 */
+let seedAmendments: Map<string, AmendmentRef> | null = null;
+
+function withAmendment(program: Program): Program {
+  const marker = program.guide?.superseded_by;
+  if (typeof marker === "string" && marker && marker !== program.id) {
+    const newer = SEED.find((p) => p.id === marker);
+    return { ...program, supersededBy: { id: marker, name: newer?.name ?? "수정 공고" } };
+  }
+  if (!seedAmendments) seedAmendments = amendmentMap(SEED as Program[]);
+  const ref = seedAmendments.get(program.id);
+  return ref ? { ...program, supersededBy: ref } : program;
+}
 
 // 목록의 거르기·표시 규칙은 lib/program-filter.ts 에 있다 — 서버와 브라우저가 같은 규칙을 쓴다.
 // (목록 화면이 searchParams 를 서버에서 읽지 않게 되면서 브라우저도 이 규칙이 필요해졌다)

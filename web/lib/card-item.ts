@@ -25,6 +25,8 @@ export interface ProgramCardItem extends FilterableProgram {
   needsCheck?: boolean;
   /** 금액이 없는 지정·포상 공고 — '지정·포상(금액 없음)' 배지 (2026-12-20) */
   awardOnly?: boolean;
+  /** 수정·재공고가 따로 공개돼 있는 원 공고 — '수정 공고 있음' 배지 (2026-12-26) */
+  superseded?: boolean;
 }
 
 /**
@@ -68,6 +70,8 @@ export interface ApiProgramItem {
   awardOnly?: boolean;
   /** 공고문에서 뽑은 마감 시각 HH:MM — 카드 기간 문구에 붙는다 (2026-12-21) */
   deadlineTime?: string | null;
+  /** 수정·재공고가 따로 공개돼 있음 (2026-12-26) */
+  superseded?: boolean;
 }
 
 /** 응답 한 건을 카드 값으로 — 값이 빠진 옛 응답(또는 다른 사이트 API)도 화면이 깨지지 않게 채운다 */
@@ -91,6 +95,7 @@ export function cardFromApiItem(row: ApiProgramItem): ProgramCardItem {
     hasDocuments: Boolean(row.hasDocuments),
     ...(row.needsCheck ? { needsCheck: true } : {}),
     ...(row.awardOnly ? { awardOnly: true } : {}),
+    ...(row.superseded ? { superseded: true } : {}),
     ...(row.deadlineTime ? { deadline_time: row.deadlineTime } : {}),
   };
 }

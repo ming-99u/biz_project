@@ -25,6 +25,7 @@ import { cleanNoticeText } from "./text";
 import { limitAmount } from "./limit-amount";
 import { isDesignationOrAward, isLoanRate, isRateText } from "./fact-labels";
 import { updatedOn, needsNoticeCheck, deadlineTimeOf } from "./programs";
+import { amendmentMap } from "./amendments";
 import { SITE_URL } from "./site";
 
 /**
@@ -71,13 +72,21 @@ function cardOf(program: Program): ProgramCardItem {
         headline: guide?.headline,
         summary: program.summary,
       }),
+    // 수정·재공고가 따로 공개돼 있는 원 공고 — 카드에 '수정 공고 있음' 배지 (2026-12-26)
+    ...(program.supersededBy ? { superseded: true } : {}),
   };
 }
 
 /** 스냅샷 전체 → 카드 목록(기본 정렬) — 모듈 로드 때 한 번 */
 function buildCards(rows: Program[]): ProgramCardItem[] {
   const usable = rows.filter((program) => !isOffTopic(program));
-  return sortPrograms(usable.map(cardOf), DEFAULT_SORT);
+  // 목록 카드도 수정 공고 연결을 안다 — 제목 비교는 여기서 한 번만 돈다 (2026-12-26)
+  const amendments = amendmentMap(usable);
+  const withAmendments = usable.map((program) => {
+    const ref = amendments.get(program.id);
+    return ref ? { ...program, supersededBy: ref } : program;
+  });
+  return sortPrograms(withAmendments.map(cardOf), DEFAULT_SORT);
 }
 
 /** 목록·API·llms.txt 가 함께 쓰는 카드 목록 (마감임박순, 마감된 공고 포함) */
@@ -165,6 +174,7 @@ function apiRowOf(program: Program, card: ProgramCardItem): ApiRow {
     deadlineTime: card.deadline_time ?? null,
     ...(card.needsCheck ? { needsCheck: true } : {}),
     ...(card.awardOnly ? { awardOnly: true } : {}),
+    ...(card.superseded ? { superseded: true } : {}),
     program,
   };
 }

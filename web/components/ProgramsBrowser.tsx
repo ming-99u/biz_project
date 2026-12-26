@@ -382,6 +382,10 @@ export default function ProgramsBrowser({
                     // 2026-12-21: 공고일이 60일 넘게 지난 선착순 공고 — 잔여 예산 확인 안내
                     <span className="badge badge-warn max-w-full whitespace-normal break-keep">{STALE_FIRSTCOME_LABEL}</span>
                   ) : null}
+                  {program.superseded ? (
+                    // 2026-12-26: 수정·재공고가 따로 공개된 원 공고 — 상세에서 최신 공고로 이어진다
+                    <span className="badge badge-warn">수정 공고 있음</span>
+                  ) : null}
                   {limitBadge(program.limit_text) ? (
                     // 금액이면 '한도', 지원비율·조건이면 '지원 …' — 칸 이름과 값이 어긋나지 않게 (2026-12-11)
                     // 긴 한도 문구는 줄을 바꿔 들어간다 — 예전에는 nowrap 이라 390px 화면 밖으로 밀렸다(2026-12-17)

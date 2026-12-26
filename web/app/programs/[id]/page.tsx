@@ -442,6 +442,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
             <span className="badge badge-warn">{deadlineTime} 마감</span>
           ) : null}
           {staleFirstCome ? <span className="badge badge-warn">{STALE_FIRSTCOME_LABEL}</span> : null}
+          {program.supersededBy ? <span className="badge badge-warn">수정 공고 있음</span> : null}
           {partialExtract ? <span className="badge badge-warn">일부 내용만 확인됨</span> : null}
           <span className="text-[12.5px] text-[var(--text-subtle)]">{program.region}</span>
         </div>
@@ -451,6 +452,23 @@ export default async function ProgramDetailPage({ params }: PageProps) {
           {program.agency ? ` · ${program.agency}` : ""}
         </p>
       </header>
+
+      {/* 수정·재공고가 따로 공개돼 있으면 — 옛 금액·기간을 인용하지 않게 최신 공고로 이어 준다 (2026-12-26, 128085↔128526) */}
+      {program.supersededBy ? (
+        <p
+          role="status"
+          className="mt-3 rounded-[12px] border border-[var(--warn-border)] bg-[var(--warn-soft)] px-3.5 py-2.5 text-[13px] leading-relaxed text-[var(--text-muted)]"
+        >
+          이 공고는 <strong className="font-bold text-[var(--text)]">수정 공고</strong>가 따로 올라와 있어요 — 바뀐 금액·기간은{" "}
+          <Link
+            href={`/programs/${encodeURIComponent(program.supersededBy.id)}`}
+            className="font-semibold text-[var(--accent-dark)] underline underline-offset-2"
+          >
+            {program.supersededBy.name} →
+          </Link>
+          에서 확인하세요.
+        </p>
+      ) : null}
 
       {/* 배포 뒤에 마감된 공고 — 캐시된 배너가 없어도 브라우저에서 한 번 더 알린다 */}
       <ExpiredNotice applyStart={program.apply_start} applyEnd={program.apply_end} status={program.status} today={today} />
