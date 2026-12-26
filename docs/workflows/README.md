@@ -7,7 +7,7 @@
 | 파일 | 하는 일 | 도는 때 |
 |---|---|---|
 | `ci.yml` | 타입·빌드·테스트(웹 + 파이프라인) | PR·main push |
-| `collect.yml` | 기업마당 공고 수집 + **첨부 공고문 텍스트** + 규칙 가공(초안) → `web/data/queue.json`(수집분) · `programs.json`(공개분 — 새 글은 AI 가 써서 공개된 것만) 커밋. 그 뒤 **첨부 전문**을 `biz_program_sources` 에 넣고(`sources-apply`), 예전 글의 전문을 하루 10건씩 다시 받는다(`source-refill`, 입력 `refill`) | 매일 07:15 KST |
+| `collect.yml` | 기업마당 공고 수집 + **첨부 공고문 텍스트** + 규칙 가공(초안) → `web/data/queue.json`(수집분) · `programs.json`(공개분 — 새 글은 AI 가 써서 공개된 것만) 커밋. 그 뒤 **첨부 전문**을 `biz_program_sources` 에 넣고(`sources-apply`), 예전 글의 전문을 하루 10건씩 다시 받는다(`source-refill`, 입력 `refill`) | 손으로(dispatch)만 — 예약 크론 없음(2026-12-26) |
 | `apply-refined.yml` | 수집분을 Supabase `biz_programs` 에 적재하고 해설 반영(새 글은 비공개 `pending`) + AI 가공 대기열 내보내기(원문 글자 수 예산 — 변수 `AI_BUDGET_CHARS`·입력 `budget_chars`) | 수집이 끝나면 자동 · 매일 08:10 KST |
 | `ai-apply.yml` | 피클이 쓴 AI 2차 가공 결과를 검사·반영하고 **통과한 새 글을 공개**, 이어서 **다음 묶음**을 내보낸다 — `docs/ai-refine.md` | 피클이 결과를 올리면(dispatch) · 매일 09:30 KST 안전망 · 손으로 |
 | `cloudflare-deploy.yml` | R2 버킷 준비 → 빌드·배포 → Worker 비밀값 넣기 | `web/**` 가 바뀌면 · 손으로 |
