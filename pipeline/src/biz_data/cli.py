@@ -458,11 +458,11 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
             fetched=len(rows),
             inserted=counts["inserted"],
             updated=max(0, counts["uploaded"] - counts["inserted"]),
-            skipped=counts["rejected"] + counts.get("deferred", 0),
+            skipped=counts["rejected"] + counts.get("deferred", 0) + counts.get("skipped_trimmed", 0),
             ok=counts["errors"] == 0,
             message=(
                 f"적재 {counts['uploaded']} · 해설 {counts['refined']} · 오류 {counts['errors']}"
-                f" · 검증 미달 {counts['rejected']} · 마감 내림 {expired}"
+                f" · 검증 미달 {counts['rejected']} · 스냅샷 검증 기록 없음 {counts.get('skipped_trimmed', 0)} · 마감 내림 {expired}"
             ),
         )
     if expired:
@@ -471,7 +471,13 @@ def cmd_apply_refined(args: argparse.Namespace) -> int:
         f"{mode} {len(rows)}건 — 적재 {counts['uploaded']}(신규 {counts['inserted']}) · 해설 {counts['refined']} · "
         f"오래된 요청 {counts['stale']} · 없음 {counts['missing']} · 오류 {counts['errors']}"
         f" · 검증 미달로 제외 {counts['rejected']}"
+        + (f" · 스냅샷 검증 기록 없어 건너뜀 {counts['skipped_trimmed']}" if counts.get("skipped_trimmed") else "")
     )
+    if counts.get("skipped_trimmed"):
+        print(
+            f"  공개 스냅샷에서 quality 칸이 잘린 공개 글 {counts['skipped_trimmed']}건 — 반영할 해설이 없어 건너뜁니다"
+            " (대기열은 검증 통과분이 먼저 오도록 바뀌었습니다)"
+        )
     if counts.get("deferred"):
         print(f"  하루 신규 상한({args.max_new}건)을 넘어 다음 날로 미룬 {counts['deferred']}건 — 대기열에 그대로 남습니다")
     if counts.get("inserted") and not args.dry_run:

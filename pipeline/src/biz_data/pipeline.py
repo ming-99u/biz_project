@@ -292,6 +292,20 @@ def needs_refine(row: dict[str, Any]) -> bool:
     return str(guide.get("attachment_hash") or "") != str(row.get("attachment_hash") or "")
 
 
+def _queue_bucket(row: dict[str, Any]) -> int:
+    """대기열 우선순위 — 0: 이번 가공·반영으로 공개까지 갈 수 있는 행, 1: 스냅샷에서 quality 가 잘린 행.
+
+    2026-12-26: `--include-refined` 대기열이 공개 스냅샷 행(`guide` 에 `quality` 가 없어 publishable=False)으로
+    200칸을 채워, 정작 검증을 통과한 미공개 대기열(queue.json) 45건이 창 밖으로 밀렸다(매일 "검증 미달 195").
+    """
+    guide = row.get("guide") or {}
+    if quality.publishable(guide):
+        return 0
+    if guide.get("headline") or guide.get("attachment_summary"):
+        return 1  # 해설은 있으나 검증 기록이 없다 — refine --keep-guide 가 다시 검사하지 않는다
+    return 0  # 해설이 없어 이번에 새로 만든다
+
+
 def export_pending(
     rows: Iterable[dict[str, Any]],
     *,
@@ -314,7 +328,14 @@ def export_pending(
         if reviews.reviews_need_recollect(row.get("guide")):
             item["reviews_recollect"] = reviews.RECOLLECT_MESSAGE
         picked.append(item)
-    picked.sort(key=lambda item: (-int(item.get("views") or 0), str(item.get("apply_end") or "9999-12-31")))
+    # 반영까지 갈 수 있는 행(bucket 0)을 먼저 — 같은 bucket 안은 조회수 내림차순 → 마감 임박순
+    picked.sort(
+        key=lambda item: (
+            _queue_bucket(item),
+            -int(item.get("views") or 0),
+            str(item.get("apply_end") or "9999-12-31"),
+        )
+    )
     return picked[:limit] if limit else picked
 
 
@@ -601,6 +622,7 @@ def apply_refined(
         "missing": 0,
         "errors": 0,
         "rejected": 0,
+        "skipped_trimmed": 0,
         "posts_created": 0,
         "posts_updated": 0,
         "posts_hidden": 0,
@@ -628,8 +650,13 @@ def apply_refined(
         # 목록 상한을 넘긴 해설은 공고를 버리지 않고 상한까지 잘라서 공개한다(2026-12-06)
         quality.fit_row(row)
         # 검증을 통과하지 못한 해설은 DB 에 쓰지 않는다 — DB 가 공개 원본이므로 여기서 막으면 공개도 막힌다
-        if not quality.publishable(row.get("guide")):
-            counts["rejected"] += 1
+        guide = row.get("guide")
+        if not quality.publishable(guide):
+            # 스냅샷에서 quality 칸이 트림된 공개 글(해설은 있는데 검증 기록이 없다)은 반려할 해설이 아니다 — 따로 센다 (2026-12-26)
+            if isinstance(guide, dict) and guide and "quality" not in guide:
+                counts["skipped_trimmed"] += 1
+            else:
+                counts["rejected"] += 1
             continue
         is_new = str(row.get("id")) not in existing
         if is_new and remaining is not None and remaining <= 0:
