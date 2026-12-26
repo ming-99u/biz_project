@@ -1,35 +1,76 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-25T23:22:22+00:00",
+  "applied_at": "2026-12-26T23:26:23+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 4,
-    "published": 4,
+    "applied": 16,
+    "published": 16,
     "stale": 0,
     "missing": 0,
     "rejected": 0,
-    "skipped": 0,
+    "skipped": 4,
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000128529",
-    "bizinfo:PBLN_000000000128526",
-    "bizinfo:PBLN_000000000128373",
-    "bizinfo:PBLN_000000000128393"
+    "bizinfo:PBLN_000000000128516",
+    "bizinfo:PBLN_000000000128494",
+    "bizinfo:PBLN_000000000128471",
+    "bizinfo:PBLN_000000000128410",
+    "bizinfo:PBLN_000000000128515",
+    "bizinfo:PBLN_000000000128392",
+    "bizinfo:PBLN_000000000128514",
+    "bizinfo:PBLN_000000000128488",
+    "bizinfo:PBLN_000000000128475",
+    "bizinfo:PBLN_000000000128536",
+    "bizinfo:PBLN_000000000128539",
+    "bizinfo:PBLN_000000000128362",
+    "bizinfo:PBLN_000000000128537",
+    "bizinfo:PBLN_000000000128436",
+    "bizinfo:PBLN_000000000128481",
+    "bizinfo:PBLN_000000000128478"
   ],
   "published": [
-    "bizinfo:PBLN_000000000128529",
-    "bizinfo:PBLN_000000000128526",
-    "bizinfo:PBLN_000000000128373",
-    "bizinfo:PBLN_000000000128393"
+    "bizinfo:PBLN_000000000128516",
+    "bizinfo:PBLN_000000000128494",
+    "bizinfo:PBLN_000000000128471",
+    "bizinfo:PBLN_000000000128410",
+    "bizinfo:PBLN_000000000128515",
+    "bizinfo:PBLN_000000000128392",
+    "bizinfo:PBLN_000000000128514",
+    "bizinfo:PBLN_000000000128488",
+    "bizinfo:PBLN_000000000128475",
+    "bizinfo:PBLN_000000000128536",
+    "bizinfo:PBLN_000000000128539",
+    "bizinfo:PBLN_000000000128362",
+    "bizinfo:PBLN_000000000128537",
+    "bizinfo:PBLN_000000000128436",
+    "bizinfo:PBLN_000000000128481",
+    "bizinfo:PBLN_000000000128478"
   ],
   "stale": [],
   "missing": [],
   "rejected": [],
-  "skipped": [],
+  "skipped": [
+    {
+      "id": "bizinfo:PBLN_000000000128441",
+      "reason": "진주시 관내 농업인·농업법인·농협 대상 농산물 유통 지원사업 — 소상공인·자영업자가 신청할 수 없음"
+    },
+    {
+      "id": "bizinfo:PBLN_000000000128428",
+      "reason": "곡성군 농업법인(공동영농 50ha 이상)·농업협동조합 전용 공동영농 확산지원 — 소상공인·자영업자 신청 불가"
+    },
+    {
+      "id": "bizinfo:PBLN_000000000128399",
+      "reason": "여수시 농업인·농업법인·마을 대상 농업기술보급 시범사업 — 소상공인·자영업자 대상 아님"
+    },
+    {
+      "id": "bizinfo:PBLN_000000000128540",
+      "reason": "분산에너지 특화지역 내 지정 분산에너지사업자와 지방정부 컨소시엄 전용 지원 — 소상공인·자영업자 직접 신청 불가"
+    }
+  ],
   "errors": [],
   "indexnow": {
-    "urls": 4,
+    "urls": 16,
     "status": 200,
     "skipped": null,
     "error": null
