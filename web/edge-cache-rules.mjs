@@ -43,8 +43,10 @@ export const PUBLIC_PATH = [
  */
 export const PRIVATE_PATH = [/^\/admin(\/|$)/, /^\/auth(\/|$)/, /^\/login(\/|$)/, /^\/me(\/|$)/, /^\/mypage(\/|$)/, /^\/api\//];
 
-/** 화면 HTML·RSC 엣지 캐시 유지 시간(초). 공고는 하루 한 번(수집·재배포)만 바뀐다 */
-export const HTML_TTL = 3600;
+/** 화면 HTML·RSC 엣지 캐시 유지 시간(초). 공고는 하루 한 번(수집·재배포)만 바뀐다.
+ *  2026-12-26: 3600 → 86400 — 교원모아·공공임대모아(86,400)와 맞춘다. 캐시 키에 배포 버전이 들어 있어
+ *  배포 때 자동으로 무효화되므로, 1시간 TTL 은 같은 Worker 렌더를 하루 24번 다시 만들 뿐이다. */
+export const HTML_TTL = 86400;
 
 /** 공개 데이터 — 주소(정규식)와 캐시 시간(초) */
 export const DATA_RULES = [
