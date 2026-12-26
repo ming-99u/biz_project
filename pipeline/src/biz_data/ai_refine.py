@@ -301,6 +301,25 @@ _UNIT_TABLE_WINDOW = 25
 _ROW_UNIT_SUFFIX = re.compile(r"\s*(?:개월|개사|개소|개|년차|년도|년|월|일|차시|차|명|회|%|시간|주|점|건|조|항|호)")
 _ROW_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _ROW_DATE = re.compile(r"\d{4}\s*[.\-/]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{4}\s*년")
+# 비율 행 — `(비율) 48.6 37.4 5.2 1.8 3.0` (단위 : 억원, %, 건). 2026-12-26 128529.
+# 머리글이 `억원` 을 밝혀도 이 줄 숫자는 금액이 아니라 비율이다 — 전에는 48.6억원으로 읽어, 정답(48.6%)은 몰라보고
+# 틀린 단위(48.6억원)만 근거로 통과시켰다.
+_RATIO_ROW = re.compile(r"^\s*[\(\[<]?\s*(?:비율|비중|점유율|구성비)\s*[\)\]>]?\s*[:：]?")
+
+
+def _ratio_row_figures(line: str) -> list[tuple[str, str]]:
+    """비율 행의 숫자 → `("48.6%", "48.6")` — 머리 단위를 곱하지 않고 %로 기록한다."""
+    shown: list[tuple[str, str]] = []
+    for match in _ROW_NUMBER.finditer(line):
+        number = match.group(0).rstrip(".,")
+        if not number:
+            continue
+        try:
+            value = float(number.replace(",", ""))
+        except ValueError:
+            continue
+        shown.append((f"{value:g}%", number))
+    return shown
 
 
 def _explicit_unit(line: str) -> str | None:
@@ -359,11 +378,21 @@ def table_figures(text: str) -> dict[str, str]:
             explicit_unit, explicit_at = explicit, index
         cells = [cell.strip() for cell in line.split("|")]
         if len(cells) < 3:
+            # 비율 행 — 머리 단위가 억원이어도 이 줄 숫자는 %다 (2026-12-26 128529)
+            if _RATIO_ROW.match(line):
+                for key, number in _ratio_row_figures(line):
+                    out.setdefault(key, number)
+                continue
             # 파이프 없는 표 행 — `(금액 단위: 백만원)` 선언 뒤 25줄 안의 숫자 토막 (2026-12-25 128497)
             if explicit_unit and explicit_at is not None and 0 < index - explicit_at <= _UNIT_TABLE_WINDOW:
                 for number in _unitless_row_numbers(line):
                     value = float(number.replace(",", "")) * _TABLE_UNIT_WON[explicit_unit]
                     out.setdefault(f"{value:.0f}원", number)
+            continue
+        # 파이프 표의 비율 행 — `(비율) | 48.6 | 37.4 | …` 도 금액이 아니라 비율이다
+        if _RATIO_ROW.match(line):
+            for key, number in _ratio_row_figures(line):
+                out.setdefault(key, number)
             continue
         if not declared and not re.search(r"\d", line):
             # 금액 머리줄이 아닌 새 머리줄 — 다만 바로 위에서 단위를 밝혔으면(`(단위: 만원)` + 머리줄) 잇는다

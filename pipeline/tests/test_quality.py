@@ -157,7 +157,15 @@ class PublishGateTest(unittest.TestCase):
     def test_apply_refuses_rows_without_quality(self):
         row = {"id": "bizinfo:A", "guide": {"headline": "요약"}}
         counts = pipeline.apply_refined([row], None, dry_run=True)
+        # 2026-12-26: guide 에 quality 칸 자체가 없는 행(스냅샷 트림)은 '검증 미달'이 아니라 skipped_trimmed 로 센다 — 업로드는 여전히 0
+        self.assertEqual(counts["skipped_trimmed"], 1)
+        self.assertEqual(counts["rejected"], 0)
+        self.assertEqual(counts["uploaded"], 0)
+        # 검증 기록이 있는데 통과하지 못한 해설은 그대로 rejected
+        bad = {"id": "bizinfo:B", "guide": {"headline": "요약", "quality": {"ok": False, "problems": ["짧음"]}}}
+        counts = pipeline.apply_refined([bad], None, dry_run=True)
         self.assertEqual(counts["rejected"], 1)
+        self.assertEqual(counts["skipped_trimmed"], 0)
         self.assertEqual(counts["uploaded"], 0)
 
     def test_carry_over_restores_same_attachment_only(self):
