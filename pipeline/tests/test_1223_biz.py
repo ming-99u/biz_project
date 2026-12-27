@@ -71,7 +71,13 @@ class SnapshotPreemptiveHeavyDropTest(unittest.TestCase):
             self.assertEqual(guide["headline"], "해설")
             self.assertEqual(guide["limit_text"], "최대 2억원")
             self.assertEqual(row["hashtags"], ["소상공인", "자금"])
-            self.assertEqual(row["attachments"][0]["name"], "공고문.pdf")
+            if row["status"] == "closed":
+                # 2026-12-27: 마감 행은 첨부 목록을 예산과 무관하게 먼저 던진다
+                self.assertNotIn("attachments", row)
+            else:
+                self.assertEqual(row["attachments"][0]["name"], "공고문.pdf")
+                # 2026-12-27: 활성 행은 guide.attachment_summary 를 예산과 무관하게 먼저 던진다
+                self.assertNotIn("attachment_summary", guide)
         self.assertEqual(len(trimmed), len(rows), "행 수는 그대로")
         self.assertLess(ai_refine.snapshot_bytes(trimmed), before, "실제로 파일이 줄어든다")
 

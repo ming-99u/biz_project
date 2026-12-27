@@ -237,7 +237,7 @@ class GuideKeepsReviewsTest(unittest.TestCase):
             "source": "bizinfo",
             "source_id": "A",
             "status": "open",
-            "guide": {"headline": "요약", "reviews": [review(headline="")]},
+            "guide": {"headline": "요약", "reviews": [review(headline="")], "quality": {"ok": True}},
         }
         picked = pipeline.export_pending([row], only_missing=False)
         self.assertEqual(len(picked), 1)

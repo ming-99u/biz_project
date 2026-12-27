@@ -76,6 +76,8 @@ class ExportWindowTest(unittest.TestCase):
     OK = {"headline": "검증 통과", "attachment_hash": "att-x", "quality": {"ok": True}}
 
     def test_publishable_rows_beat_trimmed_snapshot_rows(self):
+        # 2026-12-27: 트림 스냅샷 행(bucket 1)은 이제 순서만 뒤가 아니라 후보에서 빠진다 —
+        # 12-26에는 순서만 뒤로 보냈으나, 그것이 --limit 200 창을 채워 skipped_trimmed 141건을 만들었다.
         rows = [
             _row("S1", views=90_000, guide=self.TRIMMED),
             _row("S2", views=80_000, guide=self.TRIMMED),
@@ -85,9 +87,14 @@ class ExportWindowTest(unittest.TestCase):
         ]
         picked = pipeline.export_pending(rows, limit=3, only_missing=False, today=dt.date(2026, 12, 26))
         self.assertEqual([item["source_id"] for item in picked], ["Q1", "Q2", "N1"])
-        # 같은 bucket 안에서는 조회수 내림차순 그대로
+        # 같은 bucket 안에서는 조회수 내림차순 그대로 · 트림 스냅샷 행(quality 없음)은 빠진다
         picked_all = pipeline.export_pending(rows, limit=10, only_missing=False, today=dt.date(2026, 12, 26))
-        self.assertEqual([item["source_id"] for item in picked_all], ["Q1", "Q2", "N1", "S1", "S2"])
+        self.assertEqual([item["source_id"] for item in picked_all], ["Q1", "Q2", "N1"])
+        # `--include-refined` 와 무관하게 트림 행은 빠진다 (only_missing=True 에서도)
+        # — 이 테스트의 OK 행은 attachment_hash 가 달라(att-x vs att-Q1/Q2) needs_refine 도 True 다
+        picked_missing = pipeline.export_pending(rows, limit=10, today=dt.date(2026, 12, 26))
+        self.assertEqual([item["source_id"] for item in picked_missing], ["Q1", "Q2", "N1"])
+        self.assertNotIn("S1", [item["source_id"] for item in picked_missing])
 
     def test_only_missing_keeps_view_order(self):
         rows = [_row("A", views=1, guide=None), _row("B", views=99, guide=None), _row("C", views=50, guide=None)]

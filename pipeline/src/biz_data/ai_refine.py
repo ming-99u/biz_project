@@ -860,6 +860,8 @@ _GUIDE_UNUSED_FIELDS = (
 # 마감 글에서 guide_text 보다 먼저 덜어 내는 해설 부가 칸 (2026-12-22) —
 # 카드·목록은 쓰지 않고, 상세는 DB 에서 읽는다. 마감 169행에서 약 150~320KB 를 벌어 스냅샷 여유를 만든다.
 _CLOSED_GUIDE_FIELDS = ("exclusions", "documents", "targets", "pitfalls", "attachment_summary")
+# 마감 글의 소개문(summary) 상한 — 카드는 headline 을 먼저 쓰고 상세는 DB 를 읽는다 (2026-12-27).
+_CLOSED_SUMMARY_CHARS = 100
 
 
 
@@ -920,6 +922,9 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     먼저 던다 — 마감 글의 해설 본문·활성 글의 해설 내부 칸을 지키고 스냅샷 여유를 만든다. `refined_at` 은 남긴다.
     2026-12-23: 해설 내부 칸(sections·forms→hasForms·quality·evidence)도 상한과 무관하게 전 행에 먼저 던다 —
     활성 166행에서 약 326KB 여유(12-23 스냅샷 여유 1,557B·수집 단계 5B 해소).
+    2026-12-27: 여유 71,001B(3.2%)로 신규 8건 만에 상한에 닿았다. 예산과 무관하게 ① 마감 행 attachments
+    ② 마감 행 summary 100자 축약 ③ 활성 행 guide.attachment_summary 를 먼저 던져 여유를 37만B(16.6%)로 넓힌다
+    (실측 -301,769B). 카드 '서류' 배지가 읽는 documents·hashtags(무관 공고 판정)·활성 targets/pitfalls/exclusions 는 남긴다.
     """
 
     def size_of(row: dict[str, Any]) -> int:
@@ -980,11 +985,47 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
         row["guide"] = {key: value for key, value in guide.items() if key not in _CLOSED_GUIDE_FIELDS}
         return True
 
+    def drop_closed_trim_extras(row: dict[str, Any]) -> bool:
+        """마감 글의 첨부 목록·긴 요약을 던다 — 상한과 무관하게 먼저 (2026-12-27).
+
+        화면은 상세를 DB(guide)에서 먼저 읽고, 목록 카드 소개문은 headline 을 먼저 쓴다.
+        실데이터 마감 204행에서 attachments 약 84KB·100자 넘는 summary 약 107KB 를 번다.
+        hashtags 는 목록의 무관 공고 판정(isOffTopic)이 쓰므로 남긴다.
+        """
+        if _trim_priority(row)[0] != 0:
+            return False
+        changed = False
+        if "attachments" in row:
+            row.pop("attachments", None)
+            changed = True
+        summary = row.get("summary")
+        if isinstance(summary, str) and len(summary) > _CLOSED_SUMMARY_CHARS:
+            row["summary"] = summary[:_CLOSED_SUMMARY_CHARS].rstrip()
+            changed = True
+        return changed
+
+    def drop_active_attachment_summary(row: dict[str, Any]) -> bool:
+        """활성 글의 guide.attachment_summary 를 던다 — 상한과 무관하게 먼저 (2026-12-27).
+
+        카드 소개문(blurb)은 headline 을 먼저 쓰고 상세는 DB(guide)를 먼저 읽는다.
+        실데이터 활성 244행에서 약 111KB. targets·pitfalls·exclusions·documents 는 남긴다
+        (documents 는 카드 '서류' 배지가 읽는다).
+        """
+        if _trim_priority(row)[0] == 0:
+            return False
+        guide = row.get("guide")
+        if not isinstance(guide, dict) or "attachment_summary" not in guide:
+            return False
+        row["guide"] = {key: value for key, value in guide.items() if key != "attachment_summary"}
+        return True
+
     steps: list[str] = []
     unused_rows = 0
     dup_rows = 0
     closed_rows = 0
     heavy_rows = 0
+    closed_extra_rows = 0
+    active_summary_rows = 0
     for index, row in enumerate(current):
         before = sizes[index]
         removed_unused = drop_unused_guide_fields(row)
@@ -992,13 +1033,17 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
         removed_closed = drop_closed_guide_fields(row)
         # 2026-12-23: 해설 내부 칸(sections·forms·quality·evidence)도 예산과 무관하게 전 행에 먼저 덜는다
         removed_heavy = drop_guide_heavy(row)
-        if removed_unused or removed_dup or removed_closed or removed_heavy:
+        removed_closed_extra = drop_closed_trim_extras(row)
+        removed_active_summary = drop_active_attachment_summary(row)
+        if removed_unused or removed_dup or removed_closed or removed_heavy or removed_closed_extra or removed_active_summary:
             sizes[index] = size_of(row)
             total -= before - sizes[index]
             unused_rows += 1 if removed_unused else 0
             dup_rows += 1 if removed_dup else 0
             closed_rows += 1 if removed_closed else 0
             heavy_rows += 1 if removed_heavy else 0
+            closed_extra_rows += 1 if removed_closed_extra else 0
+            active_summary_rows += 1 if removed_active_summary else 0
     if dup_rows:
         steps.append(f"중복 부가 칸 {dup_rows}건 뺌")
     if unused_rows:
@@ -1007,6 +1052,10 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
         steps.append(f"마감 글 해설 부가 칸 {closed_rows}건 뺌")
     if heavy_rows:
         steps.append(f"해설 내부 칸 {heavy_rows}건 뺌")
+    if closed_extra_rows:
+        steps.append(f"마감 글 첨부·긴 요약 {closed_extra_rows}건 뺌")
+    if active_summary_rows:
+        steps.append(f"활성 글 첨부 요약 {active_summary_rows}건 뺌")
     if total <= budget:
         return current, "·".join(steps) or "그대로"
 
