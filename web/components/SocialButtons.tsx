@@ -37,7 +37,10 @@ export default function SocialButtons({
   callbackUrl: string;
 }) {
   const list = PROVIDER_ORDER.filter((id) => enabled.includes(id));
-  if (list.length === 0) return null;
+  // Google 은 네 모아 사이트 공통 로그인이라, 키가 아직 없을 때도
+  // 비활성 "준비 중" 버튼으로 자리만 알려 준다 (눌러도 아무 일 없음).
+  // 공개 콘텐츠·이메일 로그인은 이 상태와 무관하게 그대로 열린다.
+  const googlePending = !enabled.includes("google");
 
   return (
     <div className="space-y-2">
@@ -60,6 +63,23 @@ export default function SocialButtons({
           </button>
         );
       })}
+      {googlePending && (
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          title="Google 로그인 준비 중"
+          className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-2.5 rounded-[var(--r-md)] text-[14.5px] font-semibold opacity-60"
+          style={{
+            background: PROVIDER_META.google.bg,
+            color: PROVIDER_META.google.fg,
+            border: `1px solid ${PROVIDER_META.google.border}`,
+          }}
+        >
+          <ProviderMark id="google" />
+          Google 로그인 준비 중
+        </button>
+      )}
     </div>
   );
 }

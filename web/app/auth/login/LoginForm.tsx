@@ -49,7 +49,7 @@ export default function LoginForm({ enabled }: { enabled: ProviderId[] }) {
           <AxLink href="/privacy" hasUnderline color="inherit">개인정보처리방침</AxLink>에 동의한 것으로 봐요.
         </Text>
       )}
-      {enabled.length > 0 && <Divider label="또는 이메일로" />}
+      <Divider label="또는 이메일로" />
 
       <form onSubmit={handleSubmit}>
         <VStack gap={3}>
