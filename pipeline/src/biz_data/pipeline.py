@@ -297,6 +297,9 @@ def _queue_bucket(row: dict[str, Any]) -> int:
 
     2026-12-26: `--include-refined` 대기열이 공개 스냅샷 행(`guide` 에 `quality` 가 없어 publishable=False)으로
     200칸을 채워, 정작 검증을 통과한 미공개 대기열(queue.json) 45건이 창 밖으로 밀렸다(매일 "검증 미달 195").
+    2026-12-27: bucket 1 행은 `export_pending` 후보에서 아예 뺀다 — 스냅샷 트림 행(guide 에 attachment_hash·
+    quality 가 없음)은 `needs_refine()` 이 늘 True 를 돌려주지만 `refine --keep-guide` 가 건드리지 않고
+    `apply_refined` 는 `skipped_trimmed` 로 세기만 해, `--limit 200` 창을 채우고 실제 후보를 밀어냈다.
     """
     guide = row.get("guide") or {}
     if quality.publishable(guide):
@@ -314,12 +317,20 @@ def export_pending(
     only_missing: bool = True,
     today: dt.date | None = None,
 ) -> list[dict[str, Any]]:
+    """반영 대기열을 고른다 — 반영까지 갈 수 있는 행(bucket 0)만, 조회수 내림차순 → 마감 임박순.
+
+    2026-12-27: 해설은 있으나 `quality.publishable` 이 아닌 행(bucket 1 — 스냅샷에서 quality 가 트림된
+    공개 글·검증 미달 대기열)은 `only_missing` 과 무관하게 후보에서 뺀다. 예전에는 창 뒤로만 보내
+    `--limit 200` 을 이 행들이 채운 뒤 `apply_refined` 가 `skipped_trimmed` 로 세기만 했다.
+    """
     picked: list[dict[str, Any]] = []
     for row in rows:
         if not row.get("id"):
             continue
         # DB 의 status 는 수집 때만 갱신되므로, 마감일로도 한 번 더 거른다
         if skip_closed and (str(row.get("status")) == "closed" or is_expired(row, today)):
+            continue
+        if _queue_bucket(row) == 1:
             continue
         if only_missing and not needs_refine(row):
             continue

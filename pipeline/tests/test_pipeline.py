@@ -52,18 +52,20 @@ def row(source_id: str, **overrides):
 
 class QueueTest(unittest.TestCase):
     def test_skips_closed_and_refined(self):
-        refined_guide = {"headline": "요약", "attachment_hash": "att-A"}
+        # 2026-12-27: quality 가 있는 해설만 bucket 0(반영 후보)이다 — quality 없는 스냅샷 트림 행은 빠진다
+        refined_guide = {"headline": "요약", "attachment_hash": "att-A", "quality": {"ok": True}}
         rows = [
             row("A", views=30, guide=refined_guide),
             row("B", views=20),
             row("C", views=10, status="closed"),
-            row("D", views=5, guide={"headline": "요약", "attachment_hash": "old"}),
+            row("D", views=5, guide={"headline": "요약", "attachment_hash": "old", "quality": {"ok": True}}),
         ]
         picked = pipeline.export_pending(rows, limit=10)
         self.assertEqual([item["source_id"] for item in picked], ["B", "D"])
 
     def test_attachment_change_requeues(self):
-        rows = [row("A", guide={"headline": "요약", "attachment_hash": "att-OLD"})]
+        # quality 가 있는(검증 통과) 해설이라도 첨부 해시가 바뀌면 다시 가공한다
+        rows = [row("A", guide={"headline": "요약", "attachment_hash": "att-OLD", "quality": {"ok": True}})]
         self.assertEqual(len(pipeline.export_pending(rows)), 1)
 
     def test_limit_and_order(self):
@@ -72,9 +74,12 @@ class QueueTest(unittest.TestCase):
         self.assertEqual([item["source_id"] for item in picked], ["B", "C"])
 
     def test_include_refined(self):
-        rows = [row("A", guide={"headline": "요약", "attachment_hash": "att-A"})]
+        # 2026-12-27: already-refined 행은 quality 가 있어야(publishable) 후보에 남는다 —
+        # quality 가 없는 스냅샷 트림 행(bucket 1)은 export_pending 에서 빠진다.
+        rows = [row("A", guide={"headline": "요약", "attachment_hash": "att-A", "quality": {"ok": True}})]
         self.assertEqual(pipeline.export_pending(rows, only_missing=False), rows and pipeline.export_pending(rows, only_missing=False))
         self.assertEqual(len(pipeline.export_pending(rows, only_missing=False)), 1)
+        self.assertEqual(pipeline.export_pending(rows, only_missing=True), [], "이미 가공된 행은 only_missing 에서 빠진다")
 
 
 class RefineRowTest(unittest.TestCase):
