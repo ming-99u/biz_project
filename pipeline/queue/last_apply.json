@@ -1,10 +1,10 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-27T23:36:08+00:00",
+  "applied_at": "2026-12-27T23:39:04+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 19,
-    "published": 19,
+    "applied": 3,
+    "published": 3,
     "stale": 0,
     "missing": 0,
     "rejected": 0,
@@ -12,59 +12,27 @@
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000128533",
-    "bizinfo:PBLN_000000000128530",
-    "bizinfo:PBLN_000000000128538",
-    "bizinfo:PBLN_000000000128486",
-    "bizinfo:PBLN_000000000128505",
-    "bizinfo:PBLN_000000000128531",
-    "bizinfo:PBLN_000000000128520",
-    "bizinfo:PBLN_000000000128534",
-    "bizinfo:PBLN_000000000128527",
-    "bizinfo:PBLN_000000000128432",
-    "bizinfo:PBLN_000000000128519",
-    "bizinfo:PBLN_000000000128474",
-    "bizinfo:PBLN_000000000128532",
-    "bizinfo:PBLN_000000000128518",
-    "bizinfo:PBLN_000000000128528",
-    "bizinfo:PBLN_000000000128473",
-    "bizinfo:PBLN_000000000128510",
-    "bizinfo:PBLN_000000000128469",
-    "bizinfo:PBLN_000000000128524"
+    "bizinfo:PBLN_000000000128525",
+    "bizinfo:PBLN_000000000128523",
+    "bizinfo:PBLN_000000000128506"
   ],
   "published": [
-    "bizinfo:PBLN_000000000128533",
-    "bizinfo:PBLN_000000000128530",
-    "bizinfo:PBLN_000000000128538",
-    "bizinfo:PBLN_000000000128486",
-    "bizinfo:PBLN_000000000128505",
-    "bizinfo:PBLN_000000000128531",
-    "bizinfo:PBLN_000000000128520",
-    "bizinfo:PBLN_000000000128534",
-    "bizinfo:PBLN_000000000128527",
-    "bizinfo:PBLN_000000000128432",
-    "bizinfo:PBLN_000000000128519",
-    "bizinfo:PBLN_000000000128474",
-    "bizinfo:PBLN_000000000128532",
-    "bizinfo:PBLN_000000000128518",
-    "bizinfo:PBLN_000000000128528",
-    "bizinfo:PBLN_000000000128473",
-    "bizinfo:PBLN_000000000128510",
-    "bizinfo:PBLN_000000000128469",
-    "bizinfo:PBLN_000000000128524"
+    "bizinfo:PBLN_000000000128525",
+    "bizinfo:PBLN_000000000128523",
+    "bizinfo:PBLN_000000000128506"
   ],
   "stale": [],
   "missing": [],
   "rejected": [],
   "skipped": [
     {
-      "id": "bizinfo:PBLN_000000000128513",
-      "reason": "강원 농촌융복합활성화 기능보강 — 농업법인(영농조합·농업회사법인)과 도내 농촌융복합인증 경영체 전용, 소상공인·자영업자 직접 신청 대상 아님"
+      "id": "bizinfo:PBLN_000000000128465",
+      "reason": "산청군 농산물 건조기·저온저장고 지원 — 농업경영체 등록 농업인(관내 주민등록·농지) 전용, 법인·소상공인·자영업자 신청 대상 아님"
     }
   ],
   "errors": [],
   "indexnow": {
-    "urls": 19,
+    "urls": 3,
     "status": 200,
     "skipped": null,
     "error": null
