@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
+// 소셜 로그인 활성화 여부는 런타임 환경변수로 정해지므로 빌드 시점에 굳히지 않는다
+export const dynamic = "force-dynamic";
+
 const ext = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 export default function PrivacyPage() {
