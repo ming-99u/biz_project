@@ -114,7 +114,7 @@ export default function SignupForm({ enabled }: { enabled: ProviderId[] }) {
           만 14세 이상임을 확인한 것으로 봐요.
         </Text>
       )}
-      {enabled.length > 0 && <Divider label="또는 이메일로 가입" />}
+      <Divider label="또는 이메일로 가입" />
 
       <form onSubmit={handleSubmit}>
         <VStack gap={3}>

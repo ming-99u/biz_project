@@ -163,7 +163,7 @@ PYTHONPATH=src python tools/verify_attachments.py --bizinfo PBLN_000000000128155
 - `AUTH_SECRET` — 세션 서명 키(32바이트 이상). 회원 로그인에 꼭 필요
 - `SUPABASE_URL` · `SUPABASE_SERVICE_KEY` — 회원·게시판 서버 접근(서버 전용)
 - `ADMIN_EMAILS` · `biz_members.is_admin` — 운영자 판별(비우면 아무도 운영자가 아니다)
-- `KAKAO_/NAVER_/GOOGLE_CLIENT_ID·SECRET` — 있는 것만 소셜 로그인 버튼이 뜬다
+- `KAKAO_/NAVER_/GOOGLE_CLIENT_ID·SECRET` — 있는 것만 소셜 로그인 버튼이 켜진다. Google 은 네 사이트 공통 이름 `GOOGLE_OAUTH_CLIENT_ID·SECRET` 을 먼저 보고 `GOOGLE_CLIENT_ID·SECRET` 을 폴백으로 받으며, 키가 없으면 로그인 화면에 '준비 중' 비활성 버튼만 보인다(리디렉션 URI: `https://biz.mmooaa.com/api/auth/callback/google`)
 - `RESEND_API_KEY` · `RESEND_FROM` — 비밀번호 재설정 메일(없으면 안내만)
 - `ADSENSE_CLIENT_ID·CLIENT_SECRET·REFRESH_TOKEN` — 운영자 애드센스 지표
 - `NEXT_PUBLIC_ADSENSE_SLOT_*` — 지면별 광고 단위 ID(없으면 광고를 그리지 않는다)
