@@ -1,10 +1,10 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-27T23:39:04+00:00",
+  "applied_at": "2026-12-28T23:36:17+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 3,
-    "published": 3,
+    "applied": 16,
+    "published": 16,
     "stale": 0,
     "missing": 0,
     "rejected": 0,
@@ -12,27 +12,53 @@
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000128525",
-    "bizinfo:PBLN_000000000128523",
-    "bizinfo:PBLN_000000000128506"
+    "bizinfo:PBLN_000000000128558",
+    "bizinfo:PBLN_000000000128562",
+    "bizinfo:PBLN_000000000128557",
+    "bizinfo:PBLN_000000000128548",
+    "bizinfo:PBLN_000000000128555",
+    "bizinfo:PBLN_000000000128550",
+    "bizinfo:PBLN_000000000128547",
+    "bizinfo:PBLN_000000000128552",
+    "bizinfo:PBLN_000000000128561",
+    "bizinfo:PBLN_000000000128556",
+    "bizinfo:PBLN_000000000128553",
+    "bizinfo:PBLN_000000000128545",
+    "bizinfo:PBLN_000000000128542",
+    "bizinfo:PBLN_000000000128546",
+    "bizinfo:PBLN_000000000128543",
+    "bizinfo:PBLN_000000000128544"
   ],
   "published": [
-    "bizinfo:PBLN_000000000128525",
-    "bizinfo:PBLN_000000000128523",
-    "bizinfo:PBLN_000000000128506"
+    "bizinfo:PBLN_000000000128558",
+    "bizinfo:PBLN_000000000128562",
+    "bizinfo:PBLN_000000000128557",
+    "bizinfo:PBLN_000000000128548",
+    "bizinfo:PBLN_000000000128555",
+    "bizinfo:PBLN_000000000128550",
+    "bizinfo:PBLN_000000000128547",
+    "bizinfo:PBLN_000000000128552",
+    "bizinfo:PBLN_000000000128561",
+    "bizinfo:PBLN_000000000128556",
+    "bizinfo:PBLN_000000000128553",
+    "bizinfo:PBLN_000000000128545",
+    "bizinfo:PBLN_000000000128542",
+    "bizinfo:PBLN_000000000128546",
+    "bizinfo:PBLN_000000000128543",
+    "bizinfo:PBLN_000000000128544"
   ],
   "stale": [],
   "missing": [],
   "rejected": [],
   "skipped": [
     {
-      "id": "bizinfo:PBLN_000000000128465",
-      "reason": "산청군 농산물 건조기·저온저장고 지원 — 농업경영체 등록 농업인(관내 주민등록·농지) 전용, 법인·소상공인·자영업자 신청 대상 아님"
+      "id": "bizinfo:PBLN_000000000128549",
+      "reason": "경남 수소모빌리티 규제자유특구 실증특례를 받은 특구사업자 전용 책임보험료 지원 — 소상공인·일반 자영업자는 신청 대상이 아니고, 원문 PDF 글자 뒤섞임으로 지원 금액도 확인 불가"
     }
   ],
   "errors": [],
   "indexnow": {
-    "urls": 3,
+    "urls": 16,
     "status": 200,
     "skipped": null,
     "error": null
