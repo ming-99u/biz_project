@@ -65,9 +65,10 @@ class SnapshotPreTrimWindowTest(unittest.TestCase):
             self.assertEqual(guide.get("documents"), ["사업자등록증명"], "서류 배지가 읽는 documents 는 남긴다")
             self.assertEqual(row["attachments"][0]["name"], "공고문.hwp", "활성 행 attachments 는 남긴다")
             self.assertNotIn("attachment_summary", guide, "활성 행 guide.attachment_summary 제거")
-            self.assertEqual(guide.get("targets"), ["소상공인"], "활성 targets 는 사용자 결정 전이라 남긴다")
-            self.assertEqual(guide.get("pitfalls"), ["예산 소진 시 조기 마감"] * 3)
-            self.assertEqual(guide.get("exclusions"), ["휴·폐업 기업"])
+            # 2026-12-28: 활성 행 targets·pitfalls·exclusions 도 예산과 무관하게 먼저 던다(test_1228_biz.py)
+            self.assertNotIn("targets", guide)
+            self.assertNotIn("pitfalls", guide)
+            self.assertNotIn("exclusions", guide)
         self.assertLess(ai_refine.snapshot_bytes(trimmed), before)
         self.assertEqual(len(trimmed), len(rows), "행 수는 그대로")
 

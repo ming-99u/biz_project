@@ -845,8 +845,9 @@ class SnapshotTest(unittest.TestCase):
     def test_trim_snapshot_drops_closed_guide_extras_before_guide_text(self):
         """2026-12-22 — 마감 글의 guide 부가 칸(제외·서류·대상·함정·첨부 요약)을 guide_text 보다 먼저 던다.
 
-        상한과 무관하게 마감 글부터 덜어 스냅샷 여유를 만든다. 마감 글의 guide_text·headline·limit_text 와
-        활성 글의 부가 칸은 남는다.
+        상한과 무관하게 마감 글부터 덜어 스냅샷 여유를 만든다. 마감 글의 guide_text·headline·limit_text 는 남는다.
+        2026-12-28: 활성 글의 guide 부가 칸(exclusions·targets·pitfalls)도 예산과 무관하게 먼저 던다 —
+        documents(카드 '서류' 배지)와 guide_text 는 남는다(test_1228_biz.py).
         """
 
         def row(index: int, status: str, end: str) -> dict:
@@ -880,7 +881,10 @@ class SnapshotTest(unittest.TestCase):
             self.assertEqual(r["guide"]["limit_text"], "5,000만원")
             self.assertEqual(r["hashtags"], ["소상공인"])
         for r in opened:
-            self.assertIn("exclusions", r["guide"], "활성 글의 부가 칸은 그대로")
+            # 2026-12-28: 활성 글의 부가 칸도 예산과 무관하게 먼저 던다(12-22에는 남겼다)
+            for key in ("exclusions", "targets", "pitfalls", "attachment_summary"):
+                self.assertNotIn(key, r["guide"])
+            self.assertEqual(r["guide"].get("documents"), ["사업자등록증명"] * 10, "documents 는 남긴다")
             self.assertTrue(r["guide"].get("guide_text"))
 
     def test_scale_amount_values_reads_spaced_and_budget_receive_labels(self):

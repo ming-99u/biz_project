@@ -173,7 +173,11 @@ jobs:
                 esac
                 code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "${headers[@]}" "$@" "$loc" 2>/dev/null || echo 000)
                 if [ "$code" = "200" ]; then
+                  # 2026-12-28: RSC 프리페치 원 주소(?_rsc=warm)는 Next.js 가 정식 해시 주소(?_rsc=…)로 돌려주는 307 이 정상이라
+                  # 다시 불러도 307 이다. 리다이렉트 대상이 200 이었으면 원 주소를 다시 불러온 응답이 307 이어도 성공으로 센다
+                  # (배포 워밍이 '91/104'·'99/104 200' 로 거짓 미달을 찍던 원인).
                   code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 25 "${headers[@]}" "$@" "$base$path" 2>/dev/null || echo 000)
+                  [ "$code" = "307" ] && code=200
                 fi
               fi
             fi
