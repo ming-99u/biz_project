@@ -740,7 +740,11 @@ class SnapshotTest(unittest.TestCase):
         # sections·quality·evidence·forms 를 던진 뒤에야 상한 안에 들어오게 한다
         trimmed, note = ai_refine.trim_snapshot(rows, budget=full - 30_000)
         self.assertLessEqual(ai_refine.snapshot_bytes(trimmed), full - 30_000)
-        self.assertTrue(all(r["guide"].get("guide_text") for r in trimmed), f"guide_text 가 보존돼야 한다: {note}")
+        active = [r for r in trimmed if r["status"] == "open"]
+        closed = [r for r in trimmed if r["status"] == "closed"]
+        self.assertTrue(all(r["guide"].get("guide_text") for r in active), f"활성 글 guide_text 가 보존돼야 한다: {note}")
+        # 2026-12-29: 마감 글의 해설 본문은 예산과 무관하게 선제로 던진다
+        self.assertTrue(all("guide_text" not in r["guide"] for r in closed), f"마감 글 guide_text 선제 제거: {note}")
         self.assertIn("해설 내부 칸", note)
         dropped = [r for r in trimmed if "sections" not in r["guide"]]
         self.assertTrue(dropped, "sections 를 던진 행이 있다")
@@ -750,7 +754,8 @@ class SnapshotTest(unittest.TestCase):
             self.assertNotIn("forms", r["guide"])
             self.assertTrue(r["guide"].get("hasForms"), "forms 는 hasForms 불리언으로 남긴다")
         self.assertTrue(all("hashtags" in r for r in trimmed), "해시태그는 지우지 않는다")
-        self.assertNotIn("해설 본문", note.replace("마감 글 해설 본문", ""))
+        # 예산 단계에서 해설 본문을 더 던지지 않았다(선제 단계의 마감 글 guide_text 제외)
+        self.assertNotIn("해설 본문", note.replace("마감 글 해설 본문(선제)", ""))
 
     def test_trim_snapshot_keeps_closed_hashtags_when_trimming(self):
         """2026-12-20 — 마감 글의 hashtags 를 지우면 isOffTopic(제목+해시태그) 판정이 바뀌어 무관 공고 3건이 되살아났다."""
@@ -877,7 +882,8 @@ class SnapshotTest(unittest.TestCase):
         for r in closed:
             for key in ("exclusions", "documents", "targets", "pitfalls", "attachment_summary"):
                 self.assertNotIn(key, r["guide"])
-            self.assertTrue(r["guide"].get("guide_text"), "마감 글의 해설 본문은 남는다")
+            # 2026-12-29: 마감 글의 해설 본문도 선제로 던진다
+            self.assertNotIn("guide_text", r["guide"], "마감 글 guide_text 선제 제거")
             self.assertEqual(r["guide"]["limit_text"], "5,000만원")
             self.assertEqual(r["hashtags"], ["소상공인"])
         for r in opened:

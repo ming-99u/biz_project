@@ -292,7 +292,7 @@ _FIGURE = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(?:(조|억|천만|백만|만|천)
 _BRACKET = re.compile(r"[\(\[]([^\)\]]{0,24})[\)\]]")
 _TABLE_UNIT_WORDS = ("억원", "천만원", "백만원", "만원", "천원", "원")  # 긴 단위부터 본다
 _TABLE_UNIT_WON = {"억원": 10**8, "천만원": 10**7, "백만원": 10**6, "만원": 10**4, "천원": 10**3, "원": 1}
-_TABLE_MONEY_LABEL = re.compile(r"금액|한도|단가|지원금|지급액|보조금|융자|대출|비용|요금|임차료|인센티브|수당")
+_TABLE_MONEY_LABEL = re.compile(r"금액|한도|단가|지원금|지급액|보조금|융자|대출|비용|요금|임차료|인센티브|수당|연구비")
 _CELL_NUMBER = re.compile(r"^(\d[\d,]*(?:\.\d+)?)\s*(억원|천만원|백만원|만원|천원|원)?$")
 # 2026-12-25: 128497 — PDF 표가 `|` 파이프 없이 줄 단위 숫자로만 나온다.
 #   `(금액 단위: 백만원)` 아래 `② R&D 00개 56 8 16` 처럼. 단위 선언 뒤 가까운 줄의 숫자 중
@@ -323,9 +323,19 @@ def _ratio_row_figures(line: str) -> list[tuple[str, str]]:
 
 
 def _explicit_unit(line: str) -> str | None:
-    """`단위: 백만원` 처럼 단위를 분명히 밝힌 줄 — 그 뒤 파이프 없는 표 숫자도 읽는다."""
-    found = re.search(r"단위\s*[:：]?\s*(억원|천만원|백만원|만원|천원|원)", line)
-    return found.group(1) if found else None
+    """`단위: 백만원` · `(단위: 개, 백만원)` 처럼 단위를 분명히 밝힌 줄 — 그 뒤 파이프 없는 표 숫자도 읽는다.
+
+    2026-12-29 128542: 머리줄이 `(단위: 개, 백만원)` 처럼 괄호 안에 개수와 금액 단위를 함께 적었다 —
+    예전 정규식은 `단위:` 바로 뒤에 금액 단위가 와야 해서 이 꼴을 못 읽었다.
+    """
+    found = re.search(r"단위\s*[:：]?\s*([^\)\]\n]{0,30})", line)
+    if not found:
+        return None
+    segment = found.group(1)
+    for word in _TABLE_UNIT_WORDS:
+        if word in segment:
+            return word
+    return None
 
 
 def _unitless_row_numbers(line: str) -> list[str]:
@@ -346,9 +356,9 @@ def _table_unit(line: str) -> str | None:
 
     괄호 안과 `단위:` 뒤만 본다 — `지원금액` 의 '지원' 에 들어 있는 '원' 을 단위로 잘못 읽지 않게.
     """
-    found = re.search(r"단위\s*[:：]?\s*(억원|천만원|백만원|만원|천원|원)", line)
+    found = _explicit_unit(line)
     if found:
-        return found.group(1)
+        return found
     if not _TABLE_MONEY_LABEL.search(line):
         return None
     for inner in _BRACKET.findall(line):
@@ -453,6 +463,11 @@ def scale_amount_values(text: str) -> set[str]:
     return scale - receive
 
 
+# RFP(과제제안요구서) 형 R&D 공고의 한도 대체 문구 (2026-12-29) — 금액이 과제별로 다르거나 RFP 첨부에만 있다.
+_RFP_CUE = re.compile(r"과제제안요구서|RFP")
+_RFP_LIMIT_FALLBACK = "과제별 RFP 참조"
+
+
 def _table_figures_of_item(item: dict[str, Any]) -> dict[str, str]:
     """받은 글(queue item) 안의 표 셀 숫자 — 원문 조각과 공고 요약 칸에서 읽는다."""
     out: dict[str, str] = {}
@@ -523,6 +538,10 @@ def build_guide(
 
     base = dict(row.get("guide") or {})
     guide = {**base, **written}
+    # 2026-12-29: RFP(과제제안요구서) 형 R&D 공고 — 금액이 과제별 RFP 에만 있어 한도 칸이 비었다(128542·128543·128552).
+    # 카드 금액 칸이 빈 채로 나가지 않게 대체 안내를 싣는다. 금액을 확인한 공고는 AI 가 적은 limit_text 를 그대로 쓴다.
+    if not str(guide.get("limit_text") or "").strip() and _RFP_CUE.search(text or ""):
+        guide["limit_text"] = _RFP_LIMIT_FALLBACK
     guide.update(
         missing=refine.missing_of(guide),
         refined_by=AI,
@@ -934,6 +953,11 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     여유가 240,889B(10.71%) → 620,936B(27.6%) 로 넓어진다(신규 약 68건 수용).
     documents(카드 '서류' 배지)·hashtags(무관 공고 판정)·headline·guide_text 는 남긴다.
     마감 guide_text 축약·활성 summary 150자·활성 attachments(2단계 C·D·E)는 여유가 15% 아래로 떨어질 때 꺼낸다.
+    2026-12-29: 예산과 무관하게 마감 행의 해설 본문(guide.guide_text)을 먼저 던다 — 실측 마감 222행 -167,636B,
+    486행 1,672,005B 여유 577,995B(25.69%) → 745,632B(33.14%)(신규 약 72건 수용, 30건/일 2.4일분 → 7일).
+    마감 행의 headline·limit_text·hashtags 와 활성 행의 guide_text·documents 는 남긴다.
+    활성 documents(B −91,450B)·활성 attachments(C −104,997B)·활성 guide_text 150자 컷(D)·활성 summary 150자 컷(E)은
+    여유가 15% 아래로 다가올 때 꺼내는 2단계로 둔다(상세가 천첷해지므로 미리 덜지 않는다).
     """
 
     def size_of(row: dict[str, Any]) -> int:
@@ -1066,6 +1090,23 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
     active_summary_rows = 0
     active_attach_rows = 0
     active_extra_rows = 0
+    closed_text_rows = 0
+
+    def drop_closed_guide_text(row: dict[str, Any]) -> bool:
+        """마감 글의 해설 본문(guide.guide_text)을 던다 — 상한과 무관하게 먼저 (2026-12-29).
+
+        화면은 상세를 DB(guide)에서 먼저 읽고, 마감된 공고의 해설 본문은 이미 지난 공고라 값이 가장 작다.
+        실데이터 마감 222행에서 약 167,636B — 여유 25.69% → 33.14%(신규 약 72건 수용).
+        headline·limit_text·hashtags 와 활성 글의 guide_text·documents 는 남긴다.
+        """
+        if _trim_priority(row)[0] != 0:
+            return False
+        guide = row.get("guide")
+        if not isinstance(guide, dict) or "guide_text" not in guide:
+            return False
+        row["guide"] = {key: value for key, value in guide.items() if key != "guide_text"}
+        return True
+
     for index, row in enumerate(current):
         before = sizes[index]
         removed_unused = drop_unused_guide_fields(row)
@@ -1077,6 +1118,8 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
         removed_active_summary = drop_active_attachment_summary(row)
         removed_active_attach = drop_active_attachment_text(row)
         removed_active_extra = drop_active_guide_extras(row)
+        # 2026-12-29: 마감 행의 해설 본문도 예산과 무관하게 먼저 덜는다
+        removed_closed_text = drop_closed_guide_text(row)
         if (
             removed_unused
             or removed_dup
@@ -1086,6 +1129,7 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
             or removed_active_summary
             or removed_active_attach
             or removed_active_extra
+            or removed_closed_text
         ):
             sizes[index] = size_of(row)
             total -= before - sizes[index]
@@ -1097,6 +1141,7 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
             active_summary_rows += 1 if removed_active_summary else 0
             active_attach_rows += 1 if removed_active_attach else 0
             active_extra_rows += 1 if removed_active_extra else 0
+            closed_text_rows += 1 if removed_closed_text else 0
     if dup_rows:
         steps.append(f"중복 부가 칸 {dup_rows}건 뺌")
     if unused_rows:
@@ -1113,6 +1158,8 @@ def trim_snapshot(rows: list[dict[str, Any]], *, budget: int = SNAPSHOT_BUDGET_B
         steps.append(f"활성 글 첨부 본문 {active_attach_rows}건 뺌")
     if active_extra_rows:
         steps.append(f"활성 글 해설 부가 칸 {active_extra_rows}건 뺌")
+    if closed_text_rows:
+        steps.append(f"마감 글 해설 본문(선제) {closed_text_rows}건 뺌")
     if total <= budget:
         return current, "·".join(steps) or "그대로"
 

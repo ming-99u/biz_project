@@ -439,17 +439,44 @@ def sido_of(value: object) -> str | None:
     return None
 
 
+# 제목의 시도 여러 개를 가르는 기호 — `[서울ㆍ경기ㆍ인천]` 처럼 전각 점·쉼표·공백을 쓴다
+_SIDO_TOKEN_SPLIT = re.compile(r"[ㆍ·・,，/|]+|\s+및\s+|\s+")
+
+
+def _sidos_in(value: object) -> list[str]:
+    """글 속에 적힌 시도를 등장 순서대로 모은다 — `서울ㆍ경기ㆍ인천` → ['서울', '경기', '인천']."""
+    text = clean(value)
+    if not text:
+        return []
+    if "전국" in text:
+        return ["전국"]
+    found: list[str] = []
+    for token in _SIDO_TOKEN_SPLIT.split(text):
+        token = token.strip()
+        if not token:
+            continue
+        short = sido_of(token)
+        if short and short not in found:
+            found.append(short)
+    return found
+
+
 def region_from_title(title: object) -> str | None:
-    """제목만 보고 아는 지역 — 앞머리 `[경북]`, 또는 제목 속 '전북형'·'서울시' 같은 표기."""
+    """제목만 보고 아는 지역 — 앞머리 `[경북]`, 또는 제목 속 '전북형'·'서울시' 같은 표기.
+
+    2026-12-29 128562: `[서울ㆍ경기ㆍ인천] 2027년 맞춤형 매력 일자리사업 …` — 대괄호 안 시도가 여럿이면
+    첫 시도만이 아니라 `서울·경기·인천` 으로 모두 남긴다(목록 필터가 region.includes 로 찾는다).
+    """
     text = clean(title)
     if not text:
         return None
     bracket = _TITLE_BRACKET.match(text)
     if bracket:
-        inside = sido_of(bracket.group(1))
+        inside = _sidos_in(bracket.group(1))
         if inside:
-            return inside
-    return sido_of(text)
+            return "·".join(inside)
+    outside = _sidos_in(text)
+    return "·".join(outside) if outside else None
 
 
 def region_from_provider(provider: object) -> str | None:
