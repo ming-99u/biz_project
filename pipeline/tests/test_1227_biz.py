@@ -56,7 +56,8 @@ class SnapshotPreTrimWindowTest(unittest.TestCase):
             self.assertNotIn("attachments", row, "마감 행 attachments 제거")
             self.assertLessEqual(len(row["summary"]), ai_refine._CLOSED_SUMMARY_CHARS)
             self.assertEqual(row["hashtags"], ["소상공인", "자금"], "해시태그는 남긴다(무관 공고 판정)")
-            self.assertTrue(row["guide"].get("guide_text"), "마감 행 해설 본문도 남긴다")
+            self.assertNotIn("guide_text", row["guide"], "2026-12-29: 마감 행 해설 본문은 선제로 던진다")
+            self.assertTrue(row["guide"].get("headline"), "마감 행 headline 은 남긴다")
         # 100자 이하의 짧은 요약은 그대로
         self.assertEqual(closed[1]["summary"], "짧은 요약")
         self.assertEqual(len(closed[0]["summary"]), ai_refine._CLOSED_SUMMARY_CHARS)

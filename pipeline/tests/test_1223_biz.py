@@ -67,7 +67,11 @@ class SnapshotPreemptiveHeavyDropTest(unittest.TestCase):
                 self.assertNotIn(key, guide)
             self.assertTrue(guide.get("hasForms"), "forms 는 hasForms 불리언으로 남긴다")
             # 목록·카드·상세 폴백이 쓰는 필수 칸은 그대로
-            self.assertEqual(guide["guide_text"], "나" * 300)
+            if row["status"] == "closed":
+                # 2026-12-29: 마감 행의 해설 본문은 선제 단계에서 던진다
+                self.assertNotIn("guide_text", guide, "마감 행 guide_text 는 선제로 뺀다")
+            else:
+                self.assertEqual(guide["guide_text"], "나" * 300)
             self.assertEqual(guide["headline"], "해설")
             self.assertEqual(guide["limit_text"], "최대 2억원")
             self.assertEqual(row["hashtags"], ["소상공인", "자금"])

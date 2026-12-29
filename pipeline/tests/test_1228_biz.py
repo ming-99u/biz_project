@@ -83,7 +83,9 @@ class ActiveHeavyPreTrimTest(unittest.TestCase):
         for row in trimmed:
             self.assertNotIn("attachments", row, "마감 행 attachments 제거(12-27)")
             self.assertLessEqual(len(row["summary"]), ai_refine._CLOSED_SUMMARY_CHARS)
-            self.assertTrue(row["guide"].get("guide_text"), "마감 행 해설 본문은 남긴다")
+            # 2026-12-29: 마감 행 해설 본문은 선제로 던진다 — headline·limit_text·hashtags 는 남는다
+            self.assertNotIn("guide_text", row["guide"], "마감 행 guide_text 선제 제거")
+            self.assertTrue(row["guide"].get("headline"))
             self.assertEqual(row["hashtags"], ["소상공인", "자금"])
 
 

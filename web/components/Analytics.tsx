@@ -16,6 +16,8 @@ type W = Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void }
 
 /** 같은 경로를 두 번 세지 않게 (개발 모드 StrictMode 는 effect 를 두 번 실행한다) */
 let lastSent: string | null = null;
+/** config 를 이미 보낸 GA 측정 ID — gtag.js 가 먼저 로드돼 w.gtag 가 이미 있어도 한 번은 보내야 한다 */
+let configuredId: string | null = null;
 
 export default function Analytics({ gaId }: { gaId: string }) {
   const pathname = usePathname() || "/";
@@ -30,6 +32,12 @@ export default function Analytics({ gaId }: { gaId: string }) {
         w.dataLayer!.push(arguments);
       };
       w.gtag("js", new Date());
+    }
+    // 2026-12-29: 예전에는 config 가 `if (!w.gtag)` 안에 있어, next/script 가 먼저 로드되면 건너뛰었다.
+    // 그러면 gtag.js 자동 page_view 가 page_type 없이 나가 GA4 페이지 유형이 (not set) 으로 찼다.
+    // 가드 밖에서 gaId 당 한 번 확실히 config(send_page_view:false) 를 보낸다.
+    if (configuredId !== gaId) {
+      configuredId = gaId;
       w.gtag("config", gaId, { send_page_view: false });
     }
     if (lastSent === pathname) return;

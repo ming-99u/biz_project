@@ -810,12 +810,13 @@ def _pick_period(program: dict[str, Any], lines: list[str], evidence: list[str])
     if program.get("apply_start") and program.get("apply_end"):
         return {}
     found: list[tuple[int, dict[str, Any], str]] = []
+    notice_date = _notice_date_of(program, lines)
     for line in lines:
         stripped = _BULLET.sub("", line).strip()
         match = _PERIOD_LABEL.match(stripped)
         if not match:
             continue
-        parsed = _parse_period(match.group("body")[:140])
+        parsed = _parse_period(match.group("body")[:140], notice_date=notice_date)
         if not parsed:
             continue
         score = (2 if parsed.get("start") else 0) + (2 if parsed.get("end") else 0) + (1 if parsed.get("always") else 0)
@@ -831,7 +832,36 @@ def _pick_period(program: dict[str, Any], lines: list[str], evidence: list[str])
     return dict(best[1])
 
 
-def _parse_period(body: str) -> dict[str, Any]:
+# 공고일 — 공고문 앞머리에 홀로 적힌 날짜(`2026년 12월 24일`) 또는 수집된 날짜
+_NOTICE_DATE_LINE = re.compile(
+    r"^\s*(?:공고일|게시일|등록일)?\s*[:：]?\s*"
+    r"(20\d{2})\s*[.년/-]\s*(\d{1,2})\s*[.월/-]\s*(\d{1,2})\s*일?\s*(?:공고|기준|현재)?\s*$"
+)
+# "공고일로부터 ~ 2027.11.30."처럼 시작일을 공고일로 적은 기간 문구 (2026-12-29 128561)
+_FROM_NOTICE_DATE = re.compile(r"공고일\s*(?:로부터|부터)")
+
+
+def _notice_date_of(program: dict[str, Any], lines: list[str]) -> str | None:
+    """공고일 — 공고문 앞머리의 날짜 우선, 없으면 원문 수정일·기업마당 등록일."""
+    for line in lines[:60]:
+        match = _NOTICE_DATE_LINE.match(line)
+        if not match:
+            continue
+        try:
+            return dt.date(*(int(part) for part in match.groups())).isoformat()
+        except ValueError:
+            continue
+    extra = program.get("extra") if isinstance(program.get("extra"), dict) else {}
+    for value in (program.get("updated_at"), extra.get("registered_at")):
+        text = str(value or "").strip()[:10].replace(".", "-").replace("/", "-")
+        try:
+            return dt.date.fromisoformat(text).isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_period(body: str, *, notice_date: str | None = None) -> dict[str, Any]:
     """'‘26. 10. 23.(금) ~ 12. 24.(목) (연중 수시)' → start/end/always/deadline_time."""
     text = _SPACES.sub(" ", str(body or "")).strip()
     always = bool(_ALWAYS_PHRASE.search(text))
@@ -871,6 +901,10 @@ def _parse_period(body: str) -> dict[str, Any]:
                 result["deadline_time"] = time
         else:
             result["start"] = value.isoformat()
+    if notice_date and not result.get("start") and result.get("end") and _FROM_NOTICE_DATE.search(text):
+        # "공고일로부터 ~ 2027.11.30." — 시작일은 공고일이다 (2026-12-29 128561)
+        if notice_date <= result["end"]:
+            result["start"] = notice_date
     if always and not result.get("end"):
         result["always"] = True
         if "소진" in text:
@@ -881,6 +915,15 @@ def _parse_period(body: str) -> dict[str, Any]:
             result["note"] = "상시 접수"
         elif "수시" in text or "연중" in text:
             result["note"] = "연중 수시"
+    elif always and result.get("end"):
+        # 끝 날짜가 있어도 "사업비 소진 시까지 상시 접수"처럼 병기한 문구는 그대로 남긴다 (2026-12-29 128561)
+        phrase = re.search(r"[\(（]\s*([^\)（]{2,30}?소진[^\)（]{0,20})\s*[\)）]", text)
+        if phrase:
+            result["note"] = _SPACES.sub(" ", phrase.group(1)).strip()
+        elif "소진" in text:
+            result["note"] = "예산 소진 시까지"
+        elif "상시" in text:
+            result["note"] = "상시 접수"
     return result
 
 
@@ -889,6 +932,20 @@ _MONTHLY_RANGE = re.compile(
     r"(?<!\d)(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*[~∼〜]\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?(?!\d)"
 )
 _YEAR_IN_LINE = re.compile(r"(20\d{2})\s*년")
+# 회차 표 — `1차 (1.11.~1.20.) | 2차 (4.5.~4.9.) …` 앞줄 머리글에 `접수일정` 이 있다 (2026-12-29 128547)
+_SCHEDULE_HEADER = re.compile(r"접수\s*일정|신청\s*기간|접수\s*기간")
+_ROUND_MARK = re.compile(r"\d+\s*차\s*\(")
+_ROUND_ITEM = re.compile(r"(\d+)\s*차\s*\(\s*([^)]{2,40}?)\s*\)")
+
+
+def _round_note(line: str) -> str:
+    """`1차 (1.11.~1.20.) | 2차 (…)` → `1회차 1.11~1.20 · 2회차 4.5~4.9 · …` (2026-12-29 128547)."""
+    parts: list[str] = []
+    for number, span in _ROUND_ITEM.findall(line):
+        text = re.sub(r"\s+", "", span).replace(".~", "~").strip(".")
+        if text:
+            parts.append(f"{int(number)}회차 {text}")
+    return " · ".join(parts)
 
 
 def _pick_monthly_schedule(lines: list[str], evidence: list[str], program: dict[str, Any] | None = None) -> dict[str, Any] | None:
@@ -909,54 +966,62 @@ def _pick_monthly_schedule(lines: list[str], evidence: list[str], program: dict[
             continue
         # 일정 표의 줄만 — 신청·접수·심사 같은 일정 낱말이 있는 줄(예: `온라인신청 | 01.04.~ 01.08.`)
         if not re.search(r"신청|접수|모집|심사|일정", line):
-            continue
-        year = None
+            # 2026-12-29 128547: `1차 (1.11.~1.20.) | 2차 (…)` 회차 줄은 앞 머리글(`자금명 | 지원 규모 | 접수일정`)에만
+            # 일정 낱말이 있다 — 회차 표식이 있고 앞 1~2줄이 접수·신청 일정 머리글이면 회차 표로 인정한다.
+            header = " ".join(lines[max(0, index - 2): index])
+            if not (_ROUND_MARK.search(line) and _SCHEDULE_HEADER.search(header)):
+                continue
+        nearby_year = None
         for back in (index, index - 1, index - 2, index - 3, index - 4):
             if back < 0:
                 break
             m = _YEAR_IN_LINE.search(lines[back])
             if m:
-                year = int(m.group(1))
+                nearby_year = int(m.group(1))
                 break
-        if year is None:
-            year = title_year or today.year
-        windows: list[tuple[dt.date, dt.date]] = []
-        for match in _MONTHLY_RANGE.finditer(line):
-            m1, d1, m2, d2 = (int(part) for part in match.groups())
-            try:
-                start = dt.date(year, m1, d1)
-                end = dt.date(year, m2, d2)
-            except ValueError:
-                continue
-            if end < start:
-                try:
-                    end = end.replace(year=year + 1)
-                except ValueError:
-                    continue
-            windows.append((start, end))
-        # 해가 안 적힌 내년 일정(예: 12월에 보는 1월 공고) — 모두 지났으면 내년으로 한 번 더 본다
-        if windows and all(end < today for _, end in windows) and year == today.year and title_year is None:
-            later: list[tuple[dt.date, dt.date]] = []
+        # 앞줄의 해가 다른 해일 수 있다 — 128547 은 앞줄의 `2026년`(제외 조건 문장)을 먼저 보고 2027년 회차를 놓쳤다.
+        # 가까운 해 → 제목의 해 → (둘 다 없으면) 올해·내년 순으로, 오늘 이후 회차가 있는 해를 골라 쓴다.
+        candidates: list[int] = []
+        for candidate in (
+            nearby_year,
+            title_year,
+            None if title_year else today.year,
+            None if title_year else today.year + 1,
+        ):
+            if candidate and candidate not in candidates:
+                candidates.append(candidate)
+
+        def windows_of(year: int) -> list[tuple[dt.date, dt.date]]:
+            out: list[tuple[dt.date, dt.date]] = []
             for match in _MONTHLY_RANGE.finditer(line):
                 m1, d1, m2, d2 = (int(part) for part in match.groups())
                 try:
-                    start = dt.date(year + 1, m1, d1)
-                    end = dt.date(year + 1, m2, d2)
+                    start = dt.date(year, m1, d1)
+                    end = dt.date(year, m2, d2)
                 except ValueError:
                     continue
                 if end < start:
                     try:
-                        end = end.replace(year=year + 2)
+                        end = end.replace(year=year + 1)
                     except ValueError:
                         continue
-                later.append((start, end))
-            windows = later
-        upcoming = sorted((start, end) for start, end in windows if end >= today)
+                out.append((start, end))
+            return out
+
+        upcoming: list[tuple[dt.date, dt.date]] = []
+        for candidate_year in candidates:
+            upcoming = sorted((start, end) for start, end in windows_of(candidate_year) if end >= today)
+            if upcoming:
+                break
         if not upcoming:
             continue
         start, end = upcoming[0]
         evidence.append(_clip(line, 120))
-        return {"start": start.isoformat(), "end": end.isoformat()}
+        result = {"start": start.isoformat(), "end": end.isoformat()}
+        note = _round_note(line)
+        if note:
+            result["note"] = note
+        return result
     return None
 
 
