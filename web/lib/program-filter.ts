@@ -302,18 +302,40 @@ export function isOffTopic(program: Pick<FilterableProgram, "name" | "hashtags">
  * 바꿨다(실측 2.1ms/회). Workers 무료 플랜 CPU 10ms 안에서 이 일이 작지 않고, 크롤러가 검색 주소를
  * 거듭 부르면 그대로 쌓였다. 만들어 둔 줄은 카드 객체에 붙은 WeakMap 에 두므로 브라우저로 내려가는
  * JSON 에는 늘지 않고, 카드 목록은 시작할 때(`lib/program-list.ts` 의 `primeSearchText`) 한 번 데운다.
+ *
+ * 2026-12-30: 줄을 만들 때 **필드마다 띄어쓰기를 지운다**. 12-30 통합 점검: `?q=통합공고` 는 2건,
+ * `?q=통합 공고` 는 6건(무관 4건 섞임), `?q=수출 성장 패키지` 는 **0건** 인데 `?q=수출성장패키지` 는
+ * 3건이었다. 공고 제목·요약은 `수출성장패키지`·`통합 공고` 처럼 붙여 쓰기도 띄어 쓰기도 해서,
+ * 이용자가 띄어 쓴 대로 찾으면 있는 공고를 못 찾았다(같은 뜻인데 결과가 다름 = 검색이 고장 난 것처럼
+ * 읽힌다). 검색어(`filterPrograms` 의 `q`)와 검색 대상 양쪽에서 공백을 지워 비교하면
+ * `통합공고`↔`통합 공고`, `수출 성장 패키지`↔`수출성장패키지` 가 같은 결과를 낸다.
+ * 필드 사이는 보이지 않는 글자(\u0000)로 막아 둔다 — 공백을 다 지우면 이름 끝 `통합` 과 요약 첫
+ * `공고` 가 이어 붙어 서로 무관한 공고까지 걸린다(예전에 `통합 공고` 가 무관 4건을 물고 온 자리).
  */
+const squash = (value: string): string => String(value ?? "").toLowerCase().replace(/\s+/g, "");
+
+const SEARCH_FIELD_SEP = "\u0000";
+
 const SEARCH_TEXT = new WeakMap<object, string>();
 
 function searchTextOf(program: FilterableProgram): string {
   const cached = SEARCH_TEXT.get(program);
   if (cached !== undefined) return cached;
-  const text = `${program.name} ${program.summary} ${program.provider} ${program.agency} ${(program.hashtags ?? []).join(" ")} ${program.region}`.toLowerCase();
+  const text = [
+    program.name,
+    program.summary,
+    program.provider,
+    program.agency,
+    program.region,
+    ...(program.hashtags ?? []),
+  ]
+    .map(squash)
+    .join(SEARCH_FIELD_SEP);
   SEARCH_TEXT.set(program, text);
   return text;
 }
 
-/** 카드 목록을 받은 자리에서 검색 줄을 미리 만들어 둔다 — 첫 검색 요청도 같은 값을 다시 만들지 않게 */
+/** 카드 목록을 받은 자리에서 검색 줄을 미리 만들어 둔다 — 첫 검색 요청도 같은 값을 다시 만들지 않게 (2026-12-17) */
 export function primeSearchText(rows: FilterableProgram[]): void {
   for (const row of rows) searchTextOf(row);
 }
@@ -328,7 +350,8 @@ export function filterPrograms<T extends FilterableProgram>(
   filter: ProgramFilter,
   today = todayKst(),
 ): T[] {
-  const q = (filter.q || "").trim().toLowerCase();
+  // 2026-12-30: 띄어쓰기를 지우고 비교 — `통합공고` ↔ `통합 공고`, `수출 성장 패키지` ↔ `수출성장패키지`
+  const q = squash((filter.q || "").trim());
   return rows.filter((p) => {
     // 소상공인과 무관한 공고(농림·어업·데이터센터 등)는 조건과 상관없이 기본 목록에서 뺐다
     if (isOffTopic(p)) return false;
