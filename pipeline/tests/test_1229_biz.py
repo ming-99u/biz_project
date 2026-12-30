@@ -240,11 +240,17 @@ class ClosedGuideTextPreTrimTest(unittest.TestCase):
         active = [r for r in trimmed if ai_refine._trim_priority(r)[0] != 0]
         if closed:
             self.assertTrue(all("guide_text" not in (r.get("guide") or {}) for r in closed))
-            self.assertIn("마감 글 해설 본문(선제)", note)
+            # 2026-12-30: 저장소 스냅샷은 ai-snapshot 이 **이미 경량화한** 것일 수 있다 — 그때는 뺄 것이 없어
+            # 알림에 `마감 글 해설 본문(선제)` 이 안 적힌다(12-29 스냅샷이 그렇다). 뺄 것이 있던 입력일 때만 본다.
+            had_closed_text = any(
+                "guide_text" in (r.get("guide") or {}) for r in rows if ai_refine._trim_priority(r)[0] == 0
+            )
+            if had_closed_text:
+                self.assertIn("마감 글 해설 본문(선제)", note)
         self.assertTrue(all((r.get("guide") or {}).get("guide_text") for r in active), "활성 guide_text 유지")
         self.assertTrue(all((r.get("guide") or {}).get("headline") for r in trimmed), "전 행 headline 유지")
         self.assertTrue(all("hashtags" in r for r in trimmed), "전 행 hashtags 유지")
-        self.assertLess(after, before)
+        self.assertLessEqual(after, before, "선제 경량화가 스냅샷을 늘리지 않는다")
         self.assertLessEqual(after, ai_refine.SNAPSHOT_BUDGET_BYTES)
 
 

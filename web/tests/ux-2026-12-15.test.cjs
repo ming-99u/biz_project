@@ -33,7 +33,7 @@ assert.equal(paramInt("50", 0, 0, 2000), 50);
 assert.equal(paramInt("99999", 0, 0, 2000), 2000, "offset 상한 2,000");
 
 const route = read("app/api/programs/route.ts");
-assert.match(route, /paramInt\(p\.get\("limit"\), DEFAULT_LIST_LIMIT/, "목록 API 가 기본값 20 으로 읽는다");
+assert.match(route, /paramInt\(p\.get\("limit"\)(?: \?\? p\.get\("pageSize"\))?, DEFAULT_LIST_LIMIT/, "목록 API 가 기본값 20 으로 읽는다");
 assert.match(route, /paramInt\(p\.get\("offset"\)/, "offset 도 같은 규칙");
 assert.doesNotMatch(route, /Number\(value \?\? ""\)/, "예전 clampNumber(빈 값을 0 으로 읽던 곳)가 남아 있지 않다");
 

@@ -555,6 +555,8 @@ def build_guide(
     excerpt = str(row.get("attachment_text") or "")
     # 2026-12-20: 시작일=종료일인데 본문·해설이 "소진 시까지" 면 firstcome 으로 보정(128390)
     refine.normalize_period(guide, text=f"{row.get('summary') or ''}\n{text}")
+    # 2026-12-30: 해설이 적은 마감 시각·서류 칸·기간 한 줄을 다듬는다(아래 _tidy_guide — 점검 6건 유형)
+    _tidy_guide(guide, row)
     # 전문을 읽었으면 그 길이가 기준이다. 발췌로 내려갔을 때는 예전처럼 초안이 적어 둔 길이를 쓴다(발췌는 1,500자뿐이다)
     chars = len(text) if text != excerpt else int(
         (base.get("quality") or {}).get("attachment_chars") or base.get("attachment_chars") or len(text)
@@ -563,6 +565,147 @@ def build_guide(
     if quality.publishable(guide):
         return guide, []
     return guide, list(guide["quality"].get("problems") or ["공개 검사를 통과하지 못함"])
+
+
+# ── 해설 다듬기 — 마감 시각·서류 칸·기간 한 줄 (2026-12-30) ──────────
+#
+# 2026-12-30 통합 점검에서 나온 세 가지 유형을 한 자리에서 고친다.
+#   ① 마감 시각 누락 6건(128582·128583·128581·128571·128579·128570) — 해설 본문에는
+#      "2027년 1월 15일 17시까지" 처럼 시각을 썼는데 카드 기간에 시각이 안 붙었다.
+#      공고문 원문(`’27. 1. 15(금) 17시까지`)에서 읽는 규칙(refine._find_deadline_time)은
+#      **줄에 `:` 가 있는 줄**만 보고 `17시까지` 는 `마감` 이 있는 줄에서만 읽어, 원문 줄이
+#      `(신청·접수기간) … 17시까지` 이면 놓쳤다. 해설·서류 칸에 적힌 시각이 원문과 같은 값을
+#      가리키므로(숫자 검사를 이미 통과한 글이다) 그 시각으로 채운다.
+#   ② 128568 통합 공고 — 서류 체크리스트 2~4번이 `신청·접수:`·`공고 확인:`·`문의:` 줄이었다.
+#      서류 칸은 "무엇을 내야 하나"만 담아야 한다(FAQ "필요한 서류" 답도 이 목록을 그대로 쓴다).
+#   ③ 128552 `apply_note` = "12:00 마감 · 12:00 마감" — 같은 조각이 두 번 붙었다.
+
+# 날짜 뒤에 붙은 마감 시각 — `17시까지` · `18:00까지` · `16:00(우편 도착)`
+_CLOCK_UNTIL = re.compile(r"(?<![\d:])([01]?\d|2[0-3])\s*시(?:\s*([0-5]?\d)\s*분)?\s*(?:까지|마감|전까지)")
+_CLOCK_COLON_UNTIL = re.compile(r"(?<![\d:])([01]?\d|2[0-3])\s*:\s*([0-5]\d)\s*(?:까지|마감|전까지)")
+# 날짜 바로 뒤에 붙은 HH:MM — `2027-01-28 12:00`, `2027. 1. 28.(목) 16:00(우편 도착)`, `… 15.(금) 18:00`
+_CLOCK_AT_DATE = re.compile(r"^[\s.(\[]*(?:\([^)]{1,8}\)\s*)?[~∼]?\s*([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?![\d:])")
+
+# 서류가 아니라 **신청 안내** 줄 — 라벨이 붙어 서류 칸에 섞인다(128568)
+_APPLY_LINE = re.compile(
+    r"^\s*(?:신청|접수|공고\s*확인|확인|문의|연락|접수처|신청처|제출처)\s*[·/]?\s*(?:접수|처|확인|안내)?\s*[:：]"
+)
+
+
+def _end_date_markers(end: str) -> list[re.Pattern[str]]:
+    """마감일을 해설 본문이 적는 모양들 — `2027-01-15` · `2027. 1. 15.` · `2027년 1월 15일` · `1월 15일`."""
+    try:
+        value = dt.date.fromisoformat(str(end or "")[:10])
+    except ValueError:
+        return []
+    if not 2000 <= value.year <= 2040:
+        return []
+    return [
+        # `2027-01-15`·`2027.01.15.`·`2027. 1. 15.`·`2027년 1월 15일` — 0 을 붙인 표기도 읽는다
+        re.compile(
+            rf"(?<!\d){value.year}\s*[.\-/년]\s*0?{value.month}\s*[.\-/월]\s*(?<!\d)0?{value.day}(?!\d)\s*일?"
+        ),
+        # 두 자리 연도로 줄인 모양 — `’27. 1. 15.(금) 18:00`
+        re.compile(
+            rf"[’'‘]?\s*{value.year % 100:02d}\s*[.\-/년]\s*0?{value.month}\s*[.\-/월]\s*(?<!\d)0?{value.day}(?!\d)\s*일?"
+        ),
+        re.compile(rf"(?<!\d)0?{value.month}\s*월\s*0?{value.day}\s*일(?!\d)"),
+    ]
+
+
+def _clock_near(marker_text: str) -> str:
+    """날짜 바로 뒤 구간에서 마감 시각을 읽는다 → 'HH:MM' (없으면 빈 문자열)."""
+    found = _CLOCK_UNTIL.search(marker_text)
+    if found:
+        return f"{int(found.group(1)):02d}:{int(found.group(2) or 0):02d}"
+    found = _CLOCK_COLON_UNTIL.search(marker_text)
+    if found:
+        return f"{int(found.group(1)):02d}:{found.group(2)}"
+    found = _CLOCK_AT_DATE.match(marker_text)
+    if found:
+        return f"{int(found.group(1)):02d}:{found.group(2)}"
+    return ""
+
+
+def deadline_time_from_prose(guide: dict[str, Any], *, end: str | None = None) -> str:
+    """해설·서류 칸이 적은 **마감일 + 시각**에서 deadline_time 을 읽는다 (2026-12-30).
+
+    마감일(`apply_end`)을 함께 적은 자리에서만 읽는다 — 본문 아무 데나 있는 `09:00 ~ 18:00` 같은
+    운영 시간을 마감으로 올리지 않게. 날짜와 시각 사이는 24자까지만 본다.
+    """
+    end = str(end or guide.get("apply_end") or "").strip()[:10]
+    markers = _end_date_markers(end)
+    if not markers:
+        return ""
+    lines: list[str] = []
+    for key in ("guide_text", "attachment_summary", "apply_note"):
+        value = guide.get(key)
+        if isinstance(value, str):
+            lines.extend(value.splitlines())
+    for item in guide.get("documents") or []:
+        if isinstance(item, str):
+            lines.append(item)
+    for line in lines:
+        for marker in markers:
+            for found in marker.finditer(line):
+                clock = _clock_near(line[found.end(): found.end() + 24])
+                if clock:
+                    return clock
+    return ""
+
+
+def split_apply_lines(guide: dict[str, Any]) -> list[str]:
+    """서류 칸에서 **신청 안내** 줄을 떼어 낸다(128568) — 뗀 줄은 guide['apply_points'] 에 남긴다.
+
+    서류 목록이 하나도 안 남으면(그 줄들뿐이었으면) 손대지 않는다 — 빈 서류 칸은
+    공개 검사(quality)에서 `서류 없음`으로 반려된다.
+    """
+    documents = guide.get("documents")
+    if not isinstance(documents, list):
+        return []
+    kept = [item for item in documents if not (isinstance(item, str) and _APPLY_LINE.match(item))]
+    moved = [item for item in documents if isinstance(item, str) and _APPLY_LINE.match(item)]
+    if not moved or not kept:
+        return []
+    guide["documents"] = kept
+    current = [item for item in (guide.get("apply_points") or []) if isinstance(item, str)]
+    guide["apply_points"] = (current + moved)[:6]
+    return moved
+
+
+def dedupe_apply_note(guide: dict[str, Any]) -> str:
+    """`12:00 마감 · 12:00 마감` 처럼 같은 조각이 두 번 붙은 기간 한 줄을 하나로 (128552)."""
+    note = str(guide.get("apply_note") or "").strip()
+    if "·" not in note:
+        return note
+    kept: list[str] = []
+    seen: set[str] = set()
+    for part in (piece.strip() for piece in re.split(r"\s*·\s*", note)):
+        key = re.sub(r"\s+", "", part)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        kept.append(part)
+    if len(kept) != len([piece for piece in re.split(r"\s*·\s*", note) if piece.strip()]):
+        guide["apply_note"] = " · ".join(kept)
+    return str(guide.get("apply_note") or "")
+
+
+def _tidy_guide(guide: dict[str, Any], row: dict[str, Any] | None = None) -> dict[str, Any]:
+    """AI 해설을 반영하기 전에 다듬는다 — 마감 시각 채우기 · 서류 칸 분리 · 기간 한 줄 중복 제거.
+
+    셋 다 **이미 검사를 통과한 글의 표기만** 손본다(숫자를 새로 만들지 않는다 — 시각은 해설이
+    마감일과 함께 적은 값을 그대로 옮긴다).
+
+    `row` 는 DB 행 — 해설 칸에 `apply_end` 가 없을 때(처음 만든 글)는 행의 마감일을 기준으로 본다.
+    """
+    if not str(guide.get("deadline_time") or "").strip():
+        clock = deadline_time_from_prose(guide, end=str((row or {}).get("apply_end") or "") or None)
+        if clock:
+            guide["deadline_time"] = clock
+    split_apply_lines(guide)
+    dedupe_apply_note(guide)
+    return guide
 
 
 # ── 반영·공개 ───────────────────────────────────────────────
