@@ -1,79 +1,23 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2026-12-31T00:33:49+00:00",
+  "applied_at": "2026-12-31T00:43:24+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 17,
-    "published": 17,
+    "applied": 1,
+    "published": 0,
     "stale": 0,
     "missing": 0,
-    "rejected": 1,
-    "skipped": 2,
+    "rejected": 0,
+    "skipped": 0,
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000128605",
-    "bizinfo:PBLN_000000000128599",
-    "bizinfo:PBLN_000000000128603",
-    "bizinfo:PBLN_000000000128607",
-    "bizinfo:PBLN_000000000128602",
-    "bizinfo:PBLN_000000000128591",
-    "bizinfo:PBLN_000000000128611",
-    "bizinfo:PBLN_000000000128587",
-    "bizinfo:PBLN_000000000128608",
-    "bizinfo:PBLN_000000000128613",
-    "bizinfo:PBLN_000000000128601",
-    "bizinfo:PBLN_000000000128593",
-    "bizinfo:PBLN_000000000128609",
-    "bizinfo:PBLN_000000000128595",
-    "bizinfo:PBLN_000000000128598",
-    "bizinfo:PBLN_000000000128597",
-    "bizinfo:PBLN_000000000128586"
+    "bizinfo:PBLN_000000000128601"
   ],
-  "published": [
-    "bizinfo:PBLN_000000000128605",
-    "bizinfo:PBLN_000000000128599",
-    "bizinfo:PBLN_000000000128603",
-    "bizinfo:PBLN_000000000128607",
-    "bizinfo:PBLN_000000000128602",
-    "bizinfo:PBLN_000000000128591",
-    "bizinfo:PBLN_000000000128611",
-    "bizinfo:PBLN_000000000128587",
-    "bizinfo:PBLN_000000000128608",
-    "bizinfo:PBLN_000000000128613",
-    "bizinfo:PBLN_000000000128601",
-    "bizinfo:PBLN_000000000128593",
-    "bizinfo:PBLN_000000000128609",
-    "bizinfo:PBLN_000000000128595",
-    "bizinfo:PBLN_000000000128598",
-    "bizinfo:PBLN_000000000128597",
-    "bizinfo:PBLN_000000000128586"
-  ],
+  "published": [],
   "stale": [],
   "missing": [],
-  "rejected": [
-    {
-      "id": "bizinfo:PBLN_000000000128589",
-      "problems": [
-        "공고문 발췌에 목차 점선(····)이 남아 있음"
-      ]
-    }
-  ],
-  "skipped": [
-    {
-      "id": "bizinfo:PBLN_000000000128604",
-      "reason": "2027년 공공기술기반 시장연계 창업탐색(TeX-Corps) 공모 — 신규 실험실창업혁신단(대학·과학기술원)과 재도전교육기관(대학·연구기관·비영리법인 등)은 기관 공모이고, 실험실창업탐색팀도 사업자등록이 없는 예비창업자(대학원생·연구원) 전용이라 소상공인·자영업자가 신청할 수 있는 트랙이 없음"
-    },
-    {
-      "id": "bizinfo:PBLN_000000000128606",
-      "reason": "2027년도 양자산업협력사업 시행계획 수시 재공고 — 베트남 Korea Desk·인도 Korea Plus를 운영할 산업협력 수행 기관(법인·단체) 대상 공모라 소상공인·자영업자 신청 불가(12-22 같은 사업 128397도 skip)"
-    }
-  ],
-  "errors": [],
-  "indexnow": {
-    "urls": 17,
-    "status": 200,
-    "skipped": null,
-    "error": null
-  }
+  "rejected": [],
+  "skipped": [],
+  "errors": []
 }
