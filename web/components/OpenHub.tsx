@@ -180,17 +180,23 @@ export default function OpenHub({ items, today }: { items: OpenHubItem[]; today:
     <>
       <p className="mt-3 text-[13px] text-[var(--text-muted)]">
         지금 신청할 수 있는 공고 <strong className="figure-inline">{groups.total}</strong>건
+        {groups.upcoming.length ? (
+          <>
+            {" "}
+            <span>(아직 시작 전인 접수 예정 {groups.upcoming.length}건은 빼고 셈)</span>
+          </>
+        ) : null}
         {" · "}마감임박 <strong className="figure-inline">{groups.soon.length}</strong>건
         {" · "}접수 중 <strong className="figure-inline">{groups.open.length}</strong>건
         {" · "}선착순 <strong className="figure-inline">{groups.firstcome.length}</strong>건
         {" · "}상시 접수 <strong className="figure-inline">{groups.always.length}</strong>건
         {" · "}기간 확인 <strong className="figure-inline">{groups.unknown.length}</strong>건
-        {groups.upcoming.length ? (
-          <>
-            {" · "}접수 예정 <strong className="figure-inline">{groups.upcoming.length}</strong>건
-          </>
-        ) : null}
       </p>
+      {groups.upcoming.length ? (
+        <p className="mt-1 text-[13px] text-[var(--text-muted)]">
+          접수 예정 <strong className="figure-inline">{groups.upcoming.length}</strong>건은 시작일이 아직 오지 않아 지금 신청할 수 없어요. 시작일이 오면 ‘접수 중’·‘마감임박’으로 옮겨지고, 아래 ‘접수 예정’ 묶음에서 미리 볼 수 있습니다.
+        </p>
+      ) : null}
 
       <Group
         id="open-soon"
