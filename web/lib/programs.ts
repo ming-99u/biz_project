@@ -603,6 +603,8 @@ export function excerpt(program: Program, limit = 3): string[] {
 const TOC_TITLE_ONLY = /^[<[\]()\s]*목\s*차[<[\]()\s]*$/;
 const TOC_NUMBERED = /\d{1,2}(?:-\d{1,2})?\.\s/g;
 const TOC_ENTRY = /^\d{1,2}(?:-\d{1,2})?\.\s/;
+// 점선 목차 한 줄 — `사업개요1. ······· 1` (2026-12-31 128589). pipeline quality._TOC_DOTS 와 같은 규칙이다.
+const TOC_DOTS = /[·ㆍ]{3,}/;
 // 문장이 끝나는 자리 — 목차는 제목 나열이라 문장 끝이 없고, 번호가 섞인 본문 문단은 문장 끝이 있다
 // (2026-12-26 128373: 762자 첫 문단이 "1. 신청자격 … 2. 지원 대상 … 2026. 12. 11." 같은 번호·날짜로 목차로 오인됐다)
 const TOC_SENTENCE_END = /[가-힣]{2}(?:다|요|함|음|죠)[.!?]?\s/;
@@ -621,13 +623,13 @@ function dropTocLines(lines: string[]): string[] {
   for (const line of lines) {
     if (skipNext) {
       skipNext = false;
-      if (TOC_ENTRY.test(line) || isTocLine(line) || line.length <= 30) continue;
+      if (TOC_ENTRY.test(line) || isTocLine(line) || TOC_DOTS.test(line) || line.length <= 30) continue;
     }
     if (TOC_TITLE_ONLY.test(line.trim())) {
       skipNext = true;
       continue;
     }
-    if (isTocLine(line)) continue;
+    if (isTocLine(line) || TOC_DOTS.test(line)) continue;
     out.push(line);
   }
   return out;

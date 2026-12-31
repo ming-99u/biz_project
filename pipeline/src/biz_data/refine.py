@@ -823,13 +823,79 @@ def _pick_period(program: dict[str, Any], lines: list[str], evidence: list[str])
         found.append((score, parsed, line))
     if not found:
         # 2026-12-20: 라벨 줄 없이 월별 일정 표만 있는 공고(128463 벤처나라 — `온라인신청 | 01.04.~ 01.08. | …`)
-        return _pick_monthly_schedule(lines, evidence, program) or {}
+        # 2026-12-31: `□ 접수 시기` 절에 날짜별 접수 개시일만 적은 공고(128599 소상공인 정책자금)
+        return _pick_monthly_schedule(lines, evidence, program) or _pick_receipt_start(lines, evidence, program) or {}
     best = max(found, key=lambda item: (item[0], -len(item[2])))
     # 날짜가 없어도 `상시` 만 적은 라벨(128443 `신청기간 상시`)은 버리지 않는다 (2026-12-22)
     if not (best[1].get("start") or best[1].get("end") or best[1].get("always")):
-        return _pick_monthly_schedule(lines, evidence, program) or {}
+        return _pick_monthly_schedule(lines, evidence, program) or _pick_receipt_start(lines, evidence, program) or {}
     evidence.append(_clip(best[2], 120))
     return dict(best[1])
+
+
+# ── `접수 시기` 절 — 날짜별 접수 개시일만 적은 공고 (2026-12-31 · 128599) ─────────────
+# 128599 소상공인 정책자금: 기업마당 API 기간 칸이 비어 `기간 확인` 배지가 달렸고,
+# `신청기간` 같은 라벨 줄도 없다. 공고문에는
+#   □ 접수 시기
+#   ◦ 대리대출 1월 4일, 직접대출 1월 11일 접수 개시
+#   * 단, 성장촉진자금은 1월 26일 접수 개시
+# 처럼 **시작일만** 적혀 있다. 이 절에서 `… 접수 개시` 줄의 날짜 중 가장 이른 날을 시작일로 쓰고
+# 자금별 개시일은 apply_note 로 남긴다. 끝 날짜는 원문에 없으니 비워 둔다 — 지어내지 않는다.
+_RECEIPT_SECTION_HEAD = re.compile(r"^[□■▣◈●○◯❍◎]\s*접\s*수\s*시\s*기")
+_RECEIPT_SECTION_END = re.compile(r"^[□■▣◈●○◯❍◎]\s*\S")
+_RECEIPT_START_LINE = re.compile(r"접수\s*(?:개시|시작)")
+_KOREAN_DAY = re.compile(r"(?<![\d.])(\d{1,2})\s*월\s*(\d{1,2})\s*일")
+
+
+def _pick_receipt_start(lines: list[str], evidence: list[str], program: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """`□ 접수 시기` 절의 `○ … 1월 4일 접수 개시` 줄에서 가장 이른 시작일을 읽는다 (2026-12-31 128599)."""
+    notice_date = _notice_date_of(program or {}, lines)
+    today_kst = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+    try:
+        base = dt.date.fromisoformat(notice_date) if notice_date else today_kst
+    except ValueError:
+        base = today_kst
+    for index, line in enumerate(lines):
+        if not _RECEIPT_SECTION_HEAD.match(line):
+            continue
+        found: dict[dt.date, str] = {}
+        matched_row: str | None = None
+        for row in lines[index + 1 : index + 6]:
+            if _RECEIPT_SECTION_END.match(row):
+                break
+            if not _RECEIPT_START_LINE.search(row):
+                continue
+            before = len(found)
+            body = _BULLET.sub("", row).strip()
+            for part in re.split(r"[,、/]", body):
+                match = _KOREAN_DAY.search(part)
+                if not match:
+                    continue
+                try:
+                    value = dt.date(base.year, int(match.group(1)), int(match.group(2)))
+                except ValueError:
+                    continue
+                if value < base - dt.timedelta(days=30):
+                    try:
+                        value = value.replace(year=base.year + 1)
+                    except ValueError:
+                        continue
+                if not (base - dt.timedelta(days=30) <= value <= base + dt.timedelta(days=400)):
+                    continue
+                label = part[: match.start()].strip(" :-–—*·,").strip()
+                label = re.sub(r"(?:은|는|이|가)$", "", label).strip()
+                if len(label) > 20:
+                    label = ""
+                found.setdefault(value, label)
+            if len(found) > before and matched_row is None:
+                matched_row = row
+        if not found:
+            continue
+        earliest = min(found)
+        parts = [f"{found[value]} {value.month}/{value.day}" if found[value] else f"{value.month}/{value.day}" for value in sorted(found)]
+        evidence.append(_clip(matched_row or line, 120))
+        return {"start": earliest.isoformat(), "note": " · ".join(parts) + " 접수 개시"}
+    return None
 
 
 # 공고일 — 공고문 앞머리에 홀로 적힌 날짜(`2026년 12월 24일`) 또는 수집된 날짜

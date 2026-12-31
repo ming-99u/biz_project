@@ -151,7 +151,7 @@ def display_lines(text: object, limit: int = EXCERPT_CHECK_LINES) -> list[str]:
         if skip_next:
             # "목 차" 표제 바로 다음 줄은 목차 첫 항목이다
             skip_next = False
-            if _TOC_ENTRY.match(line) or toc_line(line) or len(line) <= 30:
+            if _TOC_ENTRY.match(line) or toc_line(line) or _TOC_DOTS.search(line) or len(line) <= 30:
                 continue
         if len(line) < 20 or line.startswith("|"):
             continue
@@ -160,7 +160,8 @@ def display_lines(text: object, limit: int = EXCERPT_CHECK_LINES) -> list[str]:
         if _TOC_TITLE_ONLY.match(line):
             skip_next = True
             continue
-        if toc_line(line):
+        if toc_line(line) or _TOC_DOTS.search(line):
+            # 숫자 목차(2026-12-25)와 점선 목차(`사업개요1. ······· 1`) 모두 건너뛴다 — 2026-12-31 128589
             continue
         if scrambled_line(line):
             continue
