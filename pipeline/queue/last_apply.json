@@ -1,10 +1,10 @@
 {
   "schema": "biz-data/refined-ready@1",
-  "applied_at": "2027-01-01T23:43:10+00:00",
+  "applied_at": "2027-01-01T23:44:59+00:00",
   "dry_run": false,
   "counts": {
-    "applied": 12,
-    "published": 12,
+    "applied": 3,
+    "published": 3,
     "stale": 0,
     "missing": 0,
     "rejected": 0,
@@ -12,32 +12,14 @@
     "errors": 0
   },
   "applied": [
-    "bizinfo:PBLN_000000000124300",
-    "bizinfo:PBLN_000000000124273",
-    "bizinfo:PBLN_000000000126059",
-    "bizinfo:PBLN_000000000128641",
-    "bizinfo:PBLN_000000000128622",
-    "bizinfo:PBLN_000000000128632",
-    "bizinfo:PBLN_000000000128624",
-    "bizinfo:PBLN_000000000128629",
-    "bizinfo:PBLN_000000000128640",
-    "bizinfo:PBLN_000000000128630",
-    "bizinfo:PBLN_000000000128635",
-    "bizinfo:PBLN_000000000128631"
+    "bizinfo:PBLN_000000000120839",
+    "bizinfo:PBLN_000000000120838",
+    "bizinfo:PBLN_000000000123669"
   ],
   "published": [
-    "bizinfo:PBLN_000000000124300",
-    "bizinfo:PBLN_000000000124273",
-    "bizinfo:PBLN_000000000126059",
-    "bizinfo:PBLN_000000000128641",
-    "bizinfo:PBLN_000000000128622",
-    "bizinfo:PBLN_000000000128632",
-    "bizinfo:PBLN_000000000128624",
-    "bizinfo:PBLN_000000000128629",
-    "bizinfo:PBLN_000000000128640",
-    "bizinfo:PBLN_000000000128630",
-    "bizinfo:PBLN_000000000128635",
-    "bizinfo:PBLN_000000000128631"
+    "bizinfo:PBLN_000000000120839",
+    "bizinfo:PBLN_000000000120838",
+    "bizinfo:PBLN_000000000123669"
   ],
   "stale": [],
   "missing": [],
@@ -45,7 +27,7 @@
   "skipped": [],
   "errors": [],
   "indexnow": {
-    "urls": 12,
+    "urls": 3,
     "status": 200,
     "skipped": null,
     "error": null
