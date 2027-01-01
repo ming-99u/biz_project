@@ -120,6 +120,16 @@ export function koreanPeriod(value: string): string {
   // 2026-12-21: 선착순(firstcome) 공고 — 시작일이 있어도 "상시 접수"가 아니라 "예산 소진 시까지(선착순)"
   const firstcome = value.match(/^(\d{4})-(\d{2})-(\d{2})\s*~\s*예산 소진 시까지\(선착순\)$/);
   if (firstcome) return `${firstcome[1]}년 ${Number(firstcome[2])}월 ${Number(firstcome[3])}일부터 예산 소진 시까지(선착순)`;
+  // 2027-01-01: 시작일만 있고 끝 날짜가 없어 자금별 일정을 괄호로 붙인 공고 — `2027-01-04 ~ (대리대출 1/4 · … 접수 개시)`
+  const schedule = value.match(/^(\d{4})-(\d{2})-(\d{2})\s*~\s*\((.+)\)$/);
+  if (schedule) {
+    const [, y, m, d, inner] = schedule;
+    const rest = inner
+      .replace(/\s*접수\s*개시$/, "")
+      .replace(/(?<!\d)(\d{1,2})\/(\d{1,2})(?!\d)/g, (_, mm, dd) => `${Number(mm)}월 ${Number(dd)}일`)
+      .trim();
+    return `${y}년 ${Number(m)}월 ${Number(d)}일부터 접수해요. ${rest} 일정이에요`;
+  }
   return value;
 }
 

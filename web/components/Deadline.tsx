@@ -36,6 +36,8 @@ export interface DeadlineProps {
   status?: string | null;
   /** 공고문에서 뽑은 마감 시각 HH:MM — 배지·마감 칸에 병기 (2026-12-21) */
   deadlineTime?: string | null;
+  /** 공고문에서 뽑은 기간 한 줄(guide.apply_note) — 끝 날짜 없는 공고의 자금별 일정에 쓴다 (2027-01-01) */
+  applyNote?: string | null;
   /** 배포 때 서버가 그린 오늘 날짜 */
   today: string;
 }
@@ -52,9 +54,9 @@ export function DeadlineBadge({ applyStart = null, applyEnd, status, deadlineTim
 }
 
 /** 핵심 요약의 '신청 마감' 값 — 마감이 지났으면 `마감`, 오늘이면 `2026-12-07 (오늘 마감)` */
-export function DeadlineFact({ applyStart = null, applyEnd, status, deadlineTime = null, today }: DeadlineProps) {
+export function DeadlineFact({ applyStart = null, applyEnd, status, deadlineTime = null, applyNote = null, today }: DeadlineProps) {
   const day = useToday(today);
-  const program = { apply_start: applyStart, apply_end: applyEnd, status, deadline_time: deadlineTime };
+  const program = { apply_start: applyStart, apply_end: applyEnd, status, deadline_time: deadlineTime, apply_note: applyNote };
   return <>{deadlineText(program, statusOf(program, day), daysLeft(applyEnd, day))}</>;
 }
 

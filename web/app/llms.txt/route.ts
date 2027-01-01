@@ -41,10 +41,15 @@ function topOpen(sorted: ProgramCardItem[], today: string, limit: number): strin
   return sorted.slice(0, limit).map((program) => {
     const name = program.name.replace(/\[/g, "(").replace(/\]/g, ")");
     const amount = limitAmount(program.limit_text);
+    const state = statusOf(program, today);
+    // 2027-01-01: 끝 날짜가 없는 공고도 공고문 메모(apply_note)가 있으면 그 기간 문구를 쓴다 —
+    // 128625(통합 공고)가 "상시 접수(예산 소진 시 마감)"로 인용되던 자리, 128599(자금별 접수일)
     const deadline = program.apply_end
       ? `${program.apply_end}${program.deadline_time ? ` ${program.deadline_time}` : ""} 마감`
-      : "상시 접수(예산 소진 시 마감)";
-    const status = STATUS_LABEL[statusOf(program, today)] ?? "";
+      : program.apply_note
+        ? periodText(program, state)
+        : "상시 접수(예산 소진 시 마감)";
+    const status = STATUS_LABEL[state] ?? "";
     const lead = program.blurb ? `${program.blurb} — ` : "";
     return `- [${name}](${SITE_URL}/programs/${encodeURIComponent(program.id)}): ${lead}${deadline} · 한도 ${amount?.text ?? "공고 확인"} · ${program.region} · ${program.category} · ${status}`;
   });

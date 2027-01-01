@@ -28,6 +28,8 @@ export interface FilterableProgram {
   views?: number;
   /** 공고문에서 뽑은 마감 시각(HH:MM) — 날짜 칸 apply_end 와 따로 둔다 (2026-12-21) */
   deadline_time?: string | null;
+  /** 공고문에서 뽑은 기간 한 줄(guide.apply_note) — `대리대출 1/4 · … 접수 개시`, `사업별 상이 — …` (2027-01-01) */
+  apply_note?: string | null;
 }
 
 /** 오늘 날짜(한국) — 빌드 시점이 아니라 그리는 시점 기준으로 D-day 를 다시 계산하려고 문자열로 둔다 */
@@ -161,7 +163,8 @@ export function deadlineBadgeText(
 
 /** 신청 마감 칸 문구 — 상태·오늘 날짜로 다시 센다(캐시된 화면에서도 마감이 늦게 보이지 않게) */
 export function deadlineText(
-  program: Pick<FilterableProgram, "apply_start" | "apply_end"> & Partial<Pick<FilterableProgram, "deadline_time">>,
+  program: Pick<FilterableProgram, "apply_start" | "apply_end"> &
+    Partial<Pick<FilterableProgram, "deadline_time" | "apply_note">>,
   status: ProgramStatus,
   left: number | null,
 ): string {
@@ -471,7 +474,10 @@ export function isExtendedNotice(name: string | null | undefined): boolean {
  */
 export function periodText(
   p: Pick<FilterableProgram, "apply_start" | "apply_end"> &
-    Partial<Pick<FilterableProgram, "name" | "summary" | "status" | "deadline_time">> & { apply_method?: string | null },
+    Partial<Pick<FilterableProgram, "name" | "summary" | "status" | "deadline_time" | "apply_note">> & {
+      apply_method?: string | null;
+      guide?: { apply_note?: string | null } | null;
+    },
   status?: ProgramStatus,
 ): string {
   const base = periodBase(p, status);
@@ -479,17 +485,41 @@ export function periodText(
   return p.apply_end && isExtendedNotice(p.name) ? `${base} (기간 연장)` : base;
 }
 
+/** 기간 한 줄에 함께 보여 줄 공고문 메모 — 카드의 apply_note, 전체 공고(Program)면 guide.apply_note */
+function periodNote(p: { apply_note?: string | null; guide?: { apply_note?: string | null } | null }): string {
+  return String(p.apply_note ?? p.guide?.apply_note ?? "").trim();
+}
+
+/**
+ * 기간 문구에 붙일 만한 메모인가 — 자금별 접수일·회차 일정·사업별 상이처럼 **일정이 담긴** 메모만.
+ * `상시 접수`·`예산 소진 시까지` 같은 상태 문구는 예전 기간 문구(`~ 상시 접수`)를 그대로 둔다(2027-01-01).
+ */
+function periodNoteUsable(note: string): boolean {
+  if (!note) return false;
+  if (/^(?:상시\s*접수|예산\s*소진\s*시까지(?:\(선착순\))?|연중\s*수시|모집\s*인원\s*충원\s*시까지)$/.test(note)) return false;
+  // 마감 시각만 적은 메모(`17:00 마감`)는 일정이 아니라서 기간 칸에 그대로 쓸 수 없다 (그 날짜는 apply_end 에 있다)
+  if (/^\d{1,2}:\d{2}\s*마감$/.test(note)) return false;
+  return /\d|회차|사업별|일정|접수\s*개시|상이/.test(note);
+}
+
 function periodBase(
   p: Pick<FilterableProgram, "apply_start" | "apply_end"> &
-    Partial<Pick<FilterableProgram, "name" | "summary" | "status" | "deadline_time">> & { apply_method?: string | null },
+    Partial<Pick<FilterableProgram, "name" | "summary" | "status" | "deadline_time" | "apply_note">> & {
+      apply_method?: string | null;
+      guide?: { apply_note?: string | null } | null;
+    },
   status?: ProgramStatus,
 ): string {
+  const note = periodNote(p);
   if (!p.apply_start && !p.apply_end) {
     // 상태를 안 넘긴 화면(추천 카드·RSS·llms.txt)도 배지와 같은 말을 쓰게 — 저장된 status·이름·본문으로 다시 센다.
     // 2026-12-12: 같은 공고가 상세에서는 `기간 확인(예산 소진 시 마감 등)`, 추천 카드에서는 `예산 소진 시까지(선착순)` 로
     // 달리 읽혔다. `예산 소진 시까지`는 선착순 공고만의 말이고, 기간을 못 찾은 공고는 `기간 확인` 한 마디로 둔다.
     const state = status ?? statusOf(p);
-    return state === "firstcome" ? STATUS_LABEL.firstcome : STATUS_LABEL.unknown;
+    if (state === "firstcome") return STATUS_LABEL.firstcome;
+    // 2027-01-01: 통합 공고처럼 사업별 일정이 달라 기간을 한 줄로 못 정한 공고 — 공고문의 안내 문구를 그대로 보여 준다 (128625)
+    if (periodNoteUsable(note)) return note;
+    return STATUS_LABEL.unknown;
   }
   if (!p.apply_end) {
     // 2026-12-21: 시작일만 있는 공고도 상태(firstcome·always)를 본다 — 9~10월 선착순 공고 5건이
@@ -502,6 +532,8 @@ function periodBase(
     if (state === "firstcome" || (state === "upcoming" && (stored === "firstcome" || isFirstCome(p)))) {
       return `${p.apply_start} ~ ${STATUS_LABEL.firstcome}`;
     }
+    // 2027-01-01: 끝 날짜가 없어도 공고문에 자금별·회차별 접수 일정이 있으면 `~ 상시 접수` 대신 그 일정을 적는다 (128599)
+    if (periodNoteUsable(note)) return `${p.apply_start} ~ (${note})`;
     return `${p.apply_start} ~ 상시 접수`;
   }
   // 2026-12-21: 공고문에서 읽은 마감 시각(17:00 등)을 날짜 뒤에 병기 — FAQ·캘린더·목록이 같은 문구를 쓴다

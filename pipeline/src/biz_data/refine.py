@@ -768,6 +768,23 @@ def _round_windows(text: str) -> list[tuple[int, dt.date, dt.date]]:
     return [(number, start, end) for number, (start, end) in sorted(found.items())]
 
 
+# 통합 공고 — 여러 사업을 한 공고문에 담아 사업마다 접수 시기가 갈리는 공고 (2027-01-01 128625).
+# 표 한 줄에 한 사업의 "소진 시까지"가 섞여 있어도 공고 전체를 선착순(예산 소진)으로 적지 않는다.
+_UMBRELLA_TITLE = re.compile(r"통합\s*공고")
+_UMBRELLA_PERIOD_ROW = re.compile(r"(?:접\s*수|신\s*청|모\s*집)\s*기\s*간")
+_UMBRELLA_NOTE = "사업별 상이 — 개별 공고를 확인하세요"
+
+
+def _umbrella_notice(program: dict[str, Any], text: str) -> bool:
+    """통합 공고이고 사업별 접수 시기 줄이 둘 이상(날짜·시기가 다르게) 있는가 — 128625."""
+    name = str(program.get("name") or "")
+    body = str(text or "")
+    if not _UMBRELLA_TITLE.search(name) and not _UMBRELLA_TITLE.search(body[:4000]):
+        return False
+    rows = {line.strip() for line in body.splitlines() if _UMBRELLA_PERIOD_ROW.search(line) and re.search(r"\d", line)}
+    return len(rows) >= 2
+
+
 def _first_come(program: dict[str, Any], text: str) -> bool:
     """마감일 없이 '선착순·예산 소진'으로 끝나는 공고인가 — 해설 요약·공고문 본문 앞부분만 본다."""
     haystack = f"{program.get('summary') or ''}\n{text[:4000]}"
@@ -784,6 +801,9 @@ def _apply_status(program: dict[str, Any], period: dict[str, Any], text: str, *,
     """
     if program.get("apply_end") or period.get("end"):
         return ""
+    # 통합 공고 — 사업마다 접수 시기가 달라 한 줄로 선착순·상시로 적지 않는다 (2027-01-01 128625)
+    if _umbrella_notice(program, text):
+        return ""
     start = str(program.get("apply_start") or period.get("start") or "")[:10]
     if start:
         day = today or (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
@@ -799,6 +819,8 @@ def _apply_status(program: dict[str, Any], period: dict[str, Any], text: str, *,
 
 def _apply_note(program: dict[str, Any], period: dict[str, Any], text: str) -> str:
     """마감 칸에 함께 보여 줄 한 줄 — '예산 소진 시까지(선착순)' 같은 원문 표기."""
+    if not (program.get("apply_end") or period.get("end")) and _umbrella_notice(program, text):
+        return _UMBRELLA_NOTE
     if period.get("note"):
         return str(period["note"])
     if not (program.get("apply_end") or period.get("end")) and _first_come(program, text):

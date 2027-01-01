@@ -59,6 +59,8 @@ function cardOf(program: Program): ProgramCardItem {
     updated_at: program.updated_at,
     // 공고문에서 뽑은 마감 시각(HH:MM) — 카드 기간 문구에 병기 (2026-12-21)
     ...(deadlineTimeOf(program) ? { deadline_time: deadlineTimeOf(program) } : {}),
+    // 공고문에서 뽑은 기간 한 줄 — 자금별 접수일·사업별 상이 안내에 쓴다 (2027-01-01)
+    ...(guide?.apply_note ? { apply_note: guide.apply_note } : {}),
     limit_text: limitText,
     hasDocuments: Boolean(program.documents?.length || guide?.documents?.length),
     // 금액·기간·문서를 못 뽑은 공고 — 카드에 '확인 필요' (2026-12-10). 규칙은 programs.ts 한 곳에 둔다
@@ -172,6 +174,7 @@ function apiRowOf(program: Program, card: ProgramCardItem): ApiRow {
     hashtags: card.hashtags,
     hasDocuments: card.hasDocuments,
     deadlineTime: card.deadline_time ?? null,
+    applyNote: card.apply_note ?? null,
     ...(card.needsCheck ? { needsCheck: true } : {}),
     ...(card.awardOnly ? { awardOnly: true } : {}),
     ...(card.superseded ? { superseded: true } : {}),
