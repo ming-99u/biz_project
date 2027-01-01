@@ -506,6 +506,7 @@ export default async function ProgramDetailPage({ params }: PageProps) {
                     applyEnd={program.apply_end}
                     status={program.status}
                     deadlineTime={deadlineTime}
+                    applyNote={guide?.apply_note ?? null}
                     today={today}
                   />
                 </dd>

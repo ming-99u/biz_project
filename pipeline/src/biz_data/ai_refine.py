@@ -429,11 +429,18 @@ def _figure_key(found: re.Match[str]) -> str:
     return f"{value:g}%" if tail == "%" else f"{value * refine._UNIT_WON[unit or '']:.0f}원"
 
 
+# 공고문은 비율을 `100분의 75` 로 적기도 한다(환경기술개발사업 등) — `75%` 와 같은 비율로 읽는다 (2027-01-01)
+_KOREAN_RATIO = re.compile(r"100\s*분의\s*(\d+(?:\.\d+)?)")
+
+
 def figures(text: str) -> dict[str, str]:
     """글에 적힌 금액(…원)·비율(%) → {값: 적힌 그대로}. 표기가 달라도(5,000만원 = 5천만원) 같은 값으로 본다."""
     out: dict[str, str] = {}
     for found in _FIGURE.finditer(text):
         out.setdefault(_figure_key(found), found.group(0))
+    for found in _KOREAN_RATIO.finditer(text):
+        value = float(found.group(1))
+        out.setdefault(f"{value:g}%", f"{value:g}%")
     return out
 
 
@@ -466,6 +473,38 @@ def scale_amount_values(text: str) -> set[str]:
 # RFP(과제제안요구서) 형 R&D 공고의 한도 대체 문구 (2026-12-29) — 금액이 과제별로 다르거나 RFP 첨부에만 있다.
 _RFP_CUE = re.compile(r"과제제안요구서|RFP")
 _RFP_LIMIT_FALLBACK = "과제별 RFP 참조"
+# 과제별 연구개발비가 공고문 표에 적힌 RFP 공고 — 대체 문구에 그 범위를 함께 적는다 (2027-01-01 128404·128466)
+#   `총 12억원 이내` · `총 132억원 내` 처럼 한 과제·단계의 연구개발비를 적은 금액만 본다.
+#   `18개 사업 40개 과제 총 442억원` 같은 사업 전체 규모 줄은 뺀다.
+_RFP_TASK_BUDGET = re.compile(r"총\s*(\d[\d,]*(?:\.\d+)?)\s*(억|천만|백만|만)\s*원?\s*(?:이내|내외|내)")
+_RFP_TOTAL_LINE = re.compile(r"개\s*과제|개\s*사업|예산")
+_RFP_RESEARCH_CUE = re.compile(r"연구개발비|연구비|연구개발")
+
+
+def rfp_limit_text(text: str) -> str:
+    """한도 칸이 빈 RFP 공고의 대체 문구 — 과제별 연구개발비 범위를 읽을 수 있으면 함께 적는다.
+
+    128404(국가신약개발)는 단계별 총연구비 8억~120억원, 128466(환경기술개발)은 과제별
+    5.4억~224억원이 공고문에 `총 …원 내/이내/내외` 로 적혀 있다. 숫자를 지어내지 않고
+    그 줄들만 읽으며, 범위를 못 읽으면 예전 문구(`과제별 RFP 참조`) 그대로 둔다.
+    """
+    if not _RFP_RESEARCH_CUE.search(text or ""):
+        return _RFP_LIMIT_FALLBACK
+    amounts: set[int] = set()
+    for line in (text or "").splitlines():
+        if _RFP_TOTAL_LINE.search(line):
+            continue
+        for found in _RFP_TASK_BUDGET.finditer(line):
+            try:
+                value = float(found.group(1).replace(",", "")) * refine._UNIT_WON[found.group(2)]
+            except (ValueError, KeyError):
+                continue
+            if value > 0:
+                amounts.add(round(value))
+    if len(amounts) < 2:
+        return _RFP_LIMIT_FALLBACK
+    lo, hi = min(amounts), max(amounts)
+    return f"과제별 상이(연구개발비 {refine._format_won(lo)}~{refine._format_won(hi)}, RFP 확인)"
 
 
 def _table_figures_of_item(item: dict[str, Any]) -> dict[str, str]:
@@ -541,7 +580,7 @@ def build_guide(
     # 2026-12-29: RFP(과제제안요구서) 형 R&D 공고 — 금액이 과제별 RFP 에만 있어 한도 칸이 비었다(128542·128543·128552).
     # 카드 금액 칸이 빈 채로 나가지 않게 대체 안내를 싣는다. 금액을 확인한 공고는 AI 가 적은 limit_text 를 그대로 쓴다.
     if not str(guide.get("limit_text") or "").strip() and _RFP_CUE.search(text or ""):
-        guide["limit_text"] = _RFP_LIMIT_FALLBACK
+        guide["limit_text"] = rfp_limit_text(text or "")
     guide.update(
         missing=refine.missing_of(guide),
         refined_by=AI,

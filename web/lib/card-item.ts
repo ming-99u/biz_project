@@ -70,6 +70,8 @@ export interface ApiProgramItem {
   awardOnly?: boolean;
   /** 공고문에서 뽑은 마감 시각 HH:MM — 카드 기간 문구에 붙는다 (2026-12-21) */
   deadlineTime?: string | null;
+  /** 공고문에서 뽑은 기간 한 줄(guide.apply_note) — 자금별 일정·사업별 상이 안내 (2027-01-01) */
+  applyNote?: string | null;
   /** 수정·재공고가 따로 공개돼 있음 (2026-12-26) */
   superseded?: boolean;
 }
@@ -97,5 +99,6 @@ export function cardFromApiItem(row: ApiProgramItem): ProgramCardItem {
     ...(row.awardOnly ? { awardOnly: true } : {}),
     ...(row.superseded ? { superseded: true } : {}),
     ...(row.deadlineTime ? { deadline_time: row.deadlineTime } : {}),
+    ...(row.applyNote ? { apply_note: row.applyNote } : {}),
   };
 }
