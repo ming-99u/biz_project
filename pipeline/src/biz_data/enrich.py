@@ -221,7 +221,9 @@ def _apply_notice_period(program: NormalizedProgram) -> bool:
     if not found:
         return False
     new_start, new_end = found
-    if not new_end or normalize.implausible_period(new_start, new_end):
+    # 2027-01-02: 128631 — 원문 기간 표가 두 자리 연도(`’27. 1. 6. ~ 1. 20.`)일 때 시작일을 못 읽고
+    # 끝 날짜만(`2028-01-20`) 돌려받아 그대로 덮었다. 시작·끝이 둘 다 있고 기간이 정상일 때만 바꾼다.
+    if not new_start or not new_end or normalize.implausible_period(new_start, new_end):
         return False
     program.apply_start, program.apply_end = new_start, new_end
     program.status = normalize.recruit_status(new_start, new_end)

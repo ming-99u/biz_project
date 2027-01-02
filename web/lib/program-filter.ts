@@ -485,9 +485,31 @@ export function periodText(
   return p.apply_end && isExtendedNotice(p.name) ? `${base} (기간 연장)` : base;
 }
 
+/**
+ * 기간 한 줄의 같은 조각을 하나로 — `17:00 마감 · 17:00 마감` → `17:00 마감` (2027-01-02).
+ *
+ * 규칙 가공이 같은 조각을 두 번 붙인 공고 40건(활성 31)이 API `applyNote`·기간 문구에 그대로 나갔다
+ * (AI 해설 경로 `ai_refine.dedupe_apply_note` 만 정리하고 있었다). 표시·API·llms 를 만드는 이 한 곳에서
+ * 띄어쓰기만 다른 같은 조각도 하나만 남긴다 — DB 의 옛 값은 보정 SQL 로 따로 정리한다.
+ */
+export function cleanApplyNote(note: string | null | undefined): string {
+  const text = String(note ?? "").trim();
+  if (!text || !text.includes("·")) return text;
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const part of text.split(/\s*·\s*/)) {
+    const piece = part.trim();
+    const key = piece.replace(/\s+/g, "");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    kept.push(piece);
+  }
+  return kept.join(" · ");
+}
+
 /** 기간 한 줄에 함께 보여 줄 공고문 메모 — 카드의 apply_note, 전체 공고(Program)면 guide.apply_note */
 function periodNote(p: { apply_note?: string | null; guide?: { apply_note?: string | null } | null }): string {
-  return String(p.apply_note ?? p.guide?.apply_note ?? "").trim();
+  return cleanApplyNote(p.apply_note ?? p.guide?.apply_note ?? "");
 }
 
 /**
@@ -517,6 +539,9 @@ function periodBase(
     // 달리 읽혔다. `예산 소진 시까지`는 선착순 공고만의 말이고, 기간을 못 찾은 공고는 `기간 확인` 한 마디로 둔다.
     const state = status ?? statusOf(p);
     if (state === "firstcome") return STATUS_LABEL.firstcome;
+    // 2027-01-02: `status=always`·날짜 없음 공고(11건)는 배지가 `상시 접수` 인데 마감 칸이 `기간 확인` 으로
+    // 떨어져 한 카드에 두 말이 섞였다(128638·128634·128620·124273·123669 등). 배지와 같은 말(`상시 접수`)을 쓴다.
+    if (state === "always") return STATUS_LABEL.always;
     // 2027-01-01: 통합 공고처럼 사업별 일정이 달라 기간을 한 줄로 못 정한 공고 — 공고문의 안내 문구를 그대로 보여 준다 (128625)
     if (periodNoteUsable(note)) return note;
     return STATUS_LABEL.unknown;

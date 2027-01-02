@@ -19,7 +19,7 @@
 import seed from "@/data/programs.json";
 import type { Program } from "./programs";
 import type { ApiProgramItem, ProgramCardItem } from "./card-item";
-import { DEFAULT_SORT, facets, isExpired, isOffTopic, primeSearchText, sortPrograms, statusOf, todayKst } from "./program-filter";
+import { DEFAULT_SORT, cleanApplyNote, facets, isExpired, isOffTopic, primeSearchText, sortPrograms, statusOf, todayKst } from "./program-filter";
 import { listBlurb } from "./blurb";
 import { cleanNoticeText } from "./text";
 import { limitAmount } from "./limit-amount";
@@ -36,6 +36,8 @@ function cardOf(program: Program): ProgramCardItem {
   const guide = program.guide;
   const summary = cleanNoticeText(program.summary);
   const limitText = cleanNoticeText(guide?.limit_text || program.limit_text || "");
+  // 2027-01-02: `17:00 마감 · 17:00 마감` 처럼 같은 조각이 두 번 붙은 기간 한 줄을 하나로 — 카드·API·llms 공통
+  const applyNote = cleanApplyNote(guide?.apply_note);
   return {
     id: program.id,
     name: program.name,
@@ -60,7 +62,7 @@ function cardOf(program: Program): ProgramCardItem {
     // 공고문에서 뽑은 마감 시각(HH:MM) — 카드 기간 문구에 병기 (2026-12-21)
     ...(deadlineTimeOf(program) ? { deadline_time: deadlineTimeOf(program) } : {}),
     // 공고문에서 뽑은 기간 한 줄 — 자금별 접수일·사업별 상이 안내에 쓴다 (2027-01-01)
-    ...(guide?.apply_note ? { apply_note: guide.apply_note } : {}),
+    ...(applyNote ? { apply_note: applyNote } : {}),
     limit_text: limitText,
     hasDocuments: Boolean(program.documents?.length || guide?.documents?.length),
     // 금액·기간·문서를 못 뽑은 공고 — 카드에 '확인 필요' (2026-12-10). 규칙은 programs.ts 한 곳에 둔다

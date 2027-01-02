@@ -272,30 +272,41 @@ _NOTICE_PERIOD_LABEL = re.compile(r"(?:신청|접수|모집)\s*(?:기간|기한)
 _DATE_OR_SHORT = re.compile(
     r"(\d{4})\s*[./]\s*(\d{1,2})\s*[./]\s*(\d{1,2})|(?<!\d)(\d{1,2})\s*[./]\s*(\d{1,2})\s*\.?(?!\d)"
 )
+# 두 자리 연도 표기 — `’27.`·`'25.`·`‘26.` (공고문 PDF 가 흔히 쓴다)
+_SHORT_YEAR = re.compile(r"(?<![0-9])[’'‘`]\s*(\d{2})\s*(?=[./])")
 
 
 def _dates_after_label(body: str) -> list[str]:
     """'2026. 11. 24.(화) ~ 12. 8.(화) 18:00' → ['2026-11-24', '2026-12-08'].
 
     연도가 없는 표기(`12. 8.`)는 앞서 나온 연도를 잇는다 — 앞 날짜보다 달이 작아지면 다음 해로 본다.
+    2027-01-02 128631: 공고문이 두 자리 연도(`’27. 1. 6. ~ 1. 20.`)를 쓴다. `27. 1.` 을 27월로 읽어
+    버린 뒤 다음 `1. 20.` 에서 "달이 작아졌다"며 해를 넘겨 `2028-01-20` 이 됐다 — 두 자리 연도는
+    2000년대로 펼쳐 읽는다.
     """
+    # `’27.`·`'27.`·`‘27.` — 연도 앞에 붙는 따옴표 표기만 두 자리 연도로 본다
+    expanded = _SHORT_YEAR.sub(
+        lambda m: f"{(2000 if int(m.group(1)) < 50 else 1900) + int(m.group(1))}",
+        body,
+    )
     out: list[str] = []
     year: int | None = None
     month = 0
-    for match in _DATE_OR_SHORT.finditer(body):
+    for match in _DATE_OR_SHORT.finditer(expanded):
         if match.group(1):  # 연도가 있는 날짜
-            year, month, day = int(match.group(1)), int(match.group(2)), int(match.group(3))
+            y, m, d = int(match.group(1)), int(match.group(2)), int(match.group(3))
         else:  # 연도 없는 날짜 — 앞 날짜의 연도를 잇는다
-            new_month, day = int(match.group(4)), int(match.group(5))
-            if year is None:
-                year = dt.date.today().year
-            elif new_month < month:
-                year += 1
-            month = new_month
+            d = int(match.group(5))
+            m = int(match.group(4))
+            y = year if year is not None else dt.date.today().year
+            if year is not None and m < month:
+                y += 1
         try:
-            out.append(dt.date(year, month, day).isoformat())
+            out.append(dt.date(y, m, d).isoformat())
         except ValueError:
+            # 없는 달·날(27. 1. 처럼 두 자리 연도를 달로 읽은 것)은 연도·달 상태를 건드리지 않는다
             continue
+        year, month = y, m
     return out
 
 
@@ -436,6 +447,66 @@ def sido_of(value: object) -> str | None:
             return SIDO_ALIASES.get(name, name)
     if "전남광주" in text:
         return "광주·전남"
+    sigungu = sigungu_of(text)
+    if sigungu:
+        return sigungu
+    return None
+
+
+# ── 시군구 → 시도 (2027-01-02) ──────────────────────────────────────────
+# 기업마당 공고는 제목·소관기관에 시군구만 적고 광역 시도를 빠뜨리는 일이 있다.
+#   128627 `2027년 고흥군 단체관광객 유치 인센티브 …` · 소관 `전남광주통합특별시` → 해시태그에 시도가 없어 `전국`
+#   128628 `2027년 진도군 …` (같은 날)
+# 이름이 겹쳐 광역시를 가릴 수 없는 구(중구·서구·남구·북구·동구 …)·동명 시/군(고성군·광주시)은 넣지 않는다 —
+# 모르면 지금처럼 해시태그로 판단한다. 전남·광주는 기업마당이 한 지역(`전남광주`)으로 묶어 `광주·전남` 으로 적는다.
+_SIGUNGU_RAW: dict[str, str] = {
+    # 서울·부산·대구·인천·광주·대전·울산의 `중구·서구·동구·남구·북구·강서구` 처럼 여러 광역시에 겹치는 이름은
+    # 넣지 않는다 — 어느 시인지 알 수 없으면 지금처럼 해시태그로 판단한다.
+    "서울": "종로구 강남구 강동구 강북구 관악구 광진구 구로구 금천구 노원구 도봉구 동대문구 마포구 서대문구 서초구 성동구 성북구 송파구 양천구 영등포구 용산구 은평구 중랑구".split(),
+    "부산": "금정구 기장군 동래구 부산진구 사상구 사하구 수영구 연제구 영도구 해운대구".split(),
+    "대구": "달서구 달성군 수성구 군위군".split(),
+    "인천": "계양구 남동구 미추홀구 부평구 연수구 강화군 옹진군".split(),
+    "광주": "광산구".split(),
+    "대전": "대덕구 유성구".split(),
+    "울산": "울주군".split(),
+    "경기": (
+        "고양시 과천시 광명시 구리시 군포시 김포시 남양주시 동두천시 부천시 성남시 수원시 시흥시 안산시 안성시 안양시 양주시 "
+        "여주시 오산시 용인시 의왕시 의정부시 이천시 파주시 평택시 포천시 하남시 화성시 가평군 양평군 연천군"
+    ).split(),
+    "강원": "강릉시 동해시 삼척시 속초시 원주시 춘천시 태백시 철원군 홍천군 횡성군 영월군 평창군 정선군 인제군 화천군 양구군 양양군".split(),
+    "충북": "제천시 청주시 충주시 괴산군 단양군 보은군 영동군 옥천군 음성군 증평군 진천군".split(),
+    "충남": "계룡시 공주시 논산시 당진시 보령시 서산시 아산시 천안시 금산군 부여군 서천군 예산군 청양군 홍성군 태안군".split(),
+    "전북": "군산시 김제시 남원시 익산시 전주시 정읍시 고창군 무주군 부안군 순창군 완주군 임실군 장수군 진안군".split(),
+    "전남": (
+        "광양시 나주시 목포시 순천시 여수시 강진군 고흥군 곡성군 구례군 담양군 무안군 보성군 신안군 영광군 영암군 "
+        "완도군 장성군 장흥군 진도군 함평군 해남군 화순군"
+    ).split(),
+    "경북": (
+        "경산시 경주시 구미시 김천시 문경시 상주시 안동시 영주시 영천시 포항시 고령군 봉화군 성주군 영덕군 영양군 "
+        "예천군 울릉군 울진군 의성군 청도군 청송군 칠곡군"
+    ).split(),
+    "경남": (
+        "거제시 김해시 밀양시 사천시 양산시 진주시 창원시 통영시 남해군 산청군 의령군 창녕군 하동군 함안군 함양군 "
+        "합천군 거창군"
+    ).split(),
+    "제주": "서귀포시 제주시".split(),
+}
+_SIGUNGU_TO_SIDO: dict[str, str] = {
+    name: SIDO_ALIASES.get(province, province) for province, names in _SIGUNGU_RAW.items() for name in names
+}
+
+
+def sigungu_of(value: object) -> str | None:
+    """글 속 시군구 이름 → 시도. '고흥군' → '광주·전남', '아산시' → '충남'. 모르면 None."""
+    text = clean(value)
+    if not text:
+        return None
+    for full, short in sorted(SIDO_FULL.items(), key=lambda pair: len(pair[0]), reverse=True):
+        if full in text:
+            return short
+    for name in sorted(_SIGUNGU_TO_SIDO, key=len, reverse=True):
+        if re.search(rf"(?:^|[^가-힣]){re.escape(name)}(?![가-힣])", text):
+            return _SIGUNGU_TO_SIDO[name]
     return None
 
 
@@ -476,13 +547,17 @@ def region_from_title(title: object) -> str | None:
         if inside:
             return "·".join(inside)
     outside = _sidos_in(text)
-    return "·".join(outside) if outside else None
+    if outside:
+        return "·".join(outside)
+    # 2027-01-02: 시도 표기 없이 시군구만 적은 제목(`2027년 고흥군 …`·`2027년 진도군 …`) → 시군구표로 시도 찾기
+    return sigungu_of(text)
 
 
 def region_from_provider(provider: object) -> str | None:
     """소관기관 이름이 광역자치단체면 그 지역 — '전북특별자치도', '경기도', '서울특별시'.
 
     부처·공단(중소벤처기업부·소상공인시장진흥공단)은 None — 전국 공고일 수 있다.
+    2027-01-02: `전남광주통합특별시`(전남·광주 통합 명칭) → `광주·전남`, 시군구청(`고흥군` …) → 그 시도.
     """
     text = clean(provider)
     if not text:
@@ -490,7 +565,9 @@ def region_from_provider(provider: object) -> str | None:
     for full, short in sorted(SIDO_FULL.items(), key=lambda pair: len(pair[0]), reverse=True):
         if text == full or text.startswith(full):
             return short
-    return None
+    if "전남광주" in text or "전남·광주" in text or "광주·전남" in text:
+        return "광주·전남"
+    return sigungu_of(text)
 
 
 def region_for_notice(title: object, provider: object, tags: Iterable[str]) -> str:

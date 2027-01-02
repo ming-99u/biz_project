@@ -1144,6 +1144,95 @@ def _wider_announcement_start(text: str, start: str, end: str) -> str | None:
     return wider if single_start else None
 
 
+def dedupe_apply_note_text(note: object) -> str:
+    """`17:00 마감 · 17:00 마감` → `17:00 마감` — 같은 조각이 두 번 붙은 기간 한 줄을 하나로 (2027-01-02).
+
+    규칙 가공의 `normalize_period` 가 매번 `HH:MM 마감` 을 덧붙여 기존 공고 40건(활성 31)에 같은 말이
+    두 번 남았다. 조각을 띄어쓰기만 빼고 견주어 같은 것은 처음 하나만 남긴다.
+    """
+    text = str(note or "").strip()
+    if "·" not in text:
+        return text
+    kept: list[str] = []
+    seen: set[str] = set()
+    for part in (piece.strip() for piece in re.split(r"\s*·\s*", text)):
+        key = re.sub(r"\s+", "", part)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        kept.append(part)
+    return " · ".join(kept)
+
+
+# 오늘(KST)로부터 이만큼(일)을 넘게 떨어진 마감일은 원문 기간과 대조한다 (2027-01-02 · 128631)
+_FAR_APPLY_END_DAYS = 366
+
+
+def far_apply_end(apply_end: object, *, today: dt.date | None = None) -> bool:
+    """`apply_end` 가 오늘(KST)로부터 1년을 넘게 떨어진 값인가."""
+    end = str(apply_end or "").strip()[:10]
+    if not end:
+        return False
+    try:
+        end_date = dt.date.fromisoformat(end)
+    except ValueError:
+        return True
+    base = today or (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+    return (end_date - base).days > _FAR_APPLY_END_DAYS
+
+
+def _guard_far_apply_end(guide: dict[str, Any], text: str) -> None:
+    """1년 넘게 먼 마감일·뒤집힌 기간을 원문의 `신청기간` 줄과 대조해 바로잡거나 경고를 남긴다.
+
+    2027-01-02 128631: 공고문은 `’27. 1. 6. ~ 1. 20.` 인데 `apply_end` 가 `2028-01-20` 으로 들어와
+    헤더·FAQ·llms 는 "2027년 1월 6일부터 2028년 1월 20일까지"로, 같은 화면 해설은 "1월 6일부터 20일까지"로
+    서로 다른 말을 했다. 원문에서 기간을 다시 읽을 수 있고 그 값이 정상이면 그 값으로 고치고,
+    아니면 `apply_warning` 을 남긴다(값을 지어내지 않는다).
+    """
+    end = str(guide.get("apply_end") or "").strip()[:10]
+    start = str(guide.get("apply_start") or "").strip()[:10]
+    if not end:
+        return
+    too_far = far_apply_end(end)
+    flipped = bool(start and end < start)
+    if not (too_far or flipped):
+        return
+    parsed_start, parsed_end = "", ""
+    if text:
+        period = _pick_period({}, _lines(text), [])
+        parsed_start = str(period.get("start") or "")[:10]
+        parsed_end = str(period.get("end") or "")[:10]
+    if parsed_end and parsed_end == end and not flipped:
+        # 공고문의 기간이 저장값과 같다 — 먼 날짜여도 원문이 그렇게 말하므로 경고하지 않는다
+        return
+    if (
+        parsed_end
+        and parsed_end != end
+        and not far_apply_end(parsed_end)
+        and (not parsed_start or parsed_end >= parsed_start)
+        and _within_one_year(end, parsed_end)
+    ):
+        # 연도만 한 해 어긋난 값(2028-01-20 ↔ 2027-01-20)만 원문 기간으로 바로잡는다.
+        # 2099 처럼 훨씬 먼 값은 지어낸 규칙으로 덮지 않고 경고만 남긴다.
+        guide["apply_end"] = parsed_end
+        if parsed_start:
+            guide["apply_start"] = parsed_start
+        elif start and parsed_end < start:
+            guide["apply_start"] = ""
+        guide["apply_warning"] = f"apply_end {end} → {parsed_end} (원문 신청기간 문구로 교정)"
+        return
+    guide["apply_warning"] = f"apply_end {end} — 오늘로부터 1년 넘게 떨어져 원문 확인 필요"
+
+
+def _within_one_year(first: str, second: str) -> bool:
+    """두 날짜(YYYY-MM-DD)가 1년 안쪽으로만 어긋나는가 — 연도 오기의 범위."""
+    try:
+        gap = (dt.date.fromisoformat(first) - dt.date.fromisoformat(second)).days
+    except ValueError:
+        return False
+    return abs(gap) <= 366
+
+
 def normalize_period(guide: dict[str, Any], *, text: str = "") -> dict[str, Any]:
     """신청기간 표기를 바로잡는다 — 같은 날 하나(소진 시까지) · 회차 합산 기간 · 마감 시각.
 
@@ -1208,8 +1297,12 @@ def normalize_period(guide: dict[str, Any], *, text: str = "") -> dict[str, Any]
             guide["deadline_time"] = time
             notes.append(f"{time} 마감")
     if notes:
-        existing = str(guide.get("apply_note") or "").strip()
-        guide["apply_note"] = " · ".join(([existing] if existing else []) + notes)
+        existing = dedupe_apply_note_text(guide.get("apply_note"))
+        guide["apply_note"] = dedupe_apply_note_text(" · ".join(([existing] if existing else []) + notes))
+    elif guide.get("apply_note"):
+        guide["apply_note"] = dedupe_apply_note_text(guide.get("apply_note"))
+    # 2027-01-02: 1년 넘게 먼 마감일·뒤집힌 기간 — 원문 기간 문구와 대조해 교정하거나 경고를 남긴다 (128631)
+    _guard_far_apply_end(guide, text or "")
     return guide
 
 

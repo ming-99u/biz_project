@@ -713,20 +713,14 @@ def split_apply_lines(guide: dict[str, Any]) -> list[str]:
 
 
 def dedupe_apply_note(guide: dict[str, Any]) -> str:
-    """`12:00 마감 · 12:00 마감` 처럼 같은 조각이 두 번 붙은 기간 한 줄을 하나로 (128552)."""
-    note = str(guide.get("apply_note") or "").strip()
-    if "·" not in note:
-        return note
-    kept: list[str] = []
-    seen: set[str] = set()
-    for part in (piece.strip() for piece in re.split(r"\s*·\s*", note)):
-        key = re.sub(r"\s+", "", part)
-        if not key or key in seen:
-            continue
-        seen.add(key)
-        kept.append(part)
-    if len(kept) != len([piece for piece in re.split(r"\s*·\s*", note) if piece.strip()]):
-        guide["apply_note"] = " · ".join(kept)
+    """`12:00 마감 · 12:00 마감` 처럼 같은 조각이 두 번 붙은 기간 한 줄을 하나로 (128552).
+
+    2027-01-02: 규칙 가공(`refine.normalize_period`)과 같은 규칙(`refine.dedupe_apply_note_text`)을 쓴다.
+    """
+    raw = str(guide.get("apply_note") or "").strip()
+    note = refine.dedupe_apply_note_text(raw)
+    if note != raw:
+        guide["apply_note"] = note
     return str(guide.get("apply_note") or "")
 
 
