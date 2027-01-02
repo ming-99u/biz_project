@@ -9,7 +9,7 @@
 import { cache } from "react";
 import seed from "@/data/programs.json";
 import { amendmentMap, type AmendmentRef } from "./amendments";
-import { DEFAULT_SORT, isOffTopic, sortPrograms, todayKst } from "./program-filter";
+import { DEFAULT_SORT, cleanApplyNote, isOffTopic, sortPrograms, todayKst } from "./program-filter";
 import { cleanNoticeText, cleanGuideList, fixSourceTypos } from "./text";
 import { PUBLIC_REVALIDATE } from "./supabase";
 
@@ -232,7 +232,7 @@ function attachGuideBits(row: ListedProgram): Program {
   if (doc_generated_at) bits.generated_at = doc_generated_at;
   if (doc_refined_at) bits.refined_at = doc_refined_at;
   if (deadline) bits.deadline_time = deadline;
-  if (note) bits.apply_note = note;
+  if (note) bits.apply_note = cleanApplyNote(note);
   if (superseded) bits.superseded_by = superseded;
   const guide = Object.keys(bits).length ? { ...(rest.guide ?? {}), ...bits } : rest.guide ?? null;
   return { ...rest, guide };
@@ -369,7 +369,10 @@ export function guideOf(program: Program): ProgramGuide | null {
   const guide = program.guide;
   const hasGuide = guide && (guide.headline || guide.limit_text || guide.documents?.length || guide.pitfalls?.length);
   const hasColumns = program.limit_text || program.documents?.length || program.pitfalls?.length || program.attachment_summary;
-  if (hasGuide) return guide;
+  if (hasGuide) {
+    // 2027-01-02: `17:00 마감 · 17:00 마감` 처럼 같은 조각이 두 번 붙은 기간 한 줄은 화면·FAQ 에도 하나만 보여 준다
+    return guide.apply_note ? { ...guide, apply_note: cleanApplyNote(guide.apply_note) } : guide;
+  }
   if (!hasColumns) return null;
   return {
     limit_text: program.limit_text,
